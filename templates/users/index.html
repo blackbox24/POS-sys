@@ -20,7 +20,7 @@
           <div class="d-md-flex justify-content-between align-items-center dt-layout-start col-md-auto me-auto mt-0">
               <h5 class="card-title mb-0 text-md-start text-center">All Users</h5>
           </div>
-          {% if perms.members.add_member %}
+          {% if perms.users.add_customuser %}
           <div class="d-md-flex justify-content-between align-items-center dt-layout-end col-md-auto ms-auto mt-0">
               <div class="dt-buttons btn-group flex-wrap mb-0">
                   <a class="btn create-new btn-primary" tabindex="0" aria-controls="DataTables_Table_0" href="" data-bs-target="#basicModal">
@@ -58,7 +58,13 @@
             </td>
             <td>{{user.email}}</td>
             <td>{{user.role | lower}}</td>
-            <td>{{user.is_active}}</td>
+            <td>
+                {% if user.is_active %}
+                <span class="badge badge-success">Active</span>
+                {% else %}
+                <span class="badge badge-warning">Not Active</span>
+                {% endif %}
+            </td>
             <td>{{user.phone_number | default:"N/A"}}</td>
             <th>{{user.last_login}}</th>
             <td>
@@ -71,14 +77,16 @@
                   <i class="icon-base bx bx-dots-vertical-rounded"></i>
                 </button>
                 <div class="dropdown-menu">
-                  {% if "change_member" in member_perms  %}
+                  {% if  perms.users.change_customuser  %}
                     <a class="dropdown-item" href=""
                       ><i class="icon-base bx bx-edit-alt me-1"></i> Edit User</a
                     >
                   
                   {% endif %}
+                  {% if  perms.users.delete_customuser %}
                     <a class="dropdown-item" href=""
                       ><i class="icon-base bx bx-trash me-1"></i> Remove User</a>
+                  {% endif %}
                 </div>
               </div>
             </td>
