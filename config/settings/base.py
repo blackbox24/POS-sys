@@ -146,13 +146,14 @@ ACCOUNT_RATE_LIMITS = {
     "change_password": "5/m/user",
 }
 
-AXES_FAILURE_LIMIT = 5  # Lock after 5 failed attempts
+AXES_FAILURE_LIMIT = 3  # Lock after 3 failed attempts
 AXES_COOLOFF_TIME = timedelta(hours=1)  # Lock for 1 hour (you can use timedelta)
 AXES_LOCK_OUT_AT_FAILURE = True
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_ENABLE_ACCESS_FAILURE_LOG = True
 AXES_VERBOSE = True
+AXES_LOCKOUT_TEMPLATE = 'account/lockout.html'
 
 # Important when using allauth (email as username)
 AXES_USERNAME_FORM_FIELD = "login"  # allauth uses "login" field

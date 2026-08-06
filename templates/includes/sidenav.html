@@ -4,7 +4,7 @@
         <a href="{% url 'core:index' %}" class="app-brand-link">
             <span class="app-brand-logo demo">
                 <span class="text-primary">
-                    <img  src="{% static 'images/logo-3.png' %}" sizes="96x96" alt="" />
+                    <img  src="{% static 'images/logo.png' %}" sizes="96x96" alt=""  style="background-color: #fff;"/>
                 </span>
             </span>
         </a>
@@ -27,31 +27,37 @@
             </a>
         </li>
         <!-- Users and Permissions -->
+         <li class="menu-item {% if section == 'users' %} active {% endif %} ">
+            <a href="" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-group"></i>
+                <div class="text-truncate" data-i18n="dashboard">Users</div>
+            </a>
+        </li>
+        <!-- Users and Permissions -->
+         <li class="menu-item {% if section == 'sales' %} active {% endif %} ">
+            <a href="" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-dollar"></i>
+                <div class="text-truncate" data-i18n="dashboard">Sales</div>
+            </a>
+        </li>
         {% if perms.auth.view_user or perms.auth.view_group or perms.members.view_member %}
-            <li class="menu-item {% if section == 'users_groups' %} active open{% endif %} ">
+            <li class="menu-item {% if section == 'inventory' %} active open{% endif %} ">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bx-group"></i>
-                    <div class="text-truncate" data-i18n="perms">Users & Groups</div>
+                    <i class="menu-icon tf-icons bx bx-cart"></i>
+                    <div class="text-truncate" data-i18n="perms">Inventory</div>
                 </a>
                 <ul class="menu-sub">
                     {% if perms.auth.view_user %}
-                        <li class="menu-item {% if subsection == 'user' %} active{% endif %} ">
+                        <li class="menu-item {% if subsection == 'stocks' %} active{% endif %} ">
                             <a href="" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Users</div>
+                                <div class="text-truncate" data-i18n="users">Stocks</div>
                             </a>
                         </li>
                     {% endif %}
-                    {% if perms.auth.view_group %}
-                        <li class="menu-item {% if subsection == 'group' %} active{% endif %} ">
+                    {% if perms.auth.view_user %}
+                        <li class="menu-item {% if subsection == 'purchases' %} active{% endif %} ">
                             <a href="" class="menu-link">
-                                <div class="text-truncate" data-i18n="groups">Groups</div>
-                            </a>
-                        </li>
-                    {% endif %}
-                    {% if perms.members.view_member %}
-                        <li class="menu-item {% if subsection == 'member' %} active {% endif %} ">
-                            <a href="" class="menu-link">
-                                <div class="text-truncate" data-i18n="branch">Members</div>
+                                <div class="text-truncate" data-i18n="users">Purchases</div>
                             </a>
                         </li>
                     {% endif %}

@@ -7,7 +7,7 @@ from django.shortcuts import render
 
 def index(request):
     template_name = "core/index.html"
-    context = {"page": "index"}
+    context = {"section": "index"}
 
     return render(request, template_name, context)
 
@@ -15,6 +15,6 @@ def index(request):
 @login_required
 def dashboard(request) -> HttpResponse:
     template_name = "core/dashboard.html"
-    context = {"page": "dashboard"}
+    context = {"section": "dashboard"}
 
     return render(request, template_name, context)
