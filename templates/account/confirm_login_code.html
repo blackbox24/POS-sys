@@ -1,0 +1,51 @@
+{% extends "apps/adminbase.html" %}
+{% load static %}
+{% load i18n %}
+{% load allauth account %}
+
+{% block title %} Confirm Login {% endblock %}
+{% block content %}
+
+
+<div class="container-xxl">
+    <div class="authentication-wrapper authentication-basic container-p-y">
+    <div class="authentication-inner">
+        <!-- Forgot Password -->
+        <div class="card px-sm-6 px-0">
+        <div class="card-body">
+            <!-- Logo -->
+            <div class="app-brand justify-content-center mb-6">
+            <a href="" class="app-brand-link gap-2">
+                <span class="app-brand-logo demo">
+                    <span class="text-primary">
+                      <img  src="{% static 'img/favicon/favicon.svg' %}" height="20px" width="170px" alt="" />
+                    </span>
+                  </span>
+            </a>
+            </div>
+            <!-- /Logo -->
+            <h4 class="mb-1">Sign-In Confirmation</h4>
+            <p class="mb-6">We've sent a code to {% if email %} <a href="mailto:{{email}}">{{email}}</a>{% else %}<a href="tel:{{phone}}">{{phone}}</a>{% endif %}. The code expires shortly, so please enter it soon.</p>
+            <form id="formAuthentication" method="post" class="mb-6" action="{% url 'account_confirm_login_code' %}">
+            {% csrf_token %}
+            <div class="mb-6">
+                <label for="email" class="form-label">Your code</label>
+                <input
+                type="text"
+                class="form-control"
+                id="email"
+                name="code"
+                placeholder="Enter your code"
+                autofocus />
+            </div>
+            {{form.code.errors}}
+            <button type="submit" class="btn btn-primary d-grid w-100">Submit</button>
+            </form>
+            
+        </div>
+        </div>
+        <!-- /Forgot Password -->
+    </div>
+    </div>
+</div>
+{% endblock %}

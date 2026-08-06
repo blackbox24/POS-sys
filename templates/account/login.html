@@ -1,0 +1,113 @@
+{% extends "apps/adminbase.html" %}
+{% load static %}
+{% load i18n %}
+{% block title %}Login - {% endblock %}
+{% load allauth account %}
+{% block content %}
+<!-- Existing code remains unchanged -->
+   <div class="container-xxl">
+    
+      <div class="authentication-wrapper authentication-basic container-p-y">
+        <div class="authentication-inner">
+          <!-- Register -->
+        {% if form.non_field_errors %}
+            {% for error in form.non_field_errors %}
+                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 mb-4 rounded relative" role="alert">
+                    <strong class="font-bold">Holy smokes!</strong>
+                    <span class="block sm:inline">
+                        {% blocktrans %}
+                            <p>{{ error }}</p>
+                        {% endblocktrans %}
+                    </span>
+                </div>
+            {% endfor %}
+        {% endif %}
+          <div class="card px-sm-6 px-0">
+            <div class="card-body">
+              <!-- Logo -->
+              <div class="app-brand justify-content-center">
+                <a href="" class="app-brand-link gap-2">
+                  <span class="app-brand-logo demo">
+                    <span class="text-primary">
+                      <img  src="{% static 'img/favicon/favicon.svg' %}" height="20px" width="170px" alt="" />
+                    </span>
+                  </span>
+                </a>
+              </div>
+              <!-- /Logo -->
+              <p class="mb-6 text-center">Please sign-in to your account</p>
+
+              <form id="formAuthentication" class="mb-6"  method="post" action="{% url 'account_login' %}">
+                {% csrf_token %}
+                <div class="mb-6">
+                  <label for="email" class="form-label">Email or Username</label>
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="email"
+                    name="login"
+                    placeholder="Enter your email or username"
+                    autofocus />
+                    {{form.login.errors}}
+                </div>
+                
+                <div class="mb-6 form-password-toggle">
+                  <label class="form-label" for="password">Password</label>
+                  <div class="input-group input-group-merge">
+                    <input
+                      type="password"
+                      id="password"
+                      class="form-control"
+                      name="password"
+                      placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;"
+                      aria-describedby="password" />
+                    <span class="input-group-text cursor-pointer"><i class="icon-base bx bx-hide"></i></span>
+                  </div>
+                  {{form.password.errors}}
+                </div>
+                <div class="mb-8">
+                  <div class="d-flex justify-content-between">
+                    <div class="form-check mb-0">
+                      <input class="form-check-input" type="checkbox" id="remember-me" />
+                      <label class="form-check-label" for="remember-me"> Remember Me </label>
+                    </div>
+                    <a href="{% url 'account_reset_password' %}">
+                      <span>Forgot Password?</span>
+                    </a>
+                  </div>
+                </div>
+                <input type="hidden" name="next" value="{{request.GET.next}}"/>
+                <div class="mb-6">
+                  <button class="btn btn-primary d-grid w-100" type="submit">Login</button>
+                </div>
+              </form>
+
+                {% include "mfa/webauthn/snippets/login_script.html" with button_id="passkey_login" %}
+                <div class="w-3/4 mx-auto">
+                    <div class="flex items-center justify-between mt-4 ">
+                        <button type="submit" form="mfa_login" id="passkey_login"
+                            tags="prominent,login,outline,primary"
+                            class="bg-white border border-blue-500 text-blue-500 hover:bg-blue-100 font-bold py-2 px-4 rounded focus:outline-none w-full focus:shadow-outline flex items-center justify-center">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7z">
+                                </path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            Login with Passkey
+                        </button>
+                    </div>
+                </div>
+            </div>
+          </div>
+          <!-- /Register -->
+        </div>
+      </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Existing script remains unchanged -->
+{% endblock %}

@@ -1,0 +1,18 @@
+Welcome to {{ site_name }}!
+
+Your account has been successfully created. Here are your login details:
+
+Username: {{ username }}
+Email: {{ email }}
+Temporary Password: {{ temporary_password }}
+
+Please log in using the credentials above:
+{{ login_url }}
+
+IMPORTANT:
+This is a temporary password. For your security, you will be required to change it the first time you log in.
+
+If you have any questions, contact us at {{ support_email }}
+
+Thank you,
+The {{ site_name }} Team

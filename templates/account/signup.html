@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %} Signup - {% endblock %}
+{% block content %}
+<div class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
+        <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">Sign Up</h2>
+        <form method="post" class="row">
+            {% csrf_token %}
+            <!-- <div class="grid grid-cols-2 gap-4"> -->
+                <div class="mb-4">
+                    <label for="first_name" class="block text-gray-700 text-sm font-bold mb-2">First Name</label>
+                    <input type="text" id="first_name" name="first_name"
+                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                        placeholder="Your First Name">
+                        {{form.first_name.errors}}
+                </div>
+                <div class="mb-4">
+                    <label for="last_name" class="block text-gray-700 text-sm font-bold mb-2">Last Name</label>
+                    <input type="text" id="last_name" name="last_name"
+                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                        placeholder="Your Last Name">
+                        
+                {{form.last_name.errors}}
+                </div>
+            <!-- </div> -->
+            <div class="mb-4">
+                <label for="email" class="block text-gray-700 text-sm font-bold mb-2">Email</label>
+                <input type="email" id="email" name="email"
+                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                    placeholder="your@example.com">
+                    
+                {{form.email.errors}}
+            </div>
+            <div class="mb-4">
+                <label for="username" class="block text-gray-700 text-sm font-bold mb-2">Username</label>
+                <input type="username" id="username" name="username"
+                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                    placeholder="Your username">
+                    
+                {{form.username.errors}}
+            </div>
+            <div class="mb-4">
+                <label for="company_name" class="block text-gray-700 text-sm font-bold mb-2">Company Name</label>
+                <input type="text" id="company_name" name="company_name"
+                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                    placeholder="Your Company Name">
+                    
+                {{form.company_name.errors}}
+            </div>
+            <div class="mb-4 relative">
+                <label for="password" class="block text-sm font-bold font-medium text-black-800">
+                     Password:
+                </label>
+                <div class="mb-4 flex items-center">
+                    <input type="password" id="password" name="password1"
+                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                        placeholder="Your Password">
+                        <button type="button" id="togglePassword" class="focus:outline-none -ml-8">
+                            <img src="https://media.geeksforgeeks.org/wp-content/uploads/20240227164304/visible.png" alt="" class="w-4">
+                        </button>
+                </div>
+                
+                {{form.password1.errors}}
+            </div>
+            <div class="mb-4 relative">
+                <label for="password2" class="block text-sm font-bold font-medium text-black-800">
+                    Confirm Password:
+                </label>
+                <div class="mb-4 flex items-center">
+                    <input type="password" id="password2" name="password2" rows="4"
+                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                        placeholder="confirm Your Password" />
+                    <button type="button" id="togglePassword2" class="focus:outline-none -ml-8">
+                        <img src="https://media.geeksforgeeks.org/wp-content/uploads/20240227164304/visible.png" alt="" class="w-4">
+                    </button>
+                </div>
+                
+                {{form.password2.errors}}
+            </div>
+            <div class="flex items-center justify-between">
+                <button type="submit"
+                    class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none w-full focus:shadow-outline">
+                    Submit
+                </button>
+            </div>
+            <p class="text-center mt-2">
+                Already have an account? 
+                <span class="text-blue-500">
+                    <a href="{% url 'account_login' %}">Click here</a>
+                </span>
+            </p>
+        </form>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    document.addEventListener('DOMContentLoaded', function () {
+        const passIn = document.getElementById('password');
+        const cpassIn = document.getElementById('password2');
+        
+        const btn = document.getElementById('togglePassword');
+        const btn2 = document.getElementById('togglePassword2');
+        
+        btn.addEventListener('click', function () {
+            const type =
+                passIn.getAttribute('type') ===
+                    'password' ? 'text' : 'password';
+            passIn.setAttribute('type', type);
+        });
+
+        btn2.addEventListener('click', function () {
+            const type =
+                cpassIn.getAttribute('type') ===
+                    'password' ? 'text' : 'password';
+            cpassIn.setAttribute('type', type);
+        });
+
+        const loginForm = document.getElementById('loginForm');
+        loginForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            loginForm.reset(); // Reset the form
+            alert('Form submitted');
+        });
+    });
+</script>
+{% endblock %}

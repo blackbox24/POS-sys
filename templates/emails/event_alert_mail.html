@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Event - City of Light Global Church</title>
+    <style>
+        body {
+            background-color: #f4f7f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f4f7f9;
+            padding-bottom: 40px;
+        }
+        .main {
+            background-color: #ffffff;
+            margin: 0 auto;
+            width: 100%;
+            max-width: 600px;
+            border-spacing: 0;
+            color: #4a4a4a;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            margin-top: 40px;
+        }
+        .header {
+            background-color: #0e3b5d;
+            padding: 40px 20px;
+            text-align: center;
+        }
+        .header h1 {
+            color: #ffffff;
+            margin: 0;
+            font-size: 24px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .banner-img {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            display: block;
+        }
+        .content {
+            padding: 40px 30px;
+            line-height: 1.6;
+        }
+        .event-details {
+            background-color: #f9fbfc;
+            border-left: 4px solid #0e3b5d;
+            padding: 20px;
+            margin: 25px 0;
+        }
+        .event-title {
+            color: #0e3b5d;
+            margin-top: 0;
+            font-size: 20px;
+        }
+        .meta-item {
+            margin: 8px 0;
+            font-size: 15px;
+            color: #666;
+        }
+        .meta-item strong {
+            color: #333;
+        }
+        .button-container {
+            text-align: center;
+            margin-top: 35px;
+        }
+        .button {
+            background-color: #0e3b5d;
+            color: #ffffff !important;
+            padding: 14px 30px;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+            display: inline-block;
+            transition: background-color 0.3s ease;
+        }
+        .footer {
+            text-align: center;
+            padding: 30px;
+            font-size: 13px;
+            color: #9b9b9b;
+        }
+        .footer a {
+            color: #0e3b5d;
+            text-decoration: none;
+        }
+        @media screen and (max-width: 600px) {
+            .content {
+                padding: 30px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <table class="main" width="100%">
+            <tr>
+                <td class="header">
+                    <h1>City of Light Global Church</h1>
+                </td>
+            </tr>
+            {% if thumbnail_url %}
+            <tr>
+                <td>
+                    <img src="{{ thumbnail_url }}" alt="Event Banner" class="banner-img">
+                </td>
+            </tr>
+            {% endif %}
+            <tr>
+                <td class="content">
+                    <h2 style="margin-top: 0; color: #333;">A New Event is Coming Up!</h2>
+                    <p>Dear Church Family,</p>
+                    <p>We are excited to announce a new event at City of Light Global Church. We would love for you to be a part of it!</p>
+                    
+                    <div class="event-details">
+                        <h3 class="event-title">{{ name }}</h3>
+                        <div class="meta-item">
+                            <strong>📅 Date:</strong> {{ scheduled_at }}
+                        </div>
+                        <div class="meta-item">
+                            <strong>📍 Location:</strong> {{ location }}
+                        </div>
+                        <p style="margin-top: 15px; font-size: 15px;">
+                            {{ description|truncatechars:150 }}
+                        </p>
+                    </div>
+
+                    <div class="button-container">
+                        <a href="{{ event_link }}" class="button">View Event Details</a>
+                    </div>
+
+                    <p style="margin-top: 40px; margin-bottom: 0;">Warm regards,</p>
+                    <p style="margin-top: 5px;"><strong>CLGC Media Team</strong></p>
+                </td>
+            </tr>
+            <tr>
+                <td class="footer">
+                    <p>You received this email because you are subscribed to our newsletter.</p>
+                    <p>© 2026 City of Light Global Church. All rights reserved.</p>
+                    <p style="margin-top: 10px;">
+                        <a href="{{ unsubscribe_url }}">Unsubscribe</a>
+                    </p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>

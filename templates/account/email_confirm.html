@@ -1,0 +1,57 @@
+{% extends "apps/adminbase.html" %}
+{% load static %}
+{% load i18n %}
+{% load allauth %}
+{% block title %}{% trans "Confirm Email Address" %} - {% endblock %}
+{% block content %}
+<!-- component -->
+  <div class="container-xxl">
+    <div class="authentication-wrapper authentication-basic container-p-y">
+      <div class="authentication-inner">
+        <!-- Verify Email -->
+        <div class="card px-sm-6 px-0">
+          <div class="card-body">
+            <!-- Logo -->
+            <div class="app-brand justify-content-center">
+              <a href="" class="app-brand-link gap-2">
+                <span class="app-brand-logo demo">
+                  <span class="text-primary">
+                    <img  src="{% static 'img/favicon/favicon.svg' %}" height="20px" width="170px" alt="" />
+                  </span>
+                </span>
+              </a>
+            </div>
+            <!-- /Logo -->
+            <h4 class="mb-1"> {% trans "Confirm Email Address" %}</h4>
+            {% if confirmation %}
+                    {% if can_confirm %}
+                        <p>
+                            {% blocktrans with confirmation.email_address.email as email %}Please confirm that <a href="mailto:{{ email }}">{{ email }}</a> is an email address for user {{ confirmation.email_address.user }}.{% endblocktrans %}
+                        </p>
+                        {% url 'account_confirm_email' confirmation.key as action_url %}
+                        {% element form method="post" action=action_url %}
+                            {% slot actions %}
+                                {% csrf_token %}
+                                {{ redirect_field }}
+                                <div class="mb-6">
+                                    <button class="btn btn-primary d-grid w-100" type="submit">{% trans 'confirm' %}</button>
+                                </div>
+                            {% endslot %}
+                        {% endelement %}
+                    {% else %}
+                        <p>
+                            {% blocktrans %}Unable to confirm {{ email }} because it is already confirmed by a different account.{% endblocktrans %}
+                        </p>
+                    {% endif %}
+                {% else %}
+                    {% url 'account_email' as email_url %}
+                    <p>
+                        {% blocktrans %}This email confirmation link expired or is invalid. Please <a href="{{ email_url }}">issue a new email confirmation request</a>.{% endblocktrans %}
+                    </p>
+                {% endif %}
+        </div>
+        <!-- /Verify Email -->
+      </div>
+    </div>
+  </div>
+{% endblock %}

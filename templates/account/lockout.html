@@ -1,0 +1,88 @@
+{% extends "apps/adminbase.html" %}
+{% load static %}
+{% load tz %}
+
+{% block title %}Account Locked{% endblock %}
+
+{% block content %}
+<div class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div class="bg-white p-8 rounded-lg shadow-lg max-w-md w-full text-center">
+
+        <!-- Lock Icon -->
+        <span class="app-brand-logo demo">
+                    <span class="text-primary">
+                      <img  src="{% static 'img/favicon/favicon.svg' %}" height="20px" width="170px" alt="" />
+                    </span>
+                  </span>
+
+        <!-- Header -->
+        <h1 class="text-2xl font-bold text-gray-800 mb-4">Account Locked</h1>
+
+        <!-- Message -->
+        <p class="text-gray-600 mb-6">
+            Locked after {{ failure_count|default:failure_limit }} failed login attempts.
+            {% if is_locked %}Wait until the lock expires.{% else %}The lock has expired—try logging in now.{% endif %}
+        </p>
+
+        <!-- Countdown (hidden if expired) -->
+        {% if is_locked %}
+        <div class="mb-6">
+            <p class="text-lg font-semibold text-gray-700">
+                Time remaining:
+                <span id="countdown" class="text-red-600 font-mono" aria-live="polite">
+                    {{ countdown_minutes }}:{{ countdown_seconds }}
+                </span>
+            </p>
+        </div>
+        {% endif %}
+
+        <!-- Action Button -->
+        {% if is_locked %}
+            <p class="text-sm text-gray-500 mb-4">Contact support if this is an error.</p>
+        {% endif %}
+        <a href="{% if is_locked %}{% url 'core:index' %}{% else %}{% url 'account_login' %}{% endif %}"
+           class="inline-block bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700
+                  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50
+                  transition duration-200">
+            {% if is_locked %}Back to Home{% else %}Log In Now{% endif %}
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function startCountdown(seconds, displayEl) {
+        if (!seconds || seconds <= 0) {
+            finishCountdown(displayEl);
+            return;
+        }
+
+        let timer = Math.floor(seconds);
+        const interval = setInterval(() => {
+            const mins = String(Math.floor(timer / 60)).padStart(2, '0');
+            const secs = String(timer % 60).padStart(2, '0');
+            displayEl.textContent = `${mins}:${secs}`;
+
+            if (--timer < 0) {
+                clearInterval(interval);
+                finishCountdown(displayEl);
+            }
+        }, 1000);
+    }
+
+    function finishCountdown(displayEl) {
+        displayEl.textContent = '00:00';
+        alert('Lock expired! You can log in now.');
+        window.location.href = "{% url 'account_login' %}";
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const display = document.getElementById('countdown');
+        if (display) {
+            const totalSeconds = {{ total_seconds|safe }};
+            startCountdown(totalSeconds, display);
+        }
+    });
+</script>
+{% endblock %}

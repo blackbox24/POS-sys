@@ -1,0 +1,32 @@
+{% extends "apps/adminbase.html" %}
+{% load static %}
+{% load i18n %}
+{% load allauth %}
+{% block title %}{% trans "Verify Your Email Address" %} - {% endblock %}
+{% block content %}
+<!-- component -->
+  <div class="container-xxl">
+    <div class="authentication-wrapper authentication-basic container-p-y">
+      <div class="authentication-inner">
+        <!-- Verify Email -->
+        <div class="card px-sm-6 px-0">
+          <div class="card-body">
+            <!-- Logo -->
+            <div class="app-brand justify-content-center">
+              <a href="" class="app-brand-link gap-2">
+                <span class="app-brand-logo demo">
+                  <span class="text-primary">
+                    <img  src="{% static 'img/favicon/favicon.svg' %}" height="20px" width="170px" alt="" />
+                  </span>
+                </span>
+              </a>
+            </div>
+            <!-- /Logo -->
+            <h4 class="mb-1"> {% trans "Verify Your Email Address" %}</h4>
+            <p class="text-start mb-0">{% blocktrans %}We have sent an email to you for verification. Follow the link provided to finalize the signup process. If you do not see the verification email in your main inbox, check your spam folder. Please contact us if you do not receive the verification email within a few minutes.{% endblocktrans %}</p>
+        </div>
+        <!-- /Verify Email -->
+      </div>
+    </div>
+  </div>
+{% endblock %}

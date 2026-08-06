@@ -1,1 +1,203 @@
-<div>Hello world</div>
+{% extends 'apps/adminbase.html' %}
+{% load static humanize %}
+
+{% block title %}Dashboard {% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  
+  <div class="container-xxl flex-grow-1 container-p-y">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{message.tags}}{% endif %} alert-dismissible" role="alert">
+          {{message | safe}}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+    <!-- Summary Cards -->
+    <div class="row">
+      <div class="col-lg-3 col-md-6 col-12 mb-4">
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between">
+              <div>
+                <span class="badge bg-label-primary mb-2">Total Members</span>
+                <h3 class="mb-0">{{ total_members }}</h3>
+              </div>
+              <div class="avatar">
+                <span class="avatar-initial rounded bg-label-success">
+                  <i class="bx bxs-graduation fs-3"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-3 col-md-6 col-12 mb-4">
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between">
+              <div>
+                <span class="badge bg-label-danger mb-2">Total Users</span>
+                <h3 class="mb-0">{{ total_users }}</h3>
+              </div>
+              <div class="avatar">
+                <span class="avatar-initial rounded bg-label-danger">
+                  <i class="bx bx-group fs-3"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-3 col-md-6 col-12 mb-4">
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between">
+              <div>
+                <span class="badge bg-label-info mb-2">Subscribers</span>
+                <h3 class="mb-0">{{ total_subscribers }}</h3>
+              </div>
+              <div class="avatar">
+                <span class="avatar-initial rounded bg-label-info">
+                  <i class="bx bx-trending-up fs-3"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-3 col-md-6 col-12 mb-4">
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between">
+              <div>
+                <span class="badge bg-label-warning mb-2">Blogs</span>
+                <h3 class="mb-0">{{ total_blogs | default:"N/A" }}</h3>
+              </div>
+              <div class="avatar">
+                <span class="avatar-initial rounded bg-label-warning">
+                  <i class="bx bx-message fs-3"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- <div class="card mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h5>Fees Collection Overview</h5>
+                <p class="text-muted mb-0">
+                Showing data for: <strong>{{ period_label }}</strong>
+                (<strong>GHS {{ total_collected_period }}</strong> collected)
+                </p>
+            </div>
+
+            <div class="btn-group">
+                <a href="?period=today" class="btn btn-sm {% if current_period == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Today</a>
+                <a href="?period=week" class="btn btn-sm {% if current_period == 'week' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Week</a>
+                <a href="?period=month" class="btn btn-sm {% if current_period == 'month' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Month</a>
+                <a href="?period=all" class="btn btn-sm btn-outline-secondary">All Time</a>
+            </div>
+            </div> -->
+            <!-- Custom Date Picker -->
+            <!-- <form method="get" class="mt-3">
+            <div class="row g-3">
+                <div class="col-auto">
+                <input type="date" name="start" class="form-control form-control-sm" value="{{ custom_start|default:'' }}">
+                </div>
+                <div class="col-auto">
+                <span class="align-middle">to</span>
+                </div>
+                <div class="col-auto">
+                <input type="date" name="end" class="form-control form-control-sm" value="{{ custom_end|default:'' }}">
+                </div>
+                <div class="col-auto">
+                <button type="submit" name="period" value="custom" class="btn btn-sm btn-primary">Apply</button>
+                </div>
+            </div>
+            </form> -->
+        <!-- </div> -->
+    <!-- </div> -->
+    <!-- Charts Row -->
+    <!-- <div class="row"> -->
+      <!-- Monthly Revenue Chart -->
+      <!-- <div class="col-xl-8 mb-4">
+        <div class="card h-100">
+          <div class="card-header">
+            <h5 class="mb-0">Collection Trend (Last 6 Months)</h5>
+          </div>
+          <div class="card-body">
+            <canvas id="monthlyChart" height="300"></canvas>
+          </div>
+        </div>
+      </div> -->
+
+      <!-- Top Branches -->
+      <!-- <div class="col-xl-4 mb-4">
+        <div class="card h-100">
+          <div class="card-header">
+            <h5 class="mb-0">Top Performing Branches</h5>
+          </div>
+          <div class="card-body">
+            <canvas id="branchChart"></canvas>
+          </div>
+        </div> -->
+      <!-- </div> -->
+    <!-- </div>  -->
+
+    <!-- Recent blogs -->
+    <div class="row">
+      <div class="col-12">
+        <div class="card">
+          <div class="card-header">
+            <h5 class="mb-0">Recent Blogs</h5>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>title</th>
+                  <th>link</th>
+                  <th>tags</th>
+                  <th>recorded by</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for blog in recent_blogs %}
+                <tr>
+                  <td>{{blog.updated_at}}</td>
+                  <td>{{blog.title}}</td>
+                  <td>
+                    <a href="{% url 'core:single_blog_view' slug=blog.slug %}">{{blog.slug}}</a>
+                  </td>
+                  <td>
+                    {% for tag in blog.tags.all %}
+                      <span class="badge badge-primary">{{tag}}</span>
+                    {% endfor %}
+                  </td>
+                  <td>{{blog.author.get_full_name}}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center">No Blogs published yet</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Charts JS -->
+{% endblock %}
