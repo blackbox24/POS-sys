@@ -1,0 +1,53 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Payment History{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title">Payment History</h5>
+        </div>
+        <div class="table-responsive text-nowrap" style="padding: 0.782rem 1.25rem">
+            <table class="table display" id="paymentTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Tier</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody class="table-border-bottom-0">
+                    {% for payment in payments %}
+                    <tr>
+                        <td>{{ payment.created_at|date:"Y-m-d H:i" }}</td>
+                        <td>{{ payment.tier.display_name }}</td>
+                        <td>{{ payment.amount }} {{ payment.currency }}</td>
+                        <td>{{ payment.get_method_display }}</td>
+                        <td>
+                            {% if payment.status == 'success' %}
+                                <span class="badge bg-label-success">Success</span>
+                            {% elif payment.status == 'pending' %}
+                                <span class="badge bg-label-warning">Pending</span>
+                            {% else %}
+                                <span class="badge bg-label-danger">{{ payment.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    new DataTable("#paymentTable", {
+        order: [[0, 'desc']] // Order by Date column (0) descending
+    });
+</script>
+{% endblock %}

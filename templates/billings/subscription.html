@@ -1,0 +1,44 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Subscription{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card mb-6">
+        <div class="card-header">
+            <h5 class="card-title">Current Subscription</h5>
+        </div>
+        <div class="card-body">
+            {% if subscription %}
+                <p><strong>Plan:</strong> {{ subscription.tier.display_name }}</p>
+                <p><strong>Status:</strong> <span class="badge {% if subscription.is_active %}bg-label-success{% else %}bg-label-danger{% endif %}">{{ subscription.get_status_display }}</span></p>
+                <p><strong>Valid Until:</strong> {{ subscription.current_period_end|date:"Y-m-d" }}</p>
+            {% else %}
+                <p>No active subscription.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title">Available Plans</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% for tier in tiers %}
+                <div class="col-md-4 mb-4">
+                    <div class="card border">
+                        <div class="card-body text-center">
+                            <h5 class="card-title">{{ tier.display_name }}</h5>
+                            <p class="card-text">{{ tier.description }}</p>
+                            <h4 class="text-primary">{{ tier.currency }} {{ tier.price_monthly }}/mo</h4>
+                            <a href="#" class="btn btn-outline-primary mt-3">Select Plan</a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
