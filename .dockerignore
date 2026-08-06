@@ -1,0 +1,4 @@
+./.venv
+./.mypy/
+./ruff_cache/
+./.git

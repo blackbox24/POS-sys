@@ -1,0 +1,7 @@
+Django
+python-decouple
+psycopg2-binary
+django-allauth
+django-redis
+redis
+django-axes
