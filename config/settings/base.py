@@ -153,7 +153,7 @@ AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_ENABLE_ACCESS_FAILURE_LOG = True
 AXES_VERBOSE = True
-AXES_LOCKOUT_TEMPLATE = 'account/lockout.html'
+AXES_LOCKOUT_TEMPLATE = "account/lockout.html"
 
 # Important when using allauth (email as username)
 AXES_USERNAME_FORM_FIELD = "login"  # allauth uses "login" field
