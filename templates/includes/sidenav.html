@@ -44,7 +44,31 @@
             </a>
         </li>
         {% endif %}
-        {% if perms.inventories.view_inventory %}
+        {% if perms.billings.view_payment or perms.billings.view_subscription %}
+            <li class="menu-item {% if section == 'inventory' %} active open{% endif %} ">
+                <a href="javascript:void(0);" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bx-dollar"></i>
+                    <div class="text-truncate" data-i18n="perms">Billing</div>
+                </a>
+                <ul class="menu-sub">
+                    {% if perms.billings.view_payment %}
+                        <li class="menu-item {% if subsection == 'stocks' %} active{% endif %} ">
+                            <a href="" class="menu-link">
+                                <div class="text-truncate" data-i18n="users">Payments</div>
+                            </a>
+                        </li>
+                    {% endif %}
+                    {% if perms.billings.view_subscription %}
+                        <li class="menu-item {% if subsection == 'purchases' %} active{% endif %} ">
+                            <a href="" class="menu-link">
+                                <div class="text-truncate" data-i18n="users">Subscription</div>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </li>
+        {% endif %}
+        {% if perms.inventories.view_stock or perms.inventories.view_purchase %}
             <li class="menu-item {% if section == 'inventory' %} active open{% endif %} ">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-cart"></i>
