@@ -2,7 +2,7 @@ from typing import Any
 
 from django.conf import settings
 
-from .base import *
+from .base import *  # noqa: F403
 
 DEBUG = True
 

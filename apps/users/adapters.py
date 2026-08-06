@@ -2,7 +2,7 @@ from allauth.account.adapter import DefaultAccountAdapter
 from django.http import HttpRequest
 
 
-class NoSignupAccountAdapter(DefaultAccountAdapter): # type: ignore[no-any-unimported]
+class NoSignupAccountAdapter(DefaultAccountAdapter):  # type: ignore[no-any-unimported]
     """
     Temporarily disable public signup.
     Keep allauth installed so we can re-enable later.

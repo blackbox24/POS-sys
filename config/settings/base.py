@@ -190,10 +190,10 @@ CACHES = {
         "TIMEOUT": 300,  # Expire keys after 5 minutes (None = never expire)
     },
     "axes": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
-            "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}/1?protocol=2",
-            "TIMEOUT": 300,  # Expire keys after 5 minutes (None = never expire)
-        }
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": f"redis://{REDIS_HOST}:{REDIS_PORT}/1?protocol=2",
+        "TIMEOUT": 300,  # Expire keys after 5 minutes (None = never expire)
+    },
 }
 
 CELERY_BROKER_URL = config("REDIS_URL", default=f"redis://{REDIS_HOST}:{REDIS_PORT}/0")

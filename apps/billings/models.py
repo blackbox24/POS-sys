@@ -2,10 +2,10 @@
 
 from datetime import timedelta
 
-from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from apps.users.models import Store
 from utils.tier_enum import TIER
 
 
@@ -33,11 +33,6 @@ class TierConfig(models.Model):
         blank=True,
         help_text="Yearly price in GHS (optional)",
     )
-
-    # Limits
-    max_file_size_mb = models.PositiveIntegerField(default=10, help_text="Maximum upload size in MB")
-    max_datasets = models.PositiveIntegerField(default=3, help_text="Maximum number of datasets. 0 means unlimited")
-    max_storage_mb = models.PositiveIntegerField(null=True, blank=True, help_text="Total storage limit in MB. Null means unlimited")
 
     features = models.JSONField(
         default=dict,
@@ -87,7 +82,7 @@ class Payment(models.Model):
         ("manual", "Manual"),
     )
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payments")
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="payments")
     tier = models.ForeignKey(TierConfig, on_delete=models.PROTECT, related_name="payments")
     currency = models.CharField(max_length=3, default="GHS")
     amount = models.DecimalField(max_digits=10, decimal_places=2)
@@ -119,12 +114,12 @@ class Payment(models.Model):
         verbose_name = "Payment"
         verbose_name_plural = "Payments"
         indexes = [
-            models.Index(fields=["user", "status"]),
+            models.Index(fields=["store", "status"]),
             models.Index(fields=["status", "created_at"]),
         ]
 
     def __str__(self):
-        return f"{self.user.email} | {self.tier.tier_name} | {self.status} | {self.amount}"
+        return f"{self.store.name} | {self.tier.tier_name} | {self.status} | {self.amount}"
 
     def mark_as_success(self) -> None:
         """Helper to mark payment as successful"""
@@ -145,8 +140,8 @@ class Subscription(models.Model):
         ("trialing", "Trialing"),
     )
 
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="subscription")
-    tier = models.ForeignKey(TierConfig, on_delete=models.PROTECT, related_name="subscriptions")
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="subscription")
+    tier = models.ForeignKey(TierConfig, on_delete=models.PROTECT, related_name="tiers")
 
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active")
 
@@ -170,7 +165,7 @@ class Subscription(models.Model):
         verbose_name_plural = "Subscriptions"
 
     def __str__(self):
-        return f"{self.user.email} → {self.tier.display_name} ({self.status})"
+        return f"{self.store.name} → {self.tier.display_name} ({self.status})"
 
     @property
     def is_active(self) -> bool:
@@ -186,7 +181,3 @@ class Subscription(models.Model):
             self.activated_by_payment = payment
             self.tier = payment.tier
         self.save()
-
-        # Keep user.tier in sync
-        self.user.tier = self.tier.tier_name
-        self.user.save(update_fields=["tier"])

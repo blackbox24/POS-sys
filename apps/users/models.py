@@ -4,7 +4,16 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from utils.tier_enum import TIER
+
+class Store(models.Model):
+    name = models.CharField(max_length=100, null=False)
+    address = models.CharField(max_length=100, null=False)
+    phone = models.CharField(max_length=13, null=False, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Store: {self.name}"
 
 
 class CustomUserManager(BaseUserManager["CustomUser"]):
@@ -39,6 +48,8 @@ class CustomUserManager(BaseUserManager["CustomUser"]):
 
 
 class CustomUser(AbstractUser):
+    ROLES = (("admin", "ADMIN"), ("manager", "MANAGER"), ("cashier", "CASHIER"))
+
     username = None  # type: ignore[assignment]
 
     email = models.EmailField(
@@ -55,12 +66,9 @@ class CustomUser(AbstractUser):
         help_text=_("Optional"),
     )
 
-    tier = models.CharField(
-        max_length=20,
-        choices=TIER,
-        default="basic",
-        help_text=_("User subscription tier (basic, developer, pro)"),
-    )
+    store = models.OneToOneField(Store, on_delete=models.CASCADE)
+
+    role = models.CharField(max_length=7, choices=ROLES, default="admin")
 
     phone_number = models.CharField(max_length=20, blank=True)
 

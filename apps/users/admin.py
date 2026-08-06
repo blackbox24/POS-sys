@@ -42,13 +42,12 @@ class CustomUserAdmin(BaseUserAdmin):
     list_display = (
         "email",
         "display_name",
-        "tier",
         "is_active",
+        "role",
         "is_staff",
         "date_joined",
     )
     list_filter = (
-        "tier",
         "is_active",
         "is_staff",
         "is_superuser",
@@ -67,8 +66,8 @@ class CustomUserAdmin(BaseUserAdmin):
         "created_at",
         "updated_at",
     )
-    inlines = [SubscriptionInline]
-
+    # inlines = [SubscriptionInline]
+    raw_id_fields = ["store",]
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (
@@ -77,12 +76,13 @@ class CustomUserAdmin(BaseUserAdmin):
                 "fields": (
                     "first_name",
                     "middle_name",
+                    "store",
+                    "role",
                     "last_name",
                     "phone_number",
                 )
             },
         ),
-        (_("Subscription"), {"fields": ("tier",)}),
         (
             _("Permissions"),
             {
@@ -120,7 +120,8 @@ class CustomUserAdmin(BaseUserAdmin):
                     "last_name",
                     "middle_name",
                     "phone_number",
-                    "tier",
+                    "role",
+                    "store",
                     "password1",
                     "password2",
                     "is_active",

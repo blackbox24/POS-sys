@@ -15,8 +15,6 @@ class TierConfigAdmin(admin.ModelAdmin):
         "price_monthly",
         "price_yearly",
         "currency",
-        "max_file_size_mb",
-        "max_datasets",
         "is_active",
         "sort_order",
     )
@@ -28,7 +26,6 @@ class TierConfigAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("tier_name", "display_name", "description", "is_active", "sort_order")}),
         ("Pricing", {"fields": ("currency", "price_monthly", "price_yearly")}),
-        ("Limits", {"fields": ("max_file_size_mb", "max_datasets", "max_storage_mb")}),
         ("Features", {"fields": ("features",)}),
         ("Timestamps", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
@@ -90,7 +87,7 @@ class PaymentAdmin(admin.ModelAdmin):
             payment.mark_as_success()
 
             Subscription.objects.update_or_create(
-                user=payment.user,
+                store=payment.store,
                 defaults={
                     "tier": payment.tier,
                     "status": "active",
@@ -100,8 +97,6 @@ class PaymentAdmin(admin.ModelAdmin):
                 },
             )
             # Keep user.tier in sync
-            payment.user.tier = payment.tier.tier_name
-            payment.user.save(update_fields=["tier"])
             count += 1
 
         self.message_user(
@@ -123,7 +118,7 @@ class PaymentAdmin(admin.ModelAdmin):
 @admin.register(Subscription)
 class SubscriptionAdmin(admin.ModelAdmin):
     list_display = (
-        "user",
+        "store",
         "tier",
         "status",
         "current_period_start",
@@ -132,7 +127,7 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "updated_at",
     )
     list_filter = ("status", "tier")
-    search_fields = ("user__email",)
+    search_fields = ("store__",)
     readonly_fields = ("created_at", "updated_at")
     autocomplete_fields = ("tier", "activated_by_payment")
 
