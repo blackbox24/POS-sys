@@ -1,0 +1,163 @@
+# management/commands/setup_initial_data.py
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
+
+# from django.contrib.contenttypes.models import ContentType
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
+from apps.users.models import Store
+
+User = get_user_model()
+
+# Fixed typos and proper codenames
+STORES = [
+    {
+        "name":"store_1",
+        "address": "Kasoa",
+        "phone": "+233209117002"
+    },
+    {
+        "name":"store_2",
+        "address": "Kasoa",
+        "phone": "+233209117001"
+    },
+]
+GROUP_PERMISSIONS = {
+    "customuser": {
+        "view": ["admin"],
+        "add": ["admin"],
+        "change": ["admin"],
+    },
+    "subscription": {
+        "view": ["cashier", "manager", "admin"],
+    },
+    "payment": {
+        "view": [ "manager", "admin"],
+        "add": ["manager", "admin"],
+    },
+}
+
+
+class Command(BaseCommand):
+    help = "Setup: Groups, Permissions, Superuser, Stores & Sample Data"
+
+    def add_arguments(self, parser) -> None:
+        parser.add_argument(
+            "--skip-users",
+            action="store_true",
+            help="Skip creating test users (useful in production)",
+        )
+
+    def handle(self, *args, **options):
+        self.stdout.write("Starting initial setup...")
+
+        with transaction.atomic():
+            # 1. Create Groups
+            groups = self.create_groups()
+
+            # 2. Assign Model Permissions
+            self.assign_model_permissions(groups)
+
+            # 3. Create Superuser & Test Users (skip in prod if needed)
+            if not options["skip_users"]:
+                for store in STORES:
+                    self.create_stores(store)
+                self.create_users(groups)
+
+        self.stdout.write(self.style.SUCCESS("Initial setup completed successfully!"))
+
+    def create_stores(self, store):
+        if not Store.objects.filter(name=store["name"]).exists():
+            Store.objects.create(name=store["name"], address=store["address"], phone=store["phone"])
+            self.stdout.write(self.style.SUCCESS(f"{store['name']} store successfully created"))
+        else:
+            self.stdout.write(self.style.ERROR(f"{store['name']} store already exists"))
+
+    def create_groups(self):
+        group_names = ["admin", "cashier", "manager"]
+        groups = {}
+        for name in group_names:
+            group, created = Group.objects.get_or_create(name=name)
+            status = "created" if created else "already exists"
+            self.stdout.write(f"Group '{name}' {status}")
+            groups[name] = group
+        return groups
+
+    def assign_model_permissions(self, groups) -> None:
+        for model_name, actions in GROUP_PERMISSIONS.items():
+            app_label = self.get_app_label(model_name)
+            for action, group_list in actions.items():
+                codename = f"{action}_{model_name}"
+                try:
+                    perm = Permission.objects.get(
+                        codename=codename, content_type__app_label=app_label
+                    )
+                    for group_name in group_list:
+                        if group_name in groups:
+                            groups[group_name].permissions.add(perm)
+                            self.stdout.write(self.style.SUCCESS(f"✓ {codename} → {group_name}"))
+                except Permission.DoesNotExist:
+                    self.stdout.write(
+                        self.style.ERROR(f"Permission {app_label}.{codename} does not exist!")
+                    )
+
+    def get_app_label(self, model_name):
+        mapping = {
+            "store": "users",
+            "customuser": "users",
+            "payment":"billings",
+            "subscription":"billings",
+        }
+        return mapping.get(model_name, "users")
+
+    def create_users(self, groups):
+        users_data: list[dict] = [
+            {
+                "email": "hp@mail.com",
+                "password": "admin123",
+                "group": "admin",
+                "staff": True,
+                "super": True,
+            },
+            {
+                "email": "admin@mail.com",
+                "password": "admin123",
+                "group": "admin",
+                "store": "store_1"
+            },
+            {
+                "email": "cashier@mail.com",
+                "password": "cashier123",
+                "group": "cashier",
+                "store": "store_1"
+            },
+            {
+                "email": "manager@mail.com",
+                "password": "manager123",
+                "group": "manager",
+                "store": "store_1"
+            },
+            {
+                "email": "admin2@mail.com",
+                "password": "admin123",
+                "group": "admin",
+                "store": "store_2"
+            },
+        ]
+
+        for data in users_data:
+            if User.objects.filter(email=data["email"]).exists():
+                self.stdout.write(self.style.WARNING(f"User {data['email']} exists"))
+                continue
+            store = Store.objects.get(name=data["store"]) if data.get("store") is not None else None
+            user = User.objects.create_user(  # pyright: ignore[reportAttributeAccessIssue]
+                email=data["email"],
+                password=data["password"],
+                is_staff=data.get("staff", True),
+                is_superuser=data.get("super", False),
+                store=store
+            )
+            user.groups.add(groups[data["group"]])
+            self.stdout.write(self.style.SUCCESS(f"Created {data['email']} → {data['group']}"))
+

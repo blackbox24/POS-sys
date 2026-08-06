@@ -49,6 +49,7 @@ CUSTOM_APPS = [
     # Add your custom apps here
     "apps.users",
     "apps.billings",
+    "apps.core",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CUSTOM_APPS

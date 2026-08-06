@@ -6,7 +6,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class Store(models.Model):
-    name = models.CharField(max_length=100, null=False)
+    name = models.CharField(max_length=100, null=False, unique=True)
     address = models.CharField(max_length=100, null=False)
     phone = models.CharField(max_length=13, null=False, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -66,7 +66,7 @@ class CustomUser(AbstractUser):
         help_text=_("Optional"),
     )
 
-    store = models.OneToOneField(Store, on_delete=models.SET_NULL, null=True)
+    store = models.ForeignKey(Store, on_delete=models.SET_NULL, null=True)
 
     role = models.CharField(max_length=7, choices=ROLES, default="admin")
 
