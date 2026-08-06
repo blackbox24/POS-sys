@@ -23,7 +23,7 @@
           {% if perms.users.add_customuser %}
           <div class="d-md-flex justify-content-between align-items-center dt-layout-end col-md-auto ms-auto mt-0">
               <div class="dt-buttons btn-group flex-wrap mb-0">
-                  <a class="btn create-new btn-primary" tabindex="0" aria-controls="DataTables_Table_0" href="" data-bs-target="#basicModal">
+                  <a class="btn create-new btn-primary" tabindex="0" aria-controls="DataTables_Table_0" href="{% url 'users:add_user' %}">
                       <span>
                           <span class="d-flex align-items-center gap-2">
                               <i class="icon-base bx bx-plus icon-sm"></i> 
@@ -78,13 +78,13 @@
                 </button>
                 <div class="dropdown-menu">
                   {% if  perms.users.change_customuser  %}
-                    <a class="dropdown-item" href=""
+                    <a class="dropdown-item" href="{% url 'users:edit_user' user.pk %}"
                       ><i class="icon-base bx bx-edit-alt me-1"></i> Edit User</a
                     >
                   
                   {% endif %}
                   {% if  perms.users.delete_customuser %}
-                    <a class="dropdown-item" href=""
+                    <a class="dropdown-item" href="{% url 'users:delete_user' user.pk %}"
                       ><i class="icon-base bx bx-trash me-1"></i> Remove User</a>
                   {% endif %}
                 </div>
