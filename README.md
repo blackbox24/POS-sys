@@ -1,184 +1,187 @@
-# DATA VISUALIZATION AND CLEANING SOFTWARE
+# Retail POS SaaS — Refined Technical Specification
 
-This software is a web application which will be use for creating dashboard using different varieties of visualizations. The user has the choice of cleaning the data before or after creating the dashboard board. Visualization a created automatically by the backend.
+## 1. Overview
 
-Users can choose to clean data before or after viewing analytics. Visualizations and statistical insights are generated automatically by the backend based on the user’s subscription tier.
+A multi-tenant, cloud-hosted Point-of-Sale (POS) and inventory management system for small retail stores. Each store/business is a separate **tenant**, subscribing to a billing plan (Basic / Dev / Pro) that gates feature limits (e.g., number of employees, items, or locations).
 
-## Goals
+## 2. Tech Stack
 
-- Reduce time spent manually cleaning and exploring spreadsheet data
-- Provide instant analytics after file upload
-- Offer flexible cleaning as an optional step
-- Support a simple and practical billing system suitable for the African market
-- Deliver a clean, reliable, and easy-to-use experience
+| Layer | Choice |
+| --- | --- |
+| Markup/Styling | HTML5, Bootstrap 5 (layout/components), Tailwind CSS (utility styling/theming) |
+| Backend | PHP (suggest a lightweight framework such as Laravel or Slim rather than raw PHP, for routing, ORM/migrations, and auth scaffolding) |
+| Database | MySQL 8+ |
+| Frontend interactivity | Vanilla JS or Alpine.js for lightweight reactivity; Chart.js for dashboard visualizations |
+| Auth | Session or token-based (Laravel Sanctum/JWT) with RBAC middleware |
 
-## Target Users
+> Note: Combining Bootstrap and Tailwind in one project is workable but redundant — both provide grid/utility systems and can conflict in specificity. Recommend picking one (Tailwind gives more control for a custom SaaS look) and using the other only if a component library (e.g., Bootstrap modals/offcanvas) is specifically needed for speed.
 
-- Students
-- Business analysts
-- Operations and finance teams
-- Data-curious professionals
-- Small teams who work with messy CSV/Excel files
+## 3. Key Gaps in the Original Schema
 
-## Features
+- No **tenant/store isolation** — a SaaS product needs every business-scoped table tied to a `store_id`, not just `user_id`, so employees under the same store share inventory/sales data.
+- `Sales` had `sale_items.id` as a field of itself, and no `id`, `total`, `cashier_id`, or `payment_method`.
+- `Sale_items` had no `id` or `sale_id` to link back to its parent sale.
+- No `roles` structure — `role` as a free string doesn't scale for permission checks.
+- No barcode/SKU field — needed for handheld scanner support.
+- No supplier tracking on `Purchases`.
+- No stock-movement/audit trail (useful for shrinkage/adjustment tracking).
+- `Billing`/`Subscription` relationship and status fields were incomplete (no plan pricing, no active/expired state).
 
-### 1. Authentication & Account Management
+## 4. Refined Database Schema
 
-- Login / Logout
-- Registration (admin-created or self-registration later)
-- Forgot Password + OTP / Reset Password
-- Account lockout after failed attempts (django-axes)
-- Profile page (personal details, security settings)
-- Active / Inactive account control
+```sql
+-- Tenants (each store/business subscribing to the SaaS)
+stores
+- id (PK)
+- name
+- address
+- phone
+- created_at, updated_at
 
-### 2. Subscription & Billing
+-- Roles (fixed set, referenced by users)
+roles
+- id (PK)
+- name              -- admin, manager, cashier
+- description
 
-- Three tiers: **Basic**, **Developer**, **Pro**
-- Manual payment (upload proof → Admin approval)
-- Paystack integration (cards + mobile money)
-- USSD payment support (instructions + manual confirmation)
-- Subscription status tracking
-- Automatic tier update when payment is approved
-- Billing history
+users
+- id (PK)
+- store_id (FK -> stores.id)
+- role_id (FK -> roles.id)
+- first_name
+- middle_name (nullable)
+- last_name
+- email (unique)
+- telephone
+- password_hash
+- status              -- active, suspended
+- created_at, updated_at
 
-### 3. File Upload & Management
+billing
+- id (PK)
+- store_id (FK -> stores.id)
+- package             -- BASIC, DEV, PRO
+- price
+- created_at, updated_at
 
-- Upload CSV / XLSX files
-- Tier-based file size limits
-- File validation (MIME type, magic bytes, CSV injection protection)
-- Store original file in object storage
-- View list of all uploads
-- View single upload details
+subscriptions
+- id (PK)
+- billing_id (FK -> billing.id)
+- status              -- active, expired, cancelled
+- date_start
+- date_renew
+- created_at, updated_at
 
-### 4. Analytics (Core Feature)
+items
+- id (PK)
+- store_id (FK -> stores.id)
+- created_by (FK -> users.id)
+- sku / barcode (unique per store, indexed for scanner lookup)
+- name
+- category (nullable)
+- quantity
+- reorder_limit       -- low-stock threshold ("limit" renamed for clarity)
+- unit_price           -- selling price
+- cost_price
+- created_at, updated_at
 
-- Automatic analytics generation after upload
-- Tier-based analytics depth:
-  - **Basic**: Descriptive statistics
-  - **Developer**: + Correlation
-  - **Pro**: Full statistical suite
-- Interactive charts and visualizations
-- Column profiling
-- Data sample preview (before cleaning)
+suppliers
+- id (PK)
+- store_id (FK -> stores.id)
+- name
+- contact_info
 
----
+purchases
+- id (PK)
+- store_id (FK -> stores.id)
+- item_id (FK -> items.id)
+- supplier_id (FK -> suppliers.id, nullable)
+- user_id (FK -> users.id)     -- who recorded the purchase
+- unit_price
+- quantity
+- total_cost           -- unit_price * quantity
+- created_at, updated_at
 
-### 5. Data Cleaning (Optional Step)
+sales
+- id (PK)
+- store_id (FK -> stores.id)
+- cashier_id (FK -> users.id)
+- customer_name (nullable)
+- subtotal
+- discount
+- tax
+- total
+- payment_method       -- cash, card, mobile money
+- status               -- completed, void, refunded
+- created_at, updated_at
 
-- User can choose to “Clean Data”
-- 11-step cleaning pipeline (background job)
-- Cleaning report (what was changed)
-- Store cleaned version of the file
-- Before vs After comparison
+sale_items
+- id (PK)
+- sale_id (FK -> sales.id)
+- item_id (FK -> items.id)
+- quantity
+- unit_price_at_sale
+- line_total
 
----
+stock_movements        -- audit trail for adjustments/shrinkage
+- id (PK)
+- item_id (FK -> items.id)
+- user_id (FK -> users.id)
+- type                 -- sale, purchase, adjustment, return
+- quantity_change       -- signed
+- reference_id          -- sale_id or purchase_id
+- created_at
+```
 
-### 6. Export & Download
+## 5. Functional Requirements
 
-- Download original file
-- Download cleaned file
-- Export analytics report
-- PDF Analytical Dossier (Pro tier)
-- CSV / JSON export
+**Authentication & RBAC**
 
-### 7. Dashboard
+- Login/logout, password reset via email, session timeout.
+- Roles: **Admin** (full access, billing, user management), **Manager** (inventory, reports, no billing), **Cashier** (sales/checkout only).
+- Middleware-enforced route/permission guards, not just UI hiding.
 
-- Key metrics (total uploads, success/failed jobs, storage used)
-- Recent uploads
-- Subscription status & billing cycle
-- Quick actions
+**Inventory Management**
 
-### 8. System & Background Processing
+- CRUD for items with SKU/barcode, price, cost, quantity, reorder threshold.
+- Low-stock alerts when quantity ≤ reorder_limit.
+- Barcode scan-to-add (handheld scanners act as keyboard-wedge input — ensure item search/add fields auto-focus and submit on Enter).
 
-- All heavy tasks run in background (Celery)
-- Status polling every 5 seconds (with retries)
-- Clear job statuses: Uploaded → Analyzing → Ready → Cleaning → Cleaned
-- Error handling and retry mechanism
+**Sales / Checkout**
 
----
+- Scan or search items into a cart, apply discounts/tax, multiple payment methods.
+- Generate a printable/emailable receipt.
+- Void/refund flow (admin/manager approval).
 
-### 9. Admin Features
+**Purchasing**
 
-- User management
-- Manual payment approval / rejection
-- Tier assignment
-- View uploads and system activity
+- Record stock intake from suppliers, auto-increment item quantity, track cost history.
 
----
+**Dashboard**
 
-### Summary by Priority
+- KPI cards: today's sales, revenue, profit margin, low-stock items, top-selling items.
+- Charts: sales trend (daily/weekly/monthly line chart), revenue by category (pie/bar).
+- Recent transactions table (last N sales, clickable for detail).
+- Recent purchases table.
+- Date-range filter for all widgets.
 
-| Priority     | Features                                      |
-|--------------|-----------------------------------------------|
-| **Core**     | Upload → Analytics → Clean → Export           |
-| **Important**| Billing (Manual + Paystack), Dashboard, Auth  |
-| **Later**    | Advanced sharing, Teams, Full SSE, Dask       |
+**SaaS / Billing**
 
-### AUTH LOGIC
+- Store signup creates a `stores` row + first admin `user` + trial or selected `billing` package.
+- Plan limits enforced (e.g., Basic = 1 store, limited users; Pro = multi-user, more items).
+- Subscription renewal reminders based on `date_renew`.
 
-1. User enters email and password
-2. System validates credentials
-3. System checks if account is active
-4. System checks if account is locked
-5. System checks subscription status
-6. On success → User is logged in
-7. On repeated failures → Account is temporarily locked
+**Responsive / Device Support**
 
-### UPLOAD LOGINC
+- Bootstrap/Tailwind responsive breakpoints for tablet (checkout screen) and desktop (admin dashboard).
+- Large touch targets on the sales screen for tablet use.
+- Barcode scanner compatibility (HID input, no special driver needed).
 
-1. User uploads file
-   → Save original file to Object Storage (S3/MinIO)
-   → Create Upload record (status = UPLOADED)
-   → Trigger background job: generate_initial_analytics()
+## 6. Suggested Build Order
 
-2. User lands on Upload Detail page
-   → Sees basic analytics immediately (tier-dependent)
-   → Can view sample of original data
-
-3. User clicks “Clean Data”
-   → Trigger background job: clean_data()
-   → status = CLEANING → CLEANED
-   → Store cleaned file in Object Storage
-   → Update analytics with cleaned version
-
-4. User can:
-   - Download Original
-   - Download Cleaned
-   - Export / Generate full report (PDF)
-
-### TECH STACK
-
-- **Frontend:** Django Templates + Tailwind CSS + HTMX  
-- **Backend:** Django 5  
-- **API Layer:** Django REST Framework (only for dynamic/AJAX endpoints)  
-- **Authentication:** django-allauth + django-axes  
-- **Task Queue:** Celery + Redis  
-- **Database:** PostgreSQL  
-- **File Storage:** MinIO (development) / AWS S3 (production)  
-- **Payments:** Paystack + Manual Payment  
-
-### WHEN TO CREATE API
-
-| Situation | Use DRF? | Recommendation |
-| --------- | -------- | -------------- |
-| "Normal page rendering (Dashboard, Upload list, Profile, Billing)" | No | Use Django Views + Templates |
-| Form submissions that reload the page | No | Normal Django forms |
-| "AJAX / dynamic updates (status polling, live progress)" | Yes | Use DRF |
-| Mobile app or future SPA frontend | Yes | Use DRF |
-| External integrations / webhooks | Yes | Use DRF |
-| File upload with progress bar (JavaScript) | Yes | Use DRF |
-| Charts that fetch data via JavaScript | Yes | Use DRF |
-
-### 8. Out of Scope (v1)
-
-- Real-time collaboration
-- Complex team permissions
-- Mobile native applications
-- Advanced AI-based data transformation
-
-### 9. Success Metrics
-
-- Time from upload to first analytics < 30 seconds (for normal files)
-- Successful cleaning rate > 90%
-- Clear visibility of Original vs Cleaned data
-- Simple and reliable payment approval process
+1. Multi-tenant auth + roles (stores, users, roles).
+2. Item CRUD + inventory.
+3. Sales/checkout flow + sale_items.
+4. Purchases + suppliers.
+5. Dashboard with KPIs/charts.
+6. Billing/subscription + plan-limit enforcement.
