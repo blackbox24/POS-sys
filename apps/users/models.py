@@ -66,7 +66,7 @@ class CustomUser(AbstractUser):
         help_text=_("Optional"),
     )
 
-    store = models.OneToOneField(Store, on_delete=models.CASCADE)
+    store = models.OneToOneField(Store, on_delete=models.SET_NULL, null=True)
 
     role = models.CharField(max_length=7, choices=ROLES, default="admin")
 

@@ -5,46 +5,45 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('billings', '0001_initial'),
-        ('users', '0001_initial'),
+        ("billings", "0001_initial"),
+        ("users", "0001_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='payment',
-            name='store',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='payments', to='users.store'),
+            model_name="payment",
+            name="store",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="payments", to="users.store"),
         ),
         migrations.AddField(
-            model_name='subscription',
-            name='activated_by_payment',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='activated_subscriptions', to='billings.payment'),
+            model_name="subscription",
+            name="activated_by_payment",
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="activated_subscriptions", to="billings.payment"),
         ),
         migrations.AddField(
-            model_name='subscription',
-            name='store',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='subscription', to='users.store'),
+            model_name="subscription",
+            name="store",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="subscription", to="users.store"),
         ),
         migrations.AddField(
-            model_name='subscription',
-            name='tier',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='tiers', to='billings.tierconfig'),
+            model_name="subscription",
+            name="tier",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="tiers", to="billings.tierconfig"),
         ),
         migrations.AddField(
-            model_name='payment',
-            name='tier',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='payments', to='billings.tierconfig'),
+            model_name="payment",
+            name="tier",
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="payments", to="billings.tierconfig"),
         ),
         migrations.AddIndex(
-            model_name='payment',
-            index=models.Index(fields=['store', 'status'], name='billings_pa_store_i_5726eb_idx'),
+            model_name="payment",
+            index=models.Index(fields=["store", "status"], name="billings_pa_store_i_5726eb_idx"),
         ),
         migrations.AddIndex(
-            model_name='payment',
-            index=models.Index(fields=['status', 'created_at'], name='billings_pa_status_cdb41e_idx'),
+            model_name="payment",
+            index=models.Index(fields=["status", "created_at"], name="billings_pa_status_cdb41e_idx"),
         ),
     ]

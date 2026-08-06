@@ -4,68 +4,66 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
-            name='Payment',
+            name="Payment",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('currency', models.CharField(default='GHS', max_length=3)),
-                ('amount', models.DecimalField(decimal_places=2, max_digits=10)),
-                ('method', models.CharField(choices=[('paystack', 'Paystack'), ('ussd', 'USSD'), ('manual', 'Manual')], max_length=20)),
-                ('status', models.CharField(choices=[('pending', 'Pending'), ('success', 'Success'), ('failed', 'Failed'), ('manual_review', 'Manual Review')], default='pending', max_length=20)),
-                ('paystack_reference', models.CharField(blank=True, max_length=100, null=True, unique=True)),
-                ('proof_of_payment', models.FileField(blank=True, help_text='Screenshot or receipt uploaded by the user', null=True, upload_to='payment_proofs/%Y/%m/')),
-                ('admin_note', models.TextField(blank=True, help_text='Internal note from admin during review')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('paid_at', models.DateTimeField(blank=True, null=True)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("currency", models.CharField(default="GHS", max_length=3)),
+                ("amount", models.DecimalField(decimal_places=2, max_digits=10)),
+                ("method", models.CharField(choices=[("paystack", "Paystack"), ("ussd", "USSD"), ("manual", "Manual")], max_length=20)),
+                ("status", models.CharField(choices=[("pending", "Pending"), ("success", "Success"), ("failed", "Failed"), ("manual_review", "Manual Review")], default="pending", max_length=20)),
+                ("paystack_reference", models.CharField(blank=True, max_length=100, null=True, unique=True)),
+                ("proof_of_payment", models.FileField(blank=True, help_text="Screenshot or receipt uploaded by the user", null=True, upload_to="payment_proofs/%Y/%m/")),
+                ("admin_note", models.TextField(blank=True, help_text="Internal note from admin during review")),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("paid_at", models.DateTimeField(blank=True, null=True)),
             ],
             options={
-                'verbose_name': 'Payment',
-                'verbose_name_plural': 'Payments',
-                'ordering': ['-created_at'],
+                "verbose_name": "Payment",
+                "verbose_name_plural": "Payments",
+                "ordering": ["-created_at"],
             },
         ),
         migrations.CreateModel(
-            name='Subscription',
+            name="Subscription",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('status', models.CharField(choices=[('active', 'Active'), ('expired', 'Expired'), ('canceled', 'Canceled'), ('trialing', 'Trialing')], default='active', max_length=20)),
-                ('current_period_start', models.DateTimeField()),
-                ('current_period_end', models.DateTimeField()),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("status", models.CharField(choices=[("active", "Active"), ("expired", "Expired"), ("canceled", "Canceled"), ("trialing", "Trialing")], default="active", max_length=20)),
+                ("current_period_start", models.DateTimeField()),
+                ("current_period_end", models.DateTimeField()),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
             ],
             options={
-                'verbose_name': 'Subscription',
-                'verbose_name_plural': 'Subscriptions',
+                "verbose_name": "Subscription",
+                "verbose_name_plural": "Subscriptions",
             },
         ),
         migrations.CreateModel(
-            name='TierConfig',
+            name="TierConfig",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('tier_name', models.CharField(choices=[('basic', 'BASIC'), ('dev', 'DEV'), ('prod', 'PRO')], help_text='Internal code used for permissions (basic, developer, pro)', max_length=20, unique=True)),
-                ('display_name', models.CharField(max_length=50)),
-                ('description', models.TextField(blank=True)),
-                ('currency', models.CharField(default='GHS', max_length=3)),
-                ('price_monthly', models.DecimalField(decimal_places=2, default=0.0, help_text='Monthly price in GHS', max_digits=10)),
-                ('price_yearly', models.DecimalField(blank=True, decimal_places=2, help_text='Yearly price in GHS (optional)', max_digits=10, null=True)),
-                ('features', models.JSONField(blank=True, default=dict, help_text='\n        Example:\n        {\n            "correlation": true,\n            "pdf_export": true,\n            "dask": true,\n            "priority_support": false,\n            "advanced_analytics": true\n        }\n        ')),
-                ('is_active', models.BooleanField(default=True)),
-                ('sort_order', models.PositiveIntegerField(default=0)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("tier_name", models.CharField(choices=[("basic", "BASIC"), ("dev", "DEV"), ("prod", "PRO")], help_text="Internal code used for permissions (basic, developer, pro)", max_length=20, unique=True)),
+                ("display_name", models.CharField(max_length=50)),
+                ("description", models.TextField(blank=True)),
+                ("currency", models.CharField(default="GHS", max_length=3)),
+                ("price_monthly", models.DecimalField(decimal_places=2, default=0.0, help_text="Monthly price in GHS", max_digits=10)),
+                ("price_yearly", models.DecimalField(blank=True, decimal_places=2, help_text="Yearly price in GHS (optional)", max_digits=10, null=True)),
+                ("features", models.JSONField(blank=True, default=dict, help_text='\n        Example:\n        {\n            "correlation": true,\n            "pdf_export": true,\n            "dask": true,\n            "priority_support": false,\n            "advanced_analytics": true\n        }\n        ')),
+                ("is_active", models.BooleanField(default=True)),
+                ("sort_order", models.PositiveIntegerField(default=0)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
             ],
             options={
-                'verbose_name': 'Tier / Plan',
-                'verbose_name_plural': 'Tiers / Plans',
-                'ordering': ['sort_order'],
+                "verbose_name": "Tier / Plan",
+                "verbose_name_plural": "Tiers / Plans",
+                "ordering": ["sort_order"],
             },
         ),
     ]

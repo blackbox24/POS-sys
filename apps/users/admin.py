@@ -67,7 +67,9 @@ class CustomUserAdmin(BaseUserAdmin):
         "updated_at",
     )
     # inlines = [SubscriptionInline]
-    raw_id_fields = ["store",]
+    raw_id_fields = [
+        "store",
+    ]
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (

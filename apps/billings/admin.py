@@ -36,7 +36,6 @@ class TierConfigAdmin(admin.ModelAdmin):
 class PaymentAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "user_email",
         "tier",
         "amount_display",
         "method",
@@ -56,10 +55,6 @@ class PaymentAdmin(admin.ModelAdmin):
         ("Manual Payment", {"fields": ("proof_of_payment", "admin_note")}),
         ("Timestamps", {"fields": ("created_at", "paid_at"), "classes": ("collapse",)}),
     )
-
-    @admin.display(description="User")
-    def user_email(self, obj: Payment) -> str:
-        return obj.user.email
 
     @admin.display(description="Amount")
     def amount_display(self, obj: Payment) -> str:
