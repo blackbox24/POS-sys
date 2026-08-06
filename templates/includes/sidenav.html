@@ -28,7 +28,7 @@
         </li>
         <!-- Users and Permissions -->
          <li class="menu-item {% if section == 'users' %} active {% endif %} ">
-            <a href="" class="menu-link">
+            <a href="{% url 'users:index' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-group"></i>
                 <div class="text-truncate" data-i18n="dashboard">Users</div>
             </a>
