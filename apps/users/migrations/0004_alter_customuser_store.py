@@ -5,15 +5,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('users', '0003_alter_store_name'),
+        ("users", "0003_alter_store_name"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='customuser',
-            name='store',
-            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='users.store'),
+            model_name="customuser",
+            name="store",
+            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to="users.store"),
         ),
     ]

@@ -12,16 +12,8 @@ User = get_user_model()
 
 # Fixed typos and proper codenames
 STORES = [
-    {
-        "name":"store_1",
-        "address": "Kasoa",
-        "phone": "+233209117002"
-    },
-    {
-        "name":"store_2",
-        "address": "Kasoa",
-        "phone": "+233209117001"
-    },
+    {"name": "store_1", "address": "Kasoa", "phone": "+233209117002"},
+    {"name": "store_2", "address": "Kasoa", "phone": "+233209117001"},
 ]
 GROUP_PERMISSIONS = {
     "customuser": {
@@ -33,7 +25,7 @@ GROUP_PERMISSIONS = {
         "view": ["cashier", "manager", "admin"],
     },
     "payment": {
-        "view": [ "manager", "admin"],
+        "view": ["manager", "admin"],
         "add": ["manager", "admin"],
     },
 }
@@ -90,24 +82,20 @@ class Command(BaseCommand):
             for action, group_list in actions.items():
                 codename = f"{action}_{model_name}"
                 try:
-                    perm = Permission.objects.get(
-                        codename=codename, content_type__app_label=app_label
-                    )
+                    perm = Permission.objects.get(codename=codename, content_type__app_label=app_label)
                     for group_name in group_list:
                         if group_name in groups:
                             groups[group_name].permissions.add(perm)
                             self.stdout.write(self.style.SUCCESS(f"✓ {codename} → {group_name}"))
                 except Permission.DoesNotExist:
-                    self.stdout.write(
-                        self.style.ERROR(f"Permission {app_label}.{codename} does not exist!")
-                    )
+                    self.stdout.write(self.style.ERROR(f"Permission {app_label}.{codename} does not exist!"))
 
     def get_app_label(self, model_name):
         mapping = {
             "store": "users",
             "customuser": "users",
-            "payment":"billings",
-            "subscription":"billings",
+            "payment": "billings",
+            "subscription": "billings",
         }
         return mapping.get(model_name, "users")
 
@@ -120,30 +108,10 @@ class Command(BaseCommand):
                 "staff": True,
                 "super": True,
             },
-            {
-                "email": "admin@mail.com",
-                "password": "admin123",
-                "group": "admin",
-                "store": "store_1"
-            },
-            {
-                "email": "cashier@mail.com",
-                "password": "cashier123",
-                "group": "cashier",
-                "store": "store_1"
-            },
-            {
-                "email": "manager@mail.com",
-                "password": "manager123",
-                "group": "manager",
-                "store": "store_1"
-            },
-            {
-                "email": "admin2@mail.com",
-                "password": "admin123",
-                "group": "admin",
-                "store": "store_2"
-            },
+            {"email": "admin@mail.com", "password": "admin123", "group": "admin", "store": "store_1"},
+            {"email": "cashier@mail.com", "password": "cashier123", "group": "cashier", "store": "store_1"},
+            {"email": "manager@mail.com", "password": "manager123", "group": "manager", "store": "store_1"},
+            {"email": "admin2@mail.com", "password": "admin123", "group": "admin", "store": "store_2"},
         ]
 
         for data in users_data:
@@ -152,12 +120,7 @@ class Command(BaseCommand):
                 continue
             store = Store.objects.get(name=data["store"]) if data.get("store") is not None else None
             user = User.objects.create_user(  # pyright: ignore[reportAttributeAccessIssue]
-                email=data["email"],
-                password=data["password"],
-                is_staff=data.get("staff", True),
-                is_superuser=data.get("super", False),
-                store=store
+                email=data["email"], password=data["password"], is_staff=data.get("staff", True), is_superuser=data.get("super", False), store=store
             )
             user.groups.add(groups[data["group"]])
             self.stdout.write(self.style.SUCCESS(f"Created {data['email']} → {data['group']}"))
-
