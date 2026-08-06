@@ -5,7 +5,7 @@
 
 {% block content %}
 <div class="content-wrapper">
-  
+
   <div class="container-xxl flex-grow-1 container-p-y">
     {% if messages %}
       {% for message in messages %}
@@ -15,179 +15,108 @@
         </div>
       {% endfor %}
     {% endif %}
-    <!-- Summary Cards -->
-    <div class="row">
-      <div class="col-lg-3 col-md-6 col-12 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex justify-content-between">
-              <div>
-                <span class="badge bg-label-primary mb-2">Total Sales</span>
-                <h3 class="mb-0">{{ total_sales | default:"N/A" }}</h3>
-              </div>
-              <div class="avatar">
-                <span class="avatar-initial rounded bg-label-success">
-                  <i class="bx bxs-badge-dollar fs-3"></i>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <div class="col-lg-3 col-md-6 col-12 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex justify-content-between">
-              <div>
-                <span class="badge bg-label-warning mb-2">Total Transactions</span>
-                <h3 class="mb-0">{{ total_tx | default:"N/A" }}</h3>
-              </div>
-              <div class="avatar">
-                <span class="avatar-initial rounded bg-label-warning">
-                  <i class="bx bx-cart fs-3"></i>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-lg-3 col-md-6 col-12 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex justify-content-between">
-              <div>
-                <span class="badge bg-label-info mb-2">Average order</span>
-                <h3 class="mb-0">{{ avg_order | default:"N/A" }}</h3>
-              </div>
-              <div class="avatar">
-                <span class="avatar-initial rounded bg-label-info">
-                  <i class="bx bx-trending-up fs-3"></i>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-lg-3 col-md-6 col-12 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex justify-content-between">
-              <div>
-                <span class="badge bg-label-danger mb-2">low stock items</span>
-                <h3 class="mb-0">{{ total_low_stocks | default:"N/A" }}</h3>
-              </div>
-              <div class="avatar">
-                <span class="avatar-initial rounded bg-label-danger">
-                  <i class="bx bx-trending-down fs-3"></i>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- Query/Filter Form -->
     <div class="card mb-4">
         <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h5>Sales Overview</h5>
-                <p class="text-muted mb-0">
-                Showing data for: <strong>{{ period_label }}</strong>
-                (<strong>GHS {{ total_collected_period }}</strong> collected)
-                </p>
-            </div>
-
-            <div class="btn-group">
-                <a href="?period=today" class="btn btn-sm {% if current_period == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Today</a>
-                <a href="?period=week" class="btn btn-sm {% if current_period == 'week' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Week</a>
-                <a href="?period=month" class="btn btn-sm {% if current_period == 'month' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Month</a>
-                <a href="?period=all" class="btn btn-sm btn-outline-secondary">All Time</a>
-            </div>
-            </div>
-            <!-- Custom Date Picker -->
-            <form method="get" class="mt-3">
-            <div class="row g-3">
-                <div class="col-auto">
-                <input type="date" name="start" class="form-control form-control-sm" value="{{ custom_start|default:'' }}">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <h5 class="mb-0">Reports Filter</h5>
+                <div class="btn-group">
+                    <a href="?period=today" class="btn btn-sm {% if current_period == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Today</a>
+                    <a href="?period=week" class="btn btn-sm {% if current_period == 'week' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Week</a>
+                    <a href="?period=month" class="btn btn-sm {% if current_period == 'month' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Month</a>
                 </div>
-                <div class="col-auto">
-                <span class="align-middle">to</span>
-                </div>
-                <div class="col-auto">
-                <input type="date" name="end" class="form-control form-control-sm" value="{{ custom_end|default:'' }}">
-                </div>
-                <div class="col-auto">
-                <button type="submit" name="period" value="custom" class="btn btn-sm btn-primary">Apply</button>
-                </div>
+                <form method="get" class="d-flex gap-2">
+                    <input type="date" name="start" class="form-control form-control-sm" value="{{ custom_start|default:'' }}" required>
+                    <span>to</span>
+                    <input type="date" name="end" class="form-control form-control-sm" value="{{ custom_end|default:'' }}" required>
+                    <button type="submit" name="period" value="custom" class="btn btn-sm btn-primary">Apply</button>
+                </form>
             </div>
-            </form>
+            <p class="text-muted mt-3 mb-0">Showing data for: <strong>{{ period_label }}</strong></p>
         </div>
     </div>
+
+    <!-- Summary Cards -->
+    <div class="row">
+        {% for kpi in kpi_data %}
+        <div class="col-lg-3 col-md-6 col-12 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <span class="badge {{ kpi.badge_class }} mb-2">{{ kpi.title }}</span>
+                            <h4 class="mb-0 text-nowrap" style="font-size: 1.25rem;">{{ kpi.value }}</h4>
+                        </div>
+                        <div class="avatar">
+                            <span class="avatar-initial rounded {{ kpi.icon_bg }}">
+                                <i class="bx {{ kpi.icon }} fs-3"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
     <!-- Charts Row -->
     <div class="row">
-      <!-- Monthly Revenue Chart -->
-      <div class="col-xl-8 mb-4">
-        <div class="card h-100">
-          <div class="card-header">
-            <h5 class="mb-0">Collection Trend (Last 6 Months)</h5>
-          </div>
+      <div class="col-12 mb-4">
+        <div class="card">
+          <div class="card-header"><h5 class="mb-0">Transactions Per Period</h5></div>
           <div class="card-body">
-            <canvas id="monthlyChart" height="300"></canvas>
+            <canvas id="transactionChart" height="100"></canvas>
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Top Branches -->
-      <div class="col-xl-4 mb-4">
-        <div class="card h-100">
-          <div class="card-header">
-            <h5 class="mb-0">Top Bought Items</h5>
-          </div>
-          <div class="card-body">
-            <canvas id="branchChart"></canvas>
-          </div>
+    <!-- Profit & Loss Section -->
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">Profit & Loss (Summary)</h5></div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-4"><h6>Revenue</h6><h4 class="text-nowrap" style="font-size: 1.25rem;">GHS {{ total_revenue }}</h4></div>
+                        <div class="col-md-4"><h6>Cost of Goods</h6><h4 class="text-nowrap" style="font-size: 1.25rem;">GHS {{ total_cogs }}</h4></div>
+                        <div class="col-md-4"><h6>Gross Profit</h6><h4 class="text-success text-nowrap" style="font-size: 1.25rem;">GHS {{ gross_profit }}</h4></div>
+                    </div>
+                </div>
+            </div>
         </div>
-      </div>
-    </div> 
+    </div>
 
-    <!-- Recent blogs -->
+    <!-- Recent Transactions -->
     <div class="row">
       <div class="col-12">
         <div class="card">
           <div class="card-header">
-            <h5 class="mb-0">Recent Sales</h5>
+            <h5 class="mb-0">Recent Transactions</h5>
           </div>
           <div class="table-responsive">
             <table class="table table-hover">
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>title</th>
-                  <th>link</th>
-                  <th>tags</th>
-                  <th>recorded by</th>
+                  <th>TXN ID</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Recorded By</th>
                 </tr>
               </thead>
               <tbody>
-                {% for blog in recent_blogs %}
+                {% for txn in recent_transactions %}
                 <tr>
-                  <td>{{blog.updated_at}}</td>
-                  <td>{{blog.title}}</td>
-                  <td>
-                    <a href="{% url 'core:single_blog_view' slug=blog.slug %}">{{blog.slug}}</a>
-                  </td>
-                  <td>
-                    {% for tag in blog.tags.all %}
-                      <span class="badge badge-primary">{{tag}}</span>
-                    {% endfor %}
-                  </td>
-                  <td>{{blog.author.get_full_name}}</td>
+                  <td>{{ txn.created_at }}</td>
+                  <td>{{ txn.id }}</td>
+                  <td>{{ txn.amount }}</td>
+                  <td><span class="badge bg-label-primary">{{ txn.status }}</span></td>
+                  <td>{{ txn.recorded_by }}</td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="7" class="text-center">No Blogs published yet</td></tr>
+                <tr><td colspan="5" class="text-center">No transactions recorded</td></tr>
                 {% endfor %}
               </tbody>
             </table>
@@ -198,6 +127,24 @@
 
   </div>
 </div>
+{% endblock %}
 
-<!-- Charts JS -->
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('transactionChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5'],
+            datasets: [{
+                label: 'Transactions',
+                data: [12, 19, 3, 5, 2],
+                borderColor: 'rgb(75, 192, 192)',
+                tension: 0.1
+            }]
+        },
+        options: { responsive: true }
+    });
+</script>
 {% endblock %}
