@@ -28,11 +28,24 @@ GROUP_PERMISSIONS = {
         "view": ["manager", "admin"],
         "add": ["manager", "admin"],
     },
-    "sales": {
+    "sale": {
+        "view": ["manager", "cashier", "admin"],
+        "add": ["manager", "admin", "cashier"],
+        "export": ["admin", "manager"],
+    },
+    "saleitem": {
         "view": ["manager", "cashier", "admin"],
         "add": ["manager", "admin", "cashier"],
     },
-    "inventory": {
+    "product": {
+        "view": ["manager", "admin"],
+        "add": ["manager", "admin"],
+    },
+    "purchase": {
+        "view": ["manager", "admin"],
+        "add": ["manager", "admin"],
+    },
+    "purchaseitem": {
         "view": ["manager", "admin"],
         "add": ["manager", "admin"],
     },
@@ -104,6 +117,11 @@ class Command(BaseCommand):
             "customuser": "users",
             "payment": "billings",
             "subscription": "billings",
+            "product": "inventory",
+            "purchase": "inventory",
+            "purchaseitem": "inventory",
+            "sale": "sales",
+            "saleitem": "sales",
         }
         return mapping.get(model_name, "users")
 

@@ -17,6 +17,11 @@ class Sale(models.Model):
     payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        permissions = [
+            ("export_sale", "Can export sale"),
+        ]
+
     def __str__(self):
         return f"Sale {self.pk} - {self.total_amount}"
 
