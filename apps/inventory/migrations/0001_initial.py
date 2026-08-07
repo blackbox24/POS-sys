@@ -5,41 +5,40 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('users', '0004_alter_customuser_store'),
+        ("users", "0004_alter_customuser_store"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Category',
+            name="Category",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('name', models.CharField(max_length=100)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('store', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='categories', to='users.store')),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("name", models.CharField(max_length=100)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("store", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="categories", to="users.store")),
             ],
             options={
-                'verbose_name_plural': 'Categories',
+                "verbose_name_plural": "Categories",
             },
         ),
         migrations.CreateModel(
-            name='Product',
+            name="Product",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('name', models.CharField(max_length=200)),
-                ('sku', models.CharField(blank=True, max_length=50)),
-                ('barcode', models.CharField(blank=True, max_length=100)),
-                ('cost_price', models.DecimalField(decimal_places=2, max_digits=10)),
-                ('selling_price', models.DecimalField(decimal_places=2, max_digits=10)),
-                ('stock_quantity', models.PositiveIntegerField(default=0)),
-                ('reorder_level', models.PositiveIntegerField(default=10)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('category', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='inventory.category')),
-                ('store', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='products', to='users.store')),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("name", models.CharField(max_length=200)),
+                ("sku", models.CharField(blank=True, max_length=50)),
+                ("barcode", models.CharField(blank=True, max_length=100)),
+                ("cost_price", models.DecimalField(decimal_places=2, max_digits=10)),
+                ("selling_price", models.DecimalField(decimal_places=2, max_digits=10)),
+                ("stock_quantity", models.PositiveIntegerField(default=0)),
+                ("reorder_level", models.PositiveIntegerField(default=10)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("category", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to="inventory.category")),
+                ("store", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="products", to="users.store")),
             ],
         ),
     ]

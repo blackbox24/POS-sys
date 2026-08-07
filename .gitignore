@@ -7,3 +7,5 @@
 __pycache__
 statics/
 static/
+.ruff_cache/
+.mypy_cache/
