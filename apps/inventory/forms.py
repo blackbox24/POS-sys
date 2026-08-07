@@ -44,7 +44,7 @@ class PurchaseForm(forms.ModelForm):
         }
 
 
-PurchaseItemFormSet = forms.inlineformset_factory(
+PurchaseItemFormSet = forms.inlineformset_factory(  # type:ignore
     Purchase,
     PurchaseItem,
     fields=["product", "quantity", "cost_price"],
