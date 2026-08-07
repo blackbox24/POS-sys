@@ -68,21 +68,21 @@
                 </ul>
             </li>
         {% endif %}
-        {% if perms.inventories.view_stock or perms.inventories.view_purchase %}
+        {% if perms.inventory.view_product or perms.inventory.view_purchase %}
             <li class="menu-item {% if section == 'inventory' %} active open{% endif %} ">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-cart"></i>
                     <div class="text-truncate" data-i18n="perms">Inventory</div>
                 </a>
                 <ul class="menu-sub">
-                    {% if perms.inventories.view_stock %}
+                    {% if perms.inventory.view_product %}
                         <li class="menu-item {% if subsection == 'stocks' %} active{% endif %} ">
                             <a href="" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Stocks</div>
+                                <div class="text-truncate" data-i18n="users">Products</div>
                             </a>
                         </li>
                     {% endif %}
-                    {% if perms.inventories.view_purchase %}
+                    {% if perms.inventory.view_purchase %}
                         <li class="menu-item {% if subsection == 'purchases' %} active{% endif %} ">
                             <a href="" class="menu-link">
                                 <div class="text-truncate" data-i18n="users">Purchases</div>
