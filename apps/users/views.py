@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import UserForm
 from .models import CustomUser as User
+from utils.decorators import check_subscription
 
 
 @login_required
@@ -19,6 +20,7 @@ def index(request) -> HttpResponse:
 
 @login_required
 @permission_required("users.add_customuser")
+@check_subscription
 def add_user_view(request) -> HttpResponse:
     if request.method == "POST":
         form = UserForm(request.POST)
@@ -42,6 +44,7 @@ def add_user_view(request) -> HttpResponse:
 
 @login_required
 @permission_required("users.change_customuser")
+@check_subscription
 def edit_user_view(request, pk: int) -> HttpResponse:
     user = get_object_or_404(User, pk=pk, store=request.user.store)
 
@@ -61,6 +64,7 @@ def edit_user_view(request, pk: int) -> HttpResponse:
 
 @login_required
 @permission_required("users.delete_customuser")
+@check_subscription
 def delete_user_view(request, pk: int) -> HttpResponse:
     user = get_object_or_404(User, pk=pk, store=request.user.store)
 

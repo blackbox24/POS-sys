@@ -50,7 +50,7 @@ class PaymentAdmin(admin.ModelAdmin):
     actions = ("approve_manual_payments", "reject_manual_payments")
 
     fieldsets = (
-        (None, {"fields": ("user", "tier", "amount", "currency", "method", "status")}),
+        (None, {"fields": ("store", "tier", "amount", "currency", "method", "status")}),
         ("Paystack", {"fields": ("paystack_reference",), "classes": ("collapse",)}),
         ("Manual Payment", {"fields": ("proof_of_payment", "admin_note")}),
         ("Timestamps", {"fields": ("created_at", "paid_at"), "classes": ("collapse",)}),
@@ -122,7 +122,7 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "updated_at",
     )
     list_filter = ("status", "tier")
-    search_fields = ("store__",)
+    # search_fields = ("store__",)
     readonly_fields = ("created_at", "updated_at")
     autocomplete_fields = ("tier", "activated_by_payment")
 
