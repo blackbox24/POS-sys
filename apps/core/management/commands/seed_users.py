@@ -6,6 +6,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from apps.inventory.models import Category
 from apps.users.models import Store
 
 User = get_user_model()
@@ -15,6 +16,8 @@ STORES = [
     {"name": "store_1", "address": "Kasoa", "phone": "+233209117002"},
     {"name": "store_2", "address": "Kasoa", "phone": "+233209117001"},
 ]
+CATEGORIES = ["Electronics", "Groceries", "Clothing", "Stationery", "Home & Kitchen", "Health & Beauty", "Automotive", "Toys & Games", "Books", "Furniture"]
+
 GROUP_PERMISSIONS = {
     "customuser": {
         "view": ["admin"],
@@ -40,6 +43,7 @@ GROUP_PERMISSIONS = {
     "product": {
         "view": ["manager", "admin"],
         "add": ["manager", "admin"],
+        "change": ["manager", "admin"],
     },
     "purchase": {
         "view": ["manager", "admin"],
@@ -72,20 +76,29 @@ class Command(BaseCommand):
             # 2. Assign Model Permissions
             self.assign_model_permissions(groups)
 
-            # 3. Create Superuser & Test Users (skip in prod if needed)
+            # 3. Create Global Categories
+            self.create_categories()
+
+            # 4. Create Superuser & Test Users (skip in prod if needed)
             if not options["skip_users"]:
-                for store in STORES:
-                    self.create_stores(store)
+                for store_data in STORES:
+                    self.create_stores(store_data)
                 self.create_users(groups)
 
         self.stdout.write(self.style.SUCCESS("Initial setup completed successfully!"))
 
-    def create_stores(self, store):
-        if not Store.objects.filter(name=store["name"]).exists():
-            Store.objects.create(name=store["name"], address=store["address"], phone=store["phone"])
-            self.stdout.write(self.style.SUCCESS(f"{store['name']} store successfully created"))
+    def create_stores(self, store_data):
+        store, created = Store.objects.get_or_create(name=store_data["name"], defaults={"address": store_data["address"], "phone": store_data["phone"]})
+        if created:
+            self.stdout.write(self.style.SUCCESS(f"{store.name} store successfully created"))
         else:
-            self.stdout.write(self.style.ERROR(f"{store['name']} store already exists"))
+            self.stdout.write(self.style.WARNING(f"{store.name} store already exists"))
+        return store
+
+    def create_categories(self):
+        for cat_name in CATEGORIES:
+            Category.objects.get_or_create(name=cat_name)
+        self.stdout.write(self.style.SUCCESS("Global categories created."))
 
     def create_groups(self):
         group_names = ["admin", "cashier", "manager"]

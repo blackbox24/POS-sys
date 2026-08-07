@@ -20,6 +20,7 @@
                         <th>Cost Price</th>
                         <th>Selling Price</th>
                         <th>Stock</th>
+                        <th>Limit</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -28,13 +29,28 @@
                     <tr>
                         <td>{{ product.name }}</td>
                         <td>{{ product.sku }}</td>
-                        <td>{{ product.cost_price }}</td>
-                        <td>{{ product.selling_price }}</td>
+                        <td>GH₵{{ product.current_cost_price }}</td>
+                        <td>GH₵{{ product.current_selling_price }}</td>
                         <td>{{ product.stock_quantity }}</td>
+                        <td>{{ product.reorder_level }}</td>
                         <td>
-                            {% if perms.inventory.change_product %}
-                                <a href="{% url 'inventory:edit' product.pk %}" class="btn btn-sm btn-icon btn-primary"><i class="bx bx-edit"></i></a>
-                            {% endif %}
+                            <div class="dropdown">
+                                <button
+                                type="button"
+                                class="btn p-0 dropdown-toggle hide-arrow"
+                                data-bs-toggle="dropdown"
+                                >
+                                <i class="icon-base bx bx-dots-vertical-rounded"></i>
+                                </button>
+                                <div class="dropdown-menu">
+                                {% if perms.inventory.change_product  %}
+                                    <a class="dropdown-item" href="{% url 'inventory:edit' product.pk %}"
+                                    ><i class="icon-base bx bx-edit-alt me-1"></i> Edit inventory</a
+                                    >
+                                {% endif %}
+                                
+                                </div>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}

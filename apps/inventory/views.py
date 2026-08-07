@@ -28,8 +28,10 @@ def add_product_view(request) -> HttpResponse:
             product = form.save(commit=False)
             product.store = request.user.store
             product.save()
-            messages.success(request, "Product added successfully!")
+            messages.success(request, f"Product {product.name} added successfully.")
             return redirect("inventory:list")
+        else:
+            messages.error(request, "Failed to add product. Please correct the errors.")
     else:
         form = ProductForm()
 
@@ -48,8 +50,10 @@ def edit_product_view(request, pk: int) -> HttpResponse:
         form = ProductForm(request.POST, instance=product)
         if form.is_valid():
             form.save()
-            messages.success(request, "Product updated successfully!")
+            messages.success(request, f"Product {product.name} updated successfully.")
             return redirect("inventory:list")
+        else:
+            messages.error(request, "Failed to update product. Please check the form fields.")
     else:
         form = ProductForm(instance=product)
 
@@ -90,8 +94,10 @@ def add_purchase_view(request) -> HttpResponse:
                 purchase.total_cost = total_cost
                 purchase.save()
 
-                messages.success(request, "Purchase recorded successfully!")
-                return redirect("inventory:list")
+                messages.success(request, "Purchase recorded successfully.")
+                return redirect("inventory:list_purchases")
+        else:
+            messages.error(request, "Failed to record purchase. Please correct the errors.")
     else:
         form = PurchaseForm()
         formset = PurchaseItemFormSet()

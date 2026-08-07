@@ -29,13 +29,13 @@ def add_user_view(request) -> HttpResponse:
             user = form.save(commit=False)
             user.store = request.user.store
             user.save()
-            messages.success(request, "User created successfully!")
+            messages.success(request, f"User {user.email} has been successfully created.")
             return redirect("users:index")
         else:
+            messages.error(request, "Failed to create user. Please correct the errors in the form.")
             form.fields["password"].widget.attrs["disabled"] = True
     else:
         form = UserForm()
-        # Disable password field for add_user_view
         form.fields["password"].widget.attrs["disabled"] = True
 
     template_name = "users/add_user.html"
@@ -53,8 +53,10 @@ def edit_user_view(request, pk: int) -> HttpResponse:
         form = UserForm(request.POST, instance=user)
         if form.is_valid():
             form.save()
-            messages.success(request, "User updated successfully!")
+            messages.success(request, f"User {user.email} updated successfully.")
             return redirect("users:index")
+        else:
+            messages.error(request, "Failed to update user. Please check the form fields.")
     else:
         form = UserForm(instance=user)
 
@@ -71,7 +73,7 @@ def delete_user_view(request, pk: int) -> HttpResponse:
 
     if request.method == "POST":
         user.delete()
-        messages.success(request, "User deleted successfully!")
+        messages.success(request, "User deleted successfully.")
         return redirect("users:index")
 
     template_name = "users/delete_user.html"

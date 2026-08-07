@@ -24,7 +24,7 @@
                     <tr>
                         <td>{{ purchase.created_at|date:"Y-m-d H:i" }}</td>
                         <td>{{ purchase.supplier_name }}</td>
-                        <td>{{ purchase.total_cost }}</td>
+                        <td>GH₵{{ purchase.total_cost }}</td>
                         <td>
                             <a href="{% url 'inventory:purchase_detail' purchase.pk %}" class="btn btn-sm btn-info">Details</a>
                         </td>

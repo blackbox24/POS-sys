@@ -8,11 +8,11 @@ class ProductForm(forms.ModelForm):
         model = Product
         fields = ["name", "category", "sku", "barcode", "reorder_level"]
         widgets = {
-            "name": forms.TextInput(attrs={"class": "form-control"}),
+            "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Enter product name"}),
             "category": forms.Select(attrs={"class": "form-select"}),
-            "sku": forms.TextInput(attrs={"class": "form-control", "readonly": "readonly"}),
-            "barcode": forms.TextInput(attrs={"class": "form-control"}),
-            "reorder_level": forms.NumberInput(attrs={"class": "form-control"}),
+            "sku": forms.TextInput(attrs={"class": "form-control", "readonly": "readonly", "placeholder": "Auto-generated"}),
+            "barcode": forms.TextInput(attrs={"class": "form-control", "placeholder": "Scan or enter barcode"}),
+            "reorder_level": forms.NumberInput(attrs={"class": "form-control", "placeholder": "e.g., 10"}),
         }
         labels = {
             "name": "Product Name",
@@ -44,12 +44,12 @@ class PurchaseForm(forms.ModelForm):
         }
 
 
-PurchaseItemFormSet = forms.inlineformset_factory(  # type:ignore
+PurchaseItemFormSet = forms.inlineformset_factory(  # type: ignore
     Purchase,
     PurchaseItem,
     fields=["product", "quantity", "cost_price"],
     extra=1,
-    can_delete=True,
+    can_delete=False,
     widgets={
         "product": forms.Select(attrs={"class": "form-select"}),
         "quantity": forms.NumberInput(attrs={"class": "form-control", "placeholder": "Enter quantity"}),

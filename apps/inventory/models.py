@@ -6,8 +6,7 @@ from apps.users.models import Store
 
 
 class Category(models.Model):
-    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="categories")
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

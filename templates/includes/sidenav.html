@@ -22,7 +22,7 @@
         <!-- Dashboards -->
         <li class="menu-item {% if section == 'dashboard' %} active {% endif %} ">
             <a href="{% url 'core:dashboard' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-home-smile"></i>
+                <i class="menu-icon tf-icons bx bxs-dashboard"></i>
                 <div class="text-truncate" data-i18n="dashboard">Dashboard</div>
             </a>
         </li>
@@ -30,16 +30,16 @@
         {% if perms.users.view_customuser %}
          <li class="menu-item {% if section == 'users' %} active {% endif %} ">
             <a href="{% url 'users:index' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-group"></i>
+                <i class="menu-icon tf-icons bx bxs-user"></i>
                 <div class="text-truncate" data-i18n="dashboard">Users</div>
             </a>
         </li>
         {% endif %}
-        <!-- Users and Permissions -->
+        <!-- Sales -->
         {% if perms.sales.view_sale %}
          <li class="menu-item {% if section == 'sales' %} active {% endif %} ">
-            <a href="" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-dollar"></i>
+            <a href="#" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-chart"></i>
                 <div class="text-truncate" data-i18n="dashboard">Sales</div>
             </a>
         </li>
@@ -47,7 +47,7 @@
         {% if perms.billings.view_payment or perms.billings.view_subscription %}
             <li class="menu-item {% if section == 'billing' %} active open{% endif %} ">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bx-dollar"></i>
+                    <i class="menu-icon tf-icons bx bxs-credit-card"></i>
                     <div class="text-truncate" data-i18n="perms">Billing</div>
                 </a>
                 <ul class="menu-sub">
@@ -71,20 +71,20 @@
         {% if perms.inventory.view_product or perms.inventory.view_purchase %}
             <li class="menu-item {% if section == 'inventory' %} active open{% endif %} ">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bx-cart"></i>
+                    <i class="menu-icon tf-icons bx bxs-package"></i>
                     <div class="text-truncate" data-i18n="perms">Inventory</div>
                 </a>
                 <ul class="menu-sub">
                     {% if perms.inventory.view_product %}
                         <li class="menu-item {% if subsection == 'product' %} active{% endif %} ">
-                            <a href="{% url 'inventory:list' %}"" class="menu-link">
+                            <a href="{% url 'inventory:list' %}" class="menu-link">
                                 <div class="text-truncate" data-i18n="users">Products</div>
                             </a>
                         </li>
                     {% endif %}
                     {% if perms.inventory.view_purchase %}
                         <li class="menu-item {% if subsection == 'purchases' %} active{% endif %} ">
-                            <a href="{% url 'inventory:list_purchases' %}"" class="menu-link">
+                            <a href="{% url 'inventory:list_purchases' %}" class="menu-link">
                                 <div class="text-truncate" data-i18n="users">Purchases</div>
                             </a>
                         </li>
