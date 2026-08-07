@@ -10,7 +10,9 @@ from apps.users.models import CustomUser, Store
 class InventoryTests(TestCase):
     def setUp(self):
         self.store = Store.objects.create(name="Test Store", address="123 St", phone="12345678901")
-        self.user = CustomUser.objects.create_user(email="test@test.com", password="password", store=self.store)
+        self.user = CustomUser.objects.create(email="test@test.com", store=self.store)
+        self.user.set_password("password")
+        self.user.save()
         self.tier = TierConfig.objects.create(tier_name="basic", display_name="Basic")
 
         # Create active subscription
