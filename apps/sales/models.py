@@ -1,3 +1,32 @@
 from django.db import models
 
-# Create your models here.
+from apps.inventory.models import Product
+from apps.users.models import CustomUser, Store
+
+
+class Sale(models.Model):
+    PAYMENT_METHOD_CHOICES = (
+        ("cash", "Cash"),
+        ("card", "Card"),
+        ("mobile", "Mobile Money"),
+    )
+
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="sales")
+    cashier = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True)
+    total_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Sale {self.pk} - {self.total_amount}"
+
+
+class SaleItem(models.Model):
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField()
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"{self.product.name} x {self.quantity}"

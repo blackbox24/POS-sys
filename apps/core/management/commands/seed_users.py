@@ -28,6 +28,14 @@ GROUP_PERMISSIONS = {
         "view": ["manager", "admin"],
         "add": ["manager", "admin"],
     },
+    "sales": {
+        "view": ["manager", "cashier", "admin"],
+        "add": ["manager", "admin", "cashier"],
+    },
+    "inventory": {
+        "view": ["manager", "admin"],
+        "add": ["manager", "admin"],
+    },
 }
 
 
