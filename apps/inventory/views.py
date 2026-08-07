@@ -1,1 +1,119 @@
-# Create your views here.
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.db import transaction
+from django.http.response import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+
+from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
+from apps.inventory.models import Product, Purchase
+from utils.decorators import check_subscription
+
+
+@login_required
+@permission_required("inventory.view_product", raise_exception=True)
+def inventory_list_view(request) -> HttpResponse:
+    products = Product.objects.filter(store=request.user.store)
+    template_name = "inventory/list.html"
+    context = {"section": "inventory", "subsection": "product", "products": products}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("inventory.add_product", raise_exception=True)
+@check_subscription
+def add_product_view(request) -> HttpResponse:
+    if request.method == "POST":
+        form = ProductForm(request.POST)
+        if form.is_valid():
+            product = form.save(commit=False)
+            product.store = request.user.store
+            product.save()
+            messages.success(request, "Product added successfully!")
+            return redirect("inventory:list")
+    else:
+        form = ProductForm()
+
+    template_name = "inventory/add_edit.html"
+    context = {"section": "inventory", "subsection": "product", "form": form, "title": "Add Product"}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("inventory.change_product", raise_exception=True)
+@check_subscription
+def edit_product_view(request, pk: int) -> HttpResponse:
+    product = get_object_or_404(Product, pk=pk, store=request.user.store)
+
+    if request.method == "POST":
+        form = ProductForm(request.POST, instance=product)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Product updated successfully!")
+            return redirect("inventory:list")
+    else:
+        form = ProductForm(instance=product)
+
+    template_name = "inventory/add_edit.html"
+    context = {"section": "inventory", "subsection": "product", "form": form, "title": "Edit Product"}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("inventory.add_purchase", raise_exception=True)
+@check_subscription
+def add_purchase_view(request) -> HttpResponse:
+    if request.method == "POST":
+        form = PurchaseForm(request.POST)
+        formset = PurchaseItemFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                purchase = form.save(commit=False)
+                purchase.store = request.user.store
+                purchase.total_cost = 0
+                purchase.save()
+
+                total_cost = 0
+                for item_form in formset:
+                    if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE"):
+                        item = item_form.save(commit=False)
+                        item.purchase = purchase
+                        item.subtotal = item.quantity * item.cost_price
+                        item.save()
+                        total_cost += item.subtotal
+
+                        # Update product
+                        product = item.product
+                        product.stock_quantity += item.quantity
+                        product.current_cost_price = item.cost_price  # Update last cost price
+                        product.save()
+
+                purchase.total_cost = total_cost
+                purchase.save()
+
+                messages.success(request, "Purchase recorded successfully!")
+                return redirect("inventory:list")
+    else:
+        form = PurchaseForm()
+        formset = PurchaseItemFormSet()
+
+    template_name = "inventory/add_purchase.html"
+    context = {"section": "inventory", "subsection": "purchases", "form": form, "formset": formset}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("inventory.view_purchase", raise_exception=True)
+def purchase_list_view(request) -> HttpResponse:
+    purchases = Purchase.objects.filter(store=request.user.store).order_by("-created_at")
+    template_name = "inventory/list_purchases.html"
+    context = {"section": "inventory", "subsection": "purchases", "purchases": purchases}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("inventory.view_purchase", raise_exception=True)
+def purchase_detail_view(request, pk: int) -> HttpResponse:
+    purchase = get_object_or_404(Purchase, pk=pk, store=request.user.store)
+    template_name = "inventory/purchase_detail.html"
+    context = {"section": "inventory", "subsection": "purchases", "purchase": purchase}
+    return render(request, template_name, context)

@@ -1,0 +1,68 @@
+from django import forms
+
+from .models import Product, Purchase, PurchaseItem
+
+
+class ProductForm(forms.ModelForm):
+    class Meta:
+        model = Product
+        fields = ["name", "category", "sku", "barcode", "reorder_level"]
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "form-control"}),
+            "category": forms.Select(attrs={"class": "form-select"}),
+            "sku": forms.TextInput(attrs={"class": "form-control", "readonly": "readonly"}),
+            "barcode": forms.TextInput(attrs={"class": "form-control"}),
+            "reorder_level": forms.NumberInput(attrs={"class": "form-control"}),
+        }
+        labels = {
+            "name": "Product Name",
+            "category": "Category",
+            "sku": "SKU",
+            "barcode": "Barcode",
+            "reorder_level": "Reorder Level",
+        }
+        help_texts = {
+            "name": "The display name of the product.",
+            "sku": "Auto-generated upon saving.",
+            "barcode": "Optional: Scan or enter product barcode.",
+            "reorder_level": "Threshold quantity to trigger restocking alert.",
+        }
+
+
+class PurchaseForm(forms.ModelForm):
+    class Meta:
+        model = Purchase
+        fields = ["supplier_name"]
+        widgets = {
+            "supplier_name": forms.TextInput(attrs={"class": "form-control"}),
+        }
+        labels = {
+            "supplier_name": "Supplier Name",
+        }
+        help_texts = {
+            "supplier_name": "Enter the name of the supplier providing these goods.",
+        }
+
+
+PurchaseItemFormSet = forms.inlineformset_factory(
+    Purchase,
+    PurchaseItem,
+    fields=["product", "quantity", "cost_price"],
+    extra=1,
+    can_delete=True,
+    widgets={
+        "product": forms.Select(attrs={"class": "form-select"}),
+        "quantity": forms.NumberInput(attrs={"class": "form-control", "placeholder": "Enter quantity"}),
+        "cost_price": forms.NumberInput(attrs={"class": "form-control", "placeholder": "0.00"}),
+    },
+    labels={
+        "product": "Product",
+        "quantity": "Quantity",
+        "cost_price": "Cost Price",
+    },
+    help_texts={
+        "product": "Select the item being purchased.",
+        "quantity": "The number of units purchased.",
+        "cost_price": "The cost per unit.",
+    },
+)

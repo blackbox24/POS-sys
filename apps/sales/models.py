@@ -4,6 +4,17 @@ from apps.inventory.models import Product
 from apps.users.models import CustomUser, Store
 
 
+class Customer(models.Model):
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="customers")
+    name = models.CharField(max_length=200)
+    email = models.EmailField(blank=True, null=True)
+    phone = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
 class Sale(models.Model):
     PAYMENT_METHOD_CHOICES = (
         ("cash", "Cash"),
@@ -13,6 +24,7 @@ class Sale(models.Model):
 
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="sales")
     cashier = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True)
+    customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True, related_name="sales")
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
     payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -23,7 +35,7 @@ class Sale(models.Model):
         ]
 
     def __str__(self):
-        return f"Sale {self.pk} - {self.total_amount}"
+        return f"Sale {self.id} - {self.total_amount}"
 
 
 class SaleItem(models.Model):

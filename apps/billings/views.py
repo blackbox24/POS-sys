@@ -6,7 +6,7 @@ from .models import Payment, Subscription, TierConfig
 
 
 @login_required
-@permission_required("billings.view_payment")
+@permission_required("billings.view_payment", raise_exception=True)
 def payment_history_view(request) -> HttpResponse:
     payments = Payment.objects.filter(store=request.user.store).order_by("-created_at")
     template_name = "billings/payment_history.html"
@@ -16,7 +16,7 @@ def payment_history_view(request) -> HttpResponse:
 
 
 @login_required
-@permission_required("billings.view_subscription")
+@permission_required("billings.view_subscription", raise_exception=True)
 def subscription_view(request) -> HttpResponse:
     subscription = Subscription.objects.filter(store=request.user.store).first()
     tiers = TierConfig.objects.filter(is_active=True)

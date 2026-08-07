@@ -10,7 +10,7 @@ from .models import CustomUser as User
 
 
 @login_required
-@permission_required("users.view_customuser")
+@permission_required("users.view_customuser", raise_exception=True)
 def index(request) -> HttpResponse:
     users = User.objects.filter(store=request.user.store).exclude(email=request.user.email)
     template_name = "users/index.html"
@@ -20,7 +20,7 @@ def index(request) -> HttpResponse:
 
 
 @login_required
-@permission_required("users.add_customuser")
+@permission_required("users.add_customuser", raise_exception=True)
 @check_subscription
 def add_user_view(request) -> HttpResponse:
     if request.method == "POST":
@@ -44,7 +44,7 @@ def add_user_view(request) -> HttpResponse:
 
 
 @login_required
-@permission_required("users.change_customuser")
+@permission_required("users.change_customuser", raise_exception=True)
 @check_subscription
 def edit_user_view(request, pk: int) -> HttpResponse:
     user = get_object_or_404(User, pk=pk, store=request.user.store)
@@ -64,7 +64,7 @@ def edit_user_view(request, pk: int) -> HttpResponse:
 
 
 @login_required
-@permission_required("users.delete_customuser")
+@permission_required("users.delete_customuser", raise_exception=True)
 @check_subscription
 def delete_user_view(request, pk: int) -> HttpResponse:
     user = get_object_or_404(User, pk=pk, store=request.user.store)

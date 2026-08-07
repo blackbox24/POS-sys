@@ -1,1 +1,72 @@
-# Create your tests here.
+from django.contrib.auth.models import Permission
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.billings.models import Subscription, TierConfig
+from apps.inventory.models import Product
+from apps.users.models import CustomUser, Store
+
+
+class InventoryTests(TestCase):
+    def setUp(self):
+        self.store = Store.objects.create(name="Test Store", address="123 St", phone="12345678901")
+        self.user = CustomUser.objects.create_user(email="test@test.com", password="password", store=self.store)
+        self.tier = TierConfig.objects.create(tier_name="basic", display_name="Basic")
+
+        # Create active subscription
+        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start="2026-01-01", current_period_end="2026-12-31")
+
+        # Give necessary permissions
+        for codename in ["view_product", "add_product", "change_product", "add_purchase", "view_purchase"]:
+            perm = Permission.objects.get(codename=codename)
+            self.user.user_permissions.add(perm)
+
+    def test_inventory_list_view_login_perm(self):
+        # Test login required
+        response = self.client.get(reverse("inventory:list"))
+        self.assertEqual(response.status_code, 302)
+
+        # Test perm required
+        self.client.force_login(self.user)
+        self.user.user_permissions.remove(Permission.objects.get(codename="view_product"))
+        response = self.client.get(reverse("inventory:list"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_add_product_view_subscription_constraint(self):
+        # Remove subscription for this specific test case
+        Subscription.objects.all().delete()
+
+        self.client.force_login(self.user)
+        # Should redirect if no subscription
+        response = self.client.get(reverse("inventory:add"))
+        self.assertEqual(response.status_code, 302)
+
+        # Add subscription back
+        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start="2026-01-01", current_period_end="2026-12-31")
+        response = self.client.get(reverse("inventory:add"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_add_product_view_valid_invalid(self):
+        self.client.force_login(self.user)
+
+        # Valid data
+        data = {"name": "Product 1", "category": "", "barcode": "123456", "reorder_level": 2}
+        response = self.client.post(reverse("inventory:add"), data)
+        self.assertRedirects(response, reverse("inventory:list"))
+        self.assertTrue(Product.objects.filter(name="Product 1", store=self.store).exists())
+
+        # Invalid data (missing name)
+        response = self.client.post(reverse("inventory:add"), {"barcode": "123456"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+
+    def test_edit_product_view(self):
+        product = Product.objects.create(name="Product 1", store=self.store, current_cost_price=10, current_selling_price=20, reorder_level=2)
+        self.client.force_login(self.user)
+
+        # Valid data
+        data = {"name": "Product 1 Updated", "category": "", "barcode": "123456", "reorder_level": 2}
+        response = self.client.post(reverse("inventory:edit", kwargs={"pk": product.pk}), data)
+        self.assertRedirects(response, reverse("inventory:list"))
+        product.refresh_from_db()
+        self.assertEqual(product.name, "Product 1 Updated")

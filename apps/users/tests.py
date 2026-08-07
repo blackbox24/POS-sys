@@ -3,6 +3,7 @@ from django.contrib.auth.models import Permission
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from apps.billings.models import Subscription, TierConfig
 from apps.users.models import Store
 
 User = get_user_model()
@@ -12,6 +13,10 @@ class UserManagementTests(TestCase):
     def setUp(self):
         self.store = Store.objects.create(name="Test Store", address="123 Street", phone="1234567890")
         self.admin = User.objects.create_user(email="admin@test.com", password="password", store=self.store, first_name="Admin", last_name="User")
+
+        # Create subscription
+        self.tier = TierConfig.objects.create(tier_name="basic", display_name="Basic")
+        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start="2026-01-01", current_period_end="2026-12-31")
 
         # Add permissions
         add_perm = Permission.objects.get(codename="add_customuser")

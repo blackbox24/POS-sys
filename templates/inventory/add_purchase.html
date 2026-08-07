@@ -1,0 +1,35 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Add Purchase{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title">Add New Purchase</h5>
+        </div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                {{ form.as_p }}
+                
+                <h5 class="mt-4">Items</h5>
+                {{ formset.management_form }}
+                <div id="formset-container">
+                    {% for item_form in formset %}
+                        <div class="row mb-3 purchase-item-row">
+                            <div class="col-md-4">{{ item_form.product }}</div>
+                            <div class="col-md-3">{{ item_form.quantity }}</div>
+                            <div class="col-md-3">{{ item_form.cost_price }}</div>
+                            <div class="col-md-2">{{ item_form.DELETE }} Delete</div>
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <button type="submit" class="btn btn-primary">Record Purchase</button>
+                <a href="{% url 'inventory:list' %}" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -76,15 +76,15 @@
                 </a>
                 <ul class="menu-sub">
                     {% if perms.inventory.view_product %}
-                        <li class="menu-item {% if subsection == 'stocks' %} active{% endif %} ">
-                            <a href="" class="menu-link">
+                        <li class="menu-item {% if subsection == 'product' %} active{% endif %} ">
+                            <a href="{% url 'inventory:list' %}"" class="menu-link">
                                 <div class="text-truncate" data-i18n="users">Products</div>
                             </a>
                         </li>
                     {% endif %}
                     {% if perms.inventory.view_purchase %}
                         <li class="menu-item {% if subsection == 'purchases' %} active{% endif %} ">
-                            <a href="" class="menu-link">
+                            <a href="{% url 'inventory:list_purchases' %}"" class="menu-link">
                                 <div class="text-truncate" data-i18n="users">Purchases</div>
                             </a>
                         </li>
