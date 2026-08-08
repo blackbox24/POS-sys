@@ -66,7 +66,7 @@ class UserManagementTests(TestCase):
 class ProfileTests(TestCase):
     def setUp(self):
         self.store = Store.objects.create(name="Test Store", address="123 St", phone="12345678901")
-        self.user = CustomUser.objects.create(email="test@test.com", store=self.store,phone_number="12345678901")
+        self.user = CustomUser.objects.create(email="test@test.com", store=self.store, phone_number="12345678901")
         self.user.set_password("password")
         self.user.save()
         self.profile = Profile.objects.create(user=self.user)

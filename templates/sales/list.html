@@ -7,9 +7,14 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="card-title">Sales History</h5>
-            {% if perms.sales.add_sale %}
-                <a href="{% url 'sales:add' %}" class="btn btn-primary">Record New Sale</a>
-            {% endif %}
+            <div class="d-flex gap-2">
+                {% if perms.sales.export_sale %}
+                    <a href="{% url 'sales:export' %}" class="btn btn-outline-primary">Export to Excel</a>
+                {% endif %}
+                {% if perms.sales.add_sale %}
+                    <a href="{% url 'sales:add' %}" class="btn btn-primary">Record New Sale</a>
+                {% endif %}
+            </div>
         </div>
         <div class="table-responsive p-4">
             <table class="table display" id="saleTable">

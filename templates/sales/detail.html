@@ -3,8 +3,16 @@
 {% block title %}Sale Details{% endblock %}
 
 {% block content %}
+<style>
+    @media print {
+        .btn, .layout-menu, .layout-navbar, .footer { display: none !important; }
+        .card { border: none !important; }
+        body { background: white; }
+    }
+</style>
+
 <div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
+    <div class="card" id="print-area">
         <div class="card-header">
             <h5 class="card-title">Sale #{{ sale.pk }}</h5>
             <p class="text-muted">Date: {{ sale.created_at|date:"Y-m-d H:i" }} | Cashier: {{ sale.cashier.get_full_name }}</p>
@@ -37,7 +45,8 @@
                     </tr>
                 </tfoot>
             </table>
-            <div class="mt-4">
+            <div class="mt-4 no-print">
+                <button onclick="window.print()" class="btn btn-primary">Print Invoice</button>
                 <a href="{% url 'sales:list' %}" class="btn btn-secondary">Back to Sales</a>
             </div>
         </div>

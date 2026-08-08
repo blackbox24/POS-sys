@@ -1,0 +1,43 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Customers{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title">Customer Analytics</h5>
+        </div>
+        <div class="table-responsive p-4">
+            <table class="table display" id="customerTable">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Total Orders</th>
+                        <th>Total Spent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for customer in customers %}
+                    <tr>
+                        <td>{{ customer.name }}</td>
+                        <td>{{ customer.email|default:"N/A" }}</td>
+                        <td>{{ customer.phone|default:"N/A" }}</td>
+                        <td>{{ customer.total_orders|default:0 }}</td>
+                        <td>GHS {{ customer.total_spent|default:0 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    new DataTable("#customerTable");
+</script>
+{% endblock %}

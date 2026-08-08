@@ -1,7 +1,9 @@
+import pandas as pd
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
-from django.http.response import HttpResponse
+from django.db.models import Count, Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.sales.forms import SaleForm, SaleItemFormSet
@@ -16,6 +18,29 @@ def sale_list_view(request) -> HttpResponse:
     template_name = "sales/list.html"
     context = {"section": "sales", "subsection": "sale", "sales": sales}
     return render(request, template_name, context)
+
+
+@login_required
+@permission_required("sales.export_sale", raise_exception=True)
+def export_sales_view(request) -> HttpResponse:
+    sales = Sale.objects.filter(store=request.user.store).order_by("-created_at")
+    data = []
+    for sale in sales:
+        data.append(
+            {
+                "Date": sale.created_at,
+                "ID": sale.pk,
+                "Customer": sale.customer.name if sale.customer else "Walk-in",
+                "Total Amount": sale.total_amount,
+                "Payment Method": sale.get_payment_method_display(),
+            }
+        )
+    df = pd.DataFrame(data)
+
+    response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = 'attachment; filename="sales_data.xlsx"'
+    df.to_excel(response, index=False)
+    return response
 
 
 @login_required
@@ -87,4 +112,13 @@ def sale_detail_view(request, pk: int) -> HttpResponse:
     sale = get_object_or_404(Sale, pk=pk, store=request.user.store)
     template_name = "sales/detail.html"
     context = {"section": "sales", "subsection": "sale", "sale": sale}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("sales.view_sale", raise_exception=True)
+def customer_list_view(request) -> HttpResponse:
+    customers = Customer.objects.filter(store=request.user.store).annotate(total_spent=Sum("sales__total_amount"), total_orders=Count("sales"))
+    template_name = "sales/customers.html"
+    context = {"section": "sales", "subsection": "customers", "customers": customers}
     return render(request, template_name, context)
