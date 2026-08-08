@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Count, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone  # Import timezone utilities
 
 from apps.sales.forms import SaleForm, SaleItemFormSet
 from apps.sales.models import Customer, Sale
@@ -21,18 +22,20 @@ def sale_list_view(request) -> HttpResponse:
 
 
 @login_required
+@check_subscription
 @permission_required("sales.export_sale", raise_exception=True)
 def export_sales_view(request) -> HttpResponse:
     sales = Sale.objects.filter(store=request.user.store).order_by("-created_at")
     data = []
     for sale in sales:
+        local_datetime = timezone.localtime(sale.created_at).replace(tzinfo=None)
         data.append(
             {
-                "Date": sale.created_at,
+                "Date": local_datetime,
                 "ID": sale.pk,
                 "Customer": sale.customer.name if sale.customer else "Walk-in",
                 "Total Amount": sale.total_amount,
-                "Payment Method": sale.get_payment_method_display(),
+                "Payment Method": sale.payment_method,
             }
         )
     df = pd.DataFrame(data)

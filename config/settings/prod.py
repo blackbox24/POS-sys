@@ -35,22 +35,33 @@ EMAIL_USE_TLS = True
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@csvdash.net")
 
 # AWS S3 Static Files Storage
+STATICFILES_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
+
 AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY")
 AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME")
 AWS_S3_REGION_NAME = config("AWS_S3_REGION_NAME")
-AWS_S3_CUSTOM_DOMAIN = f"{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com"
+
+AWS_S3_ENDPOINT_URL = config("AWS_S3_ENDPOINT_URL")
+CLEAN_ENDPOINT = AWS_S3_ENDPOINT_URL.replace("https://", "").replace("http://", "")
+AWS_S3_CUSTOM_DOMAIN = f"{CLEAN_ENDPOINT}/{AWS_STORAGE_BUCKET_NAME}"
 
 STORAGES = {
+    # Default backend for media files uploaded by users (FileField, ImageField)
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            # Files remain private by default unless default_acl is specified
+            "location": "media",
+        },
     },
-    "staticfiles": {
-        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
-    },
+    # Backend for static assets (CSS, JS, Images) collected via collectstatic
+    "staticfiles": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": {"location": "static"}},
 }
 
+
 STATIC_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/static/"
+MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/media/"
 
 # Tighter logging in production
 logging_dict: dict[str, Any] = settings.LOGGING

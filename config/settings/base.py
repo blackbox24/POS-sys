@@ -41,6 +41,7 @@ THIRD_PARTY_APPS = [
     "allauth",
     "allauth.account",
     "axes",
+    "storages",
 ]
 
 SITE_ID = 1
