@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.models import Group
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -19,6 +20,20 @@ def index(request) -> HttpResponse:
     return render(request, template_name, context)
 
 
+def _sync_user_group(user: User):
+    # Map model role to group name
+    role_group_mapping = {
+        "admin": "admin",
+        "manager": "manager",
+        "cashier": "cashier",
+    }
+    group_name = role_group_mapping.get(user.role.lower())
+    if group_name:
+        group, _ = Group.objects.get_or_create(name=group_name)
+        user.groups.clear()
+        user.groups.add(group)
+
+
 @login_required
 @permission_required("users.add_customuser", raise_exception=True)
 @check_subscription
@@ -29,6 +44,7 @@ def add_user_view(request) -> HttpResponse:
             user = form.save(commit=False)
             user.store = request.user.store
             user.save()
+            _sync_user_group(user)
             messages.success(request, f"User {user.email} has been successfully created.")
             return redirect("users:index")
         else:
@@ -52,7 +68,8 @@ def edit_user_view(request, pk: int) -> HttpResponse:
     if request.method == "POST":
         form = UserForm(request.POST, instance=user)
         if form.is_valid():
-            form.save()
+            user = form.save()
+            _sync_user_group(user)
             messages.success(request, f"User {user.email} updated successfully.")
             return redirect("users:index")
         else:
