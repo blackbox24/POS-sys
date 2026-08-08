@@ -3,7 +3,7 @@ from typing import Any
 from django.conf import settings
 
 from .base import *  # noqa: F403
-from .base import Csv, config
+from .base import Csv, config, logger
 
 DEBUG = False
 
@@ -24,6 +24,21 @@ CSRF_TRUSTED_ORIGINS = config(
     cast=lambda v: [s.strip() for s in v.split(",") if s.strip()],
     default=[],
 )
+REDIS_URL = config("REDIS_URL", cast=str, default="6379")
+logger.info(f"REDIS URL: {REDIS_URL}")
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": f"{REDIS_URL}/1?protocol=2",
+        "TIMEOUT": 300,  # Expire keys after 5 minutes (None = never expire)
+    },
+    "axes": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": f"{REDIS_URL}/1?protocol=2",
+        "TIMEOUT": 300,  # Expire keys after 5 minutes (None = never expire)
+    },
+}
 
 # Production email (example)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

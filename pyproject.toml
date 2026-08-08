@@ -1,5 +1,5 @@
 [project]
-name = "csv-auto-dashboard"
+name = "pos-sys"
 version = "0.1.0"
 description = "CSVDash - Intelligent data cleaning and analytics platform"
 readme = "README.md"
