@@ -5,10 +5,12 @@ description = "CSVDash - Intelligent data cleaning and analytics platform"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "boto3>=1.43.67",
     "django>=6.0.7",
     "django-allauth>=65.18.0",
     "django-axes>=8.3.1",
     "django-redis>=7.0.0",
+    "django-storages>=1.14.6",
     "psycopg2-binary>=2.9.12",
     "python-decouple>=3.8",
     "redis>=8.1.0",
