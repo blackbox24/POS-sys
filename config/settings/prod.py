@@ -18,12 +18,14 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_BROWSER_XSS_FILTER = True
+SECURE_PROXY_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 CSRF_TRUSTED_ORIGINS = config(
     "CSRF_TRUSTED_ORIGINS",
     cast=lambda v: [s.strip() for s in v.split(",") if s.strip()],
     default=[],
 )
+logger.info(f"ORIGINS: {CSRF_TRUSTED_ORIGINS}")
 REDIS_URL = config("REDIS_URL", cast=str, default="6379")
 logger.info(f"REDIS URL: {REDIS_URL}")
 
