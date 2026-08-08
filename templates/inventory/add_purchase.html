@@ -18,9 +18,12 @@
                 <div id="formset-container">
                     {% for item_form in formset %}
                         <div class="row mb-3 purchase-item-row align-items-center">
-                            <div class="col-md-4">{{ item_form.product }}</div>
-                            <div class="col-md-3">{{ item_form.quantity }}</div>
-                            <div class="col-md-3">{{ item_form.cost_price }}</div>
+                            <div class="col-md-4">{{ item_form.product }}{{ item_form.product.help_text }}</div>
+                            <div class="col-md-3">{{ item_form.quantity }}{{ item_form.quantity.help_text }}</div>
+                            <div class="col-md-3">
+                                {{ item_form.cost_price }}
+                                {{ item_form.cost_price.help_text }}
+                            </div>
                             <div class="col-md-2">
                                 <button type="button" class="btn btn-danger btn-sm remove-item">Delete</button>
                             </div>

@@ -6,12 +6,13 @@ from .models import Product, Purchase, PurchaseItem
 class ProductForm(forms.ModelForm):
     class Meta:
         model = Product
-        fields = ["name", "category", "sku", "barcode", "reorder_level"]
+        fields = ["name", "category", "sku", "barcode", "current_selling_price", "reorder_level"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Enter product name"}),
             "category": forms.Select(attrs={"class": "form-select"}),
             "sku": forms.TextInput(attrs={"class": "form-control", "readonly": "readonly", "placeholder": "Auto-generated"}),
             "barcode": forms.TextInput(attrs={"class": "form-control", "placeholder": "Scan or enter barcode"}),
+            "current_selling_price": forms.NumberInput(attrs={"class": "form-control", "placeholder": "0.00"}),
             "reorder_level": forms.NumberInput(attrs={"class": "form-control", "placeholder": "e.g., 10"}),
         }
         labels = {
@@ -19,12 +20,14 @@ class ProductForm(forms.ModelForm):
             "category": "Category",
             "sku": "SKU",
             "barcode": "Barcode",
+            "current_selling_price": "Selling Price",
             "reorder_level": "Reorder Level",
         }
         help_texts = {
             "name": "The display name of the product.",
             "sku": "Auto-generated upon saving.",
             "barcode": "Optional: Scan or enter product barcode.",
+            "current_selling_price": "The price at which the product is sold.",
             "reorder_level": "Threshold quantity to trigger restocking alert.",
         }
 
@@ -63,6 +66,6 @@ PurchaseItemFormSet = forms.inlineformset_factory(  # type: ignore
     help_texts={
         "product": "Select the item being purchased.",
         "quantity": "The number of units purchased.",
-        "cost_price": "The cost per unit.",
+        "cost_price": "Enter the cost price per unit",
     },
 )
