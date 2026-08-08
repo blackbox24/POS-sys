@@ -27,4 +27,4 @@ RUN uv sync --frozen --no-cache
 EXPOSE 9000
 
 # Run your application via the virtual environment's binary path
-CMD ["/app/.venv/bin/python", "./manage.py", "runserver","0.0.0.0:9000"]
+CMD ["/app/.venv/bin/gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:9000"]
