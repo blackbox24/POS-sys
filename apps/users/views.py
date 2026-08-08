@@ -30,9 +30,10 @@ def profile_view(request: HttpRequest) -> HttpResponse:
 
         if form.is_valid():
             try:
+                # pass user object to save method
                 form.save(user=user, commit=True)
                 messages.success(request, "Hooray! Your profile has been updated.")
-                logger.info(f"Profile updated for user {request.user}")
+                logger.info(f"Profile updated for user {user.username}")
             except Exception as e:
                 logger.exception(f"Error saving profile: {e}")
                 messages.error(request, "Something went wrong. Please try again.")

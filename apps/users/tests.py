@@ -4,7 +4,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.billings.models import Subscription, TierConfig
-from apps.users.models import Store
+from apps.users.models import CustomUser, Profile, Store
 
 User = get_user_model()
 
@@ -61,3 +61,36 @@ class UserManagementTests(TestCase):
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors)
+
+
+class ProfileTests(TestCase):
+    def setUp(self):
+        self.store = Store.objects.create(name="Test Store", address="123 St", phone="12345678901")
+        self.user = CustomUser.objects.create(email="test@test.com", store=self.store,phone_number="12345678901")
+        self.user.set_password("password")
+        self.user.save()
+        self.profile = Profile.objects.create(user=self.user)
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    def test_profile_view_get(self):
+        response = self.client.get(reverse("users:profile_view"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "test@test.com")
+        self.assertContains(response, "1234567890")
+
+    def test_profile_view_post_valid(self):
+        # Set initial values
+        self.user.first_name = "Old"
+        self.user.save()
+
+        data = {"first_name": "New", "last_name": "Name", "email": "test@test.com", "phone_number": "0987654321", "address": "New Address", "country": "New Country", "state": "New State", "zip_code": "12345", "dob": "1990-01-01"}
+        response = self.client.post(reverse("users:profile_view"), data)
+        self.assertRedirects(response, reverse("users:profile_view"))
+
+        self.user.refresh_from_db()
+        self.profile.refresh_from_db()
+
+        self.assertEqual(self.user.first_name, "New")
+        self.assertEqual(self.user.phone_number, "0987654321")
+        self.assertEqual(self.profile.address, "New Address")
