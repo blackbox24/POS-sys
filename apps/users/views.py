@@ -1,13 +1,53 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.models import Group
+from django.http import HttpRequest
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from utils.decorators import check_subscription
 
-from .forms import UserForm
+from .forms import ProfileForm, UserForm
 from .models import CustomUser as User
+from .models import Profile
+
+logger = logging.getLogger(__name__)
+
+
+@login_required
+def profile_view(request: HttpRequest) -> HttpResponse:
+    template_name = "account/profile.html"
+    user = request.user
+
+    # Always get or create a profile – never None
+    profile, _ = Profile.objects.get_or_create(user=user)
+
+    if request.method == "POST":
+        form = ProfileForm(request.POST, instance=user, profile=profile)
+
+        if form.is_valid():
+            try:
+                form.save(user=user, commit=True)
+                messages.success(request, "Hooray! Your profile has been updated.")
+                logger.info(f"Profile updated for user {request.user}")
+            except Exception as e:
+                logger.exception(f"Error saving profile: {e}")
+                messages.error(request, "Something went wrong. Please try again.")
+            return redirect(reverse("users:profile_view"))
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = ProfileForm(instance=user, profile=profile)
+
+    context = {
+        "section": "profile",
+        "form": form,
+        "profile_obj": profile,  # optional: to display current photo
+    }
+    return render(request, template_name, context)
 
 
 @login_required
@@ -16,12 +56,10 @@ def index(request) -> HttpResponse:
     users = User.objects.filter(store=request.user.store).exclude(email=request.user.email)
     template_name = "users/index.html"
     context = {"section": "users", "users": users}
-
     return render(request, template_name, context)
 
 
 def _sync_user_group(user: User):
-    # Map model role to group name
     role_group_mapping = {
         "admin": "admin",
         "manager": "manager",

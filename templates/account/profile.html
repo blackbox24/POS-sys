@@ -44,16 +44,13 @@
             <div class="info-container">
             <ul class="list-unstyled mb-6">
                 <li class="mb-2">
-                <span class="h6">Username:</span>
-                <span>{{request.user.username}}</span>
-                </li>
-                <li class="mb-2">
                 <span class="h6">Email:</span>
                 <span>{{request.user.email}}</span>
                 </li>
+                
                 <li class="mb-2">
                 <span class="h6">Contact:</span>
-                <span>{{request.user.profile.telephone}}</span>
+                <span>{{request.user.phone_number}}</span>
                 </li>
             </ul>
             </div>
@@ -111,11 +108,6 @@
                         <label for="email" class="form-label">E-mail</label>
                         {{form.email}}
                         {{ form.email.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label for="organization" class="form-label">Username</label>
-                        {{form.username}}
-                        {{ form.username.errors}}
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="phoneNumber">Phone Number</label>

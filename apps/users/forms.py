@@ -42,3 +42,47 @@ class UserForm(forms.ModelForm):
         if commit:
             user.save()
         return user
+
+
+class ProfileForm(forms.ModelForm):
+    telephone = forms.CharField(required=False, widget=forms.TextInput(attrs={"class": "form-control"}))
+    address = forms.CharField(required=False, widget=forms.TextInput(attrs={"class": "form-control"}))
+    country = forms.CharField(required=False, widget=forms.TextInput(attrs={"class": "form-control"}))
+    state = forms.CharField(required=False, widget=forms.TextInput(attrs={"class": "form-control"}))
+    zip_code = forms.CharField(required=False, widget=forms.TextInput(attrs={"class": "form-control"}))
+    dob = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}))
+
+    class Meta:
+        model = CustomUser
+        fields = ["first_name", "last_name", "email"]
+        widgets = {
+            "first_name": forms.TextInput(attrs={"class": "form-control"}),
+            "last_name": forms.TextInput(attrs={"class": "form-control"}),
+            "email": forms.EmailInput(attrs={"class": "form-control"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        self.profile = kwargs.pop("profile", None)
+        super().__init__(*args, **kwargs)
+        if self.profile:
+            self.fields["address"].initial = self.profile.address
+            self.fields["country"].initial = self.profile.country
+            self.fields["state"].initial = self.profile.state
+            self.fields["zip_code"].initial = self.profile.zip_code
+            self.fields["dob"].initial = self.profile.dob
+
+    def save(self, user, commit=True):  # type: ignore
+        user.first_name = self.cleaned_data["first_name"]
+        user.last_name = self.cleaned_data["last_name"]
+        user.email = self.cleaned_data["email"]
+        user.phone_number = self.cleaned_data["phone_number"]
+        user.save()
+
+        if self.profile:
+            self.profile.address = self.cleaned_data["address"]
+            self.profile.country = self.cleaned_data["country"]
+            self.profile.state = self.cleaned_data["state"]
+            self.profile.zip_code = self.cleaned_data["zip_code"]
+            self.profile.dob = self.cleaned_data["dob"]
+            self.profile.save()
+        return user
