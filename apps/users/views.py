@@ -23,7 +23,7 @@ def profile_view(request: HttpRequest) -> HttpResponse:
     user = request.user
 
     # Always get or create a profile – never None
-    profile, _ = Profile.objects.get_or_create(user=user)
+    profile, _ = Profile.objects.get_or_create(user=user) # type: ignore
 
     if request.method == "POST":
         form = ProfileForm(request.POST, instance=user, profile=profile)
