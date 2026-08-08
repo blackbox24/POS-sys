@@ -1,0 +1,91 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Record New Sale{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title">Record New Sale</h5>
+        </div>
+        <div class="card-body">
+            <form method="post" id="saleForm">
+                {% csrf_token %}
+                
+                <h5 class="mb-3">Customer Details</h5>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        {{ form.customer_name }}
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        {{ form.customer_email }}
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        {{ form.customer_phone }}
+                    </div>
+                </div>
+
+                <h5 class="mt-4 mb-3">Sale Details</h5>
+                {{ form.payment_method.label_tag }}
+                {{ form.payment_method }}
+                
+                <h5 class="mt-4">Sale Items</h5>
+                {{ formset.management_form }}
+                <div id="formset-container">
+                    {% for item_form in formset %}
+                        <div class="row mb-3 sale-item-row align-items-center">
+                            <div class="col-md-5">{{ item_form.product }}</div>
+                            <div class="col-md-3">{{ item_form.quantity }}</div>
+                            <div class="col-md-2">
+                                <button type="button" class="btn btn-danger btn-sm remove-item">Delete</button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <button type="button" id="add-item" class="btn btn-secondary btn-sm mb-3">Add Item</button>
+                <br>
+                <button type="submit" class="btn btn-primary">Complete Sale</button>
+                <a href="{% url 'sales:list' %}" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script id="empty-form" type="text/template">
+    <div class="row mb-3 sale-item-row align-items-center">
+        <div class="col-md-5">{{ formset.empty_form.product }}</div>
+        <div class="col-md-3">{{ formset.empty_form.quantity }}</div>
+        <div class="col-md-2">
+            <button type="button" class="btn btn-danger btn-sm remove-item">Delete</button>
+        </div>
+    </div>
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const formsetContainer = document.getElementById('formset-container');
+        const addButton = document.getElementById('add-item');
+        const totalForms = document.getElementById('id_items-TOTAL_FORMS');
+        const emptyFormTemplate = document.getElementById('empty-form').innerHTML;
+
+        addButton.addEventListener('click', function() {
+            const formCount = parseInt(totalForms.value);
+            const newFormHtml = emptyFormTemplate.replace(/__prefix__/g, formCount);
+            
+            const div = document.createElement('div');
+            div.innerHTML = newFormHtml;
+            formsetContainer.appendChild(div.firstElementChild);
+            
+            totalForms.value = formCount + 1;
+        });
+
+        formsetContainer.addEventListener('click', function(e) {
+            if (e.target.classList.contains('remove-item')) {
+                e.target.closest('.sale-item-row').remove();
+                totalForms.value = parseInt(totalForms.value) - 1;
+            }
+        });
+    });
+</script>
+{% endblock %}

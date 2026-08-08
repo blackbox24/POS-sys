@@ -38,12 +38,13 @@
         <!-- Sales -->
         {% if perms.sales.view_sale %}
          <li class="menu-item {% if section == 'sales' %} active {% endif %} ">
-            <a href="#" class="menu-link">
+            <a href="{% url 'sales:list' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-chart"></i>
                 <div class="text-truncate" data-i18n="dashboard">Sales</div>
             </a>
         </li>
         {% endif %}
+
         {% if perms.billings.view_payment or perms.billings.view_subscription %}
             <li class="menu-item {% if section == 'billing' %} active open{% endif %} ">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">

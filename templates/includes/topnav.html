@@ -14,8 +14,15 @@
         <!-- /Search -->
 
         <ul class="navbar-nav flex-row align-items-center ms-md-auto">
-            <!-- Place this tag where you want the button to render. -->
-            
+            <!-- Low Stock Alert -->
+            {% if low_stock_count > 0 %}
+            <li class="nav-item me-3">
+                <a class="nav-link" href="{% url 'inventory:list_low_stock' %}">
+                    <i class="bx bx-error-circle text-danger fs-4"></i>
+                    <span class="badge bg-danger rounded-pill badge-notifications">{{ low_stock_count }}</span>
+                </a>
+            </li>
+            {% endif %}
 
             <!-- User -->
             <li class="nav-item navbar-dropdown dropdown-user dropdown">

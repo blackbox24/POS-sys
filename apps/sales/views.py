@@ -1,1 +1,90 @@
-# Create your views here.
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.db import transaction
+from django.http.response import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+
+from apps.sales.forms import SaleForm, SaleItemFormSet
+from apps.sales.models import Customer, Sale
+from utils.decorators import check_subscription
+
+
+@login_required
+@permission_required("sales.view_sale", raise_exception=True)
+def sale_list_view(request) -> HttpResponse:
+    sales = Sale.objects.filter(store=request.user.store).order_by("-created_at")
+    template_name = "sales/list.html"
+    context = {"section": "sales", "subsection": "sale", "sales": sales}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("sales.add_sale", raise_exception=True)
+@check_subscription
+def add_sale_view(request) -> HttpResponse:
+    if request.method == "POST":
+        form = SaleForm(request.POST)
+        formset = SaleItemFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                # Handle customer
+                customer = None
+                name = form.cleaned_data.get("customer_name")
+                if name:
+                    email = form.cleaned_data.get("customer_email")
+                    phone = form.cleaned_data.get("customer_phone", "")
+                    customer, _ = Customer.objects.get_or_create(store=request.user.store, name=name, defaults={"email": email, "phone": phone})
+
+                sale = form.save(commit=False)
+                sale.store = request.user.store
+                sale.cashier = request.user
+                sale.customer = customer
+                sale.total_amount = 0
+                sale.save()
+
+                total_amount = 0
+                for item_form in formset:
+                    if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE"):
+                        product = item_form.cleaned_data["product"]
+                        quantity = item_form.cleaned_data["quantity"]
+
+                        # Strict Stock Check
+                        if product.stock_quantity < quantity:
+                            messages.error(request, f"Insufficient stock for {product.name}. Available: {product.stock_quantity}")
+                            raise transaction.TransactionManagementError(f"Insufficient stock for {product.name}.")
+
+                        item = item_form.save(commit=False)
+                        item.sale = sale
+                        item.unit_price = product.current_selling_price
+                        item.subtotal = quantity * item.unit_price
+                        item.save()
+
+                        total_amount += item.subtotal
+
+                        # Reduce stock
+                        product.stock_quantity -= quantity
+                        product.save()
+
+                sale.total_amount = total_amount
+                sale.save()
+
+                messages.success(request, "Sale recorded successfully.")
+                return redirect("sales:list")
+        else:
+            messages.error(request, "Failed to record sale. Please correct the errors.")
+    else:
+        form = SaleForm()
+        formset = SaleItemFormSet()
+
+    template_name = "sales/add.html"
+    context = {"section": "sales", "subsection": "sale", "form": form, "formset": formset}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("sales.view_sale", raise_exception=True)
+def sale_detail_view(request, pk: int) -> HttpResponse:
+    sale = get_object_or_404(Sale, pk=pk, store=request.user.store)
+    template_name = "sales/detail.html"
+    context = {"section": "sales", "subsection": "sale", "sale": sale}
+    return render(request, template_name, context)

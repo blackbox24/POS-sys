@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.billings.models import Subscription, TierConfig
 from apps.inventory.models import Product
@@ -10,13 +13,12 @@ from apps.users.models import CustomUser, Store
 class InventoryTests(TestCase):
     def setUp(self):
         self.store = Store.objects.create(name="Test Store", address="123 St", phone="12345678901")
-        self.user = CustomUser.objects.create(email="test@test.com", store=self.store)
-        self.user.set_password("password")
-        self.user.save()
+        self.user = CustomUser.objects.create(email="test@test.com", password="password", store=self.store)
         self.tier = TierConfig.objects.create(tier_name="basic", display_name="Basic")
 
-        # Create active subscription
-        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start="2026-01-01", current_period_end="2026-12-31")
+        # Create active subscription using timezone-aware datetimes
+        now = timezone.now()
+        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start=now, current_period_end=now + timedelta(days=365))
 
         # Give necessary permissions
         for codename in ["view_product", "add_product", "change_product", "add_purchase", "view_purchase"]:
@@ -44,7 +46,8 @@ class InventoryTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
         # Add subscription back
-        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start="2026-01-01", current_period_end="2026-12-31")
+        now = timezone.now()
+        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start=now, current_period_end=now + timedelta(days=365))
         response = self.client.get(reverse("inventory:add"))
         self.assertEqual(response.status_code, 200)
 
@@ -52,7 +55,7 @@ class InventoryTests(TestCase):
         self.client.force_login(self.user)
 
         # Valid data
-        data = {"name": "Product 1", "category": "", "barcode": "123456", "reorder_level": 2}
+        data = {"name": "Product 1", "category": "", "barcode": "123456", "current_selling_price": 20, "reorder_level": 2}
         response = self.client.post(reverse("inventory:add"), data)
         self.assertRedirects(response, reverse("inventory:list"))
         self.assertTrue(Product.objects.filter(name="Product 1", store=self.store).exists())
@@ -67,7 +70,7 @@ class InventoryTests(TestCase):
         self.client.force_login(self.user)
 
         # Valid data
-        data = {"name": "Product 1 Updated", "category": "", "barcode": "123456", "reorder_level": 2}
+        data = {"name": "Product 1 Updated", "category": "", "barcode": "123456", "current_selling_price": 25, "reorder_level": 2}
         response = self.client.post(reverse("inventory:edit", kwargs={"pk": product.pk}), data)
         self.assertRedirects(response, reverse("inventory:list"))
         product.refresh_from_db()

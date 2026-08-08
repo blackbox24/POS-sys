@@ -11,4 +11,5 @@ urlpatterns = [
     path("purchase/add/", views.add_purchase_view, name="add_purchase"),
     path("purchases/", views.purchase_list_view, name="list_purchases"),
     path("purchase/<int:pk>/", views.purchase_detail_view, name="purchase_detail"),
+    path("low-stock/", views.low_stock_list_view, name="list_low_stock"),
 ]

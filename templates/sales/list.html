@@ -1,0 +1,50 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Sales{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title">Sales History</h5>
+            {% if perms.sales.add_sale %}
+                <a href="{% url 'sales:add' %}" class="btn btn-primary">Record New Sale</a>
+            {% endif %}
+        </div>
+        <div class="table-responsive p-4">
+            <table class="table display" id="saleTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>ID</th>
+                        <th>Customer</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in sales %}
+                    <tr>
+                        <td>{{ sale.created_at|date:"Y-m-d H:i" }}</td>
+                        <td>#{{ sale.pk }}</td>
+                        <td>{{ sale.customer.name|default:"Walk-in" }}</td>
+                        <td>{{ sale.total_amount }}</td>
+                        <td>{{ sale.get_payment_method_display }}</td>
+                        <td>
+                            <a href="{% url 'sales:detail' sale.pk %}" class="btn btn-sm btn-info">Details</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    new DataTable("#saleTable", { order: [[0, 'desc']] });
+</script>
+{% endblock %}

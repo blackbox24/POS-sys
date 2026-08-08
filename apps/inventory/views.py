@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
+from django.db.models import F
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -122,4 +123,13 @@ def purchase_detail_view(request, pk: int) -> HttpResponse:
     purchase = get_object_or_404(Purchase, pk=pk, store=request.user.store)
     template_name = "inventory/purchase_detail.html"
     context = {"section": "inventory", "subsection": "purchases", "purchase": purchase}
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("inventory.view_product", raise_exception=True)
+def low_stock_list_view(request) -> HttpResponse:
+    products = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level"))
+    template_name = "inventory/list.html"
+    context = {"section": "inventory", "subsection": "product", "products": products, "is_low_stock": True}
     return render(request, template_name, context)
