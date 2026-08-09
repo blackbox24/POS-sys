@@ -3,11 +3,20 @@ from typing import Any
 from django.conf import settings
 
 from .base import *  # noqa: F403
-from .base import Csv, config, logger
+from .base import MIDDLEWARE, REDIS_HOST, REDIS_PORT, Csv, config, logger
 
 DEBUG = False
 
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", cast=Csv())
+MIDDLEWARE += [
+    "django_smart_ratelimit.middleware.RateLimitMiddleware",
+]
+RATELIMIT_BACKEND = "redis"
+RATELIMIT_REDIS = {
+    "host": REDIS_HOST,
+    "port": REDIS_PORT,
+    "db": 0,
+}
 
 # Strong security
 SECURE_SSL_REDIRECT = False
@@ -17,11 +26,11 @@ SECURE_HSTS_SECONDS = 31536000  # 1 year
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
 SECURE_REDIRECT_EXEMPT = [
-    r'^health/$',  # Adjust this regex to match your specific health check URL path
+    r"^health/$",  # Adjust this regex to match your specific health check URL path
 ]
 
 CSRF_TRUSTED_ORIGINS = config(
@@ -63,7 +72,7 @@ AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY")
 AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME")
 AWS_S3_REGION_NAME = config("AWS_S3_REGION_NAME")
-AWS_DEFAULT_ACL = 'public-read'
+AWS_DEFAULT_ACL = "public-read"
 AWS_S3_CUSTOM_DOMAIN = f"{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com"
 AWS_S3_OBJECT_PARAMETERS = {"CacheControl": "max-age=86400"}
 
@@ -77,7 +86,12 @@ STORAGES = {
         },
     },
     # Backend for static assets (CSS, JS, Images) collected via collectstatic
-    "staticfiles": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": {"location": "static",}},
+    "staticfiles": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "location": "static",
+        },
+    },
 }
 
 

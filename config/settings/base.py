@@ -45,6 +45,7 @@ THIRD_PARTY_APPS = [
     "allauth.account",
     "axes",
     "storages",
+    "django_smart_ratelimit",
 ]
 
 SITE_ID = 1

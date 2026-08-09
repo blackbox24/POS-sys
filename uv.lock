@@ -154,6 +154,19 @@ wheels = [
 ]
 
 [[package]]
+name = "django-smart-ratelimit"
+version = "4.12.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "asgiref" },
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ff/f8/17f498f178c27ef509e775daa9d286942c2ff836ea3eb0b4c14b873e8ea5/django_smart_ratelimit-4.12.1.tar.gz", hash = "sha256:bf89f5b904efa00cf238592eb3e33a1d0a73d60b3e1b54458800a8da8a507c0d", size = 518376, upload-time = "2026-06-05T13:38:17.024Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/8e/23c9e568e4691ec68934acc586873a3e5dd3f92c07263fc635703a89649c/django_smart_ratelimit-4.12.1-py3-none-any.whl", hash = "sha256:9dcfee14ab32b002bfb0c22ada5c3aec8f7080d9b591759497e4654d1604dcdf", size = 229470, upload-time = "2026-06-05T13:38:15.643Z" },
+]
+
+[[package]]
 name = "django-storages"
 version = "1.14.6"
 source = { registry = "https://pypi.org/simple" }
@@ -450,6 +463,7 @@ dependencies = [
     { name = "django-allauth" },
     { name = "django-axes" },
     { name = "django-redis" },
+    { name = "django-smart-ratelimit" },
     { name = "django-storages", extra = ["s3"] },
     { name = "gunicorn" },
     { name = "pandas" },
@@ -476,6 +490,7 @@ requires-dist = [
     { name = "django-allauth", specifier = ">=65.18.0" },
     { name = "django-axes", specifier = ">=8.3.1" },
     { name = "django-redis", specifier = ">=7.0.0" },
+    { name = "django-smart-ratelimit", specifier = ">=4.12.1" },
     { name = "django-storages", extras = ["s3"], specifier = ">=1.14.6" },
     { name = "gunicorn", specifier = ">=23.0.0" },
     { name = "pandas", specifier = ">=3.0.5" },
