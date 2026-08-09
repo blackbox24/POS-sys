@@ -3,7 +3,7 @@ from typing import Any
 from django.conf import settings
 
 from .base import *  # noqa: F403
-from .base import MIDDLEWARE, REDIS_HOST, REDIS_PORT, Csv, config, logger
+from .base import MIDDLEWARE, Csv, config, logger
 
 DEBUG = False
 
@@ -11,12 +11,7 @@ ALLOWED_HOSTS = config("ALLOWED_HOSTS", cast=Csv())
 MIDDLEWARE += [
     "django_smart_ratelimit.middleware.RateLimitMiddleware",
 ]
-RATELIMIT_BACKEND = "redis"
-RATELIMIT_REDIS = {
-    "host": REDIS_HOST,
-    "port": REDIS_PORT,
-    "db": 0,
-}
+
 
 # Strong security
 SECURE_SSL_REDIRECT = False
@@ -53,6 +48,11 @@ CACHES = {
         "LOCATION": f"{REDIS_URL}/1?protocol=2",
         "TIMEOUT": 300,  # Expire keys after 5 minutes (None = never expire)
     },
+}
+
+RATELIMIT_BACKEND = "redis"
+RATELIMIT_REDIS = {
+    "url": REDIS_URL
 }
 
 # Production email (example)
