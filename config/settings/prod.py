@@ -76,10 +76,11 @@ STORAGES = {
         "OPTIONS": {
             # Files remain private by default unless default_acl is specified
             "location": "media",
+            "default_acl": "public-read"
         },
     },
     # Backend for static assets (CSS, JS, Images) collected via collectstatic
-    "staticfiles": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": {"location": "static"}},
+    "staticfiles": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": {"location": "static", "default_acl": "public-read"}},
 }
 
 
