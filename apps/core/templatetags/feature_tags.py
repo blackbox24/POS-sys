@@ -10,7 +10,7 @@ register = template.Library()
 def has_feature(user, feature_name):
     """
     Template filter to check if a user's store has a feature.
-    Usage: {% if user|has_feature:'pdf_export' %}...{% endif %}
+    Usage: {% if user|has_feature:'excel_export' %}...{% endif %}
     """
     if not user.is_authenticated:
         return False

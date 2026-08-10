@@ -35,7 +35,7 @@ class Command(BaseCommand):
                     "support": "priority",
                     "max_products": "unlimited",
                     "inventory_management": True,
-                    "pdf_export": True,
+                    "excel_export": True,
                 },
             },
             {

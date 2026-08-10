@@ -54,7 +54,7 @@ class Migration(migrations.Migration):
                 ("currency", models.CharField(default="GHS", max_length=3)),
                 ("price_monthly", models.DecimalField(decimal_places=2, default=0.0, help_text="Monthly price in GHS", max_digits=10)),
                 ("price_yearly", models.DecimalField(blank=True, decimal_places=2, help_text="Yearly price in GHS (optional)", max_digits=10, null=True)),
-                ("features", models.JSONField(blank=True, default=dict, help_text='\n        Example:\n        {\n            "correlation": true,\n            "pdf_export": true,\n            "dask": true,\n            "priority_support": false,\n            "advanced_analytics": true\n        }\n        ')),
+                ("features", models.JSONField(blank=True, default=dict, help_text='\n        Example:\n        {\n            "correlation": true,\n            "excel_export": true,\n            "dask": true,\n            "priority_support": false,\n            "advanced_analytics": true\n        }\n        ')),
                 ("is_active", models.BooleanField(default=True)),
                 ("sort_order", models.PositiveIntegerField(default=0)),
                 ("created_at", models.DateTimeField(auto_now_add=True)),

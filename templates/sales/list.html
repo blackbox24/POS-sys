@@ -1,5 +1,5 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
+{% load static feature_tags %}
 {% block title %}Sales{% endblock %}
 
 {% block content %}
@@ -8,7 +8,7 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="card-title">Sales History</h5>
             <div class="d-flex gap-2">
-                {% if perms.sales.export_sale %}
+                {% if perms.sales.export_sale and request.user|has_feature:'excel_export' %}
                     <a href="{% url 'sales:export' %}" class="btn btn-outline-primary">Export to Excel</a>
                 {% endif %}
                 {% if perms.sales.add_sale %}

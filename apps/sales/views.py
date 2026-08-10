@@ -9,7 +9,7 @@ from django.utils import timezone  # Import timezone utilities
 
 from apps.sales.forms import SaleForm, SaleItemFormSet
 from apps.sales.models import Customer, Sale, SaleItem
-from utils.decorators import check_subscription
+from utils.decorators import check_feature, check_subscription
 
 
 @login_required
@@ -60,6 +60,7 @@ def sale_list_view(request) -> HttpResponse:
 
 @login_required
 @check_subscription
+@check_feature("excel_export")
 @permission_required("sales.export_sale", raise_exception=True)
 def export_sales_view(request) -> HttpResponse:
     sales = Sale.objects.filter(store=request.user.store).order_by("-created_at")

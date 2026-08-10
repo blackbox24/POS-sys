@@ -41,7 +41,7 @@ class TierConfig(models.Model):
         Example:
         {
             "correlation": true,
-            "pdf_export": true,
+            "excel_export": true,
             "dask": true,
             "priority_support": false,
             "advanced_analytics": true

@@ -1,1 +1,1 @@
-TIER = (("basic", "BASIC"), ("dev", "DEV"), ("prod", "PRO"))
+TIER = (("basic", "BASIC"), ("professional", "PROFESSIONAL"), ("enterprise", "ENTERPRISE"))
