@@ -505,43 +505,25 @@
                 </p>
             </header>
             <div class="pricing-grid">
-                <article class="glass-card pricing-card">
-                    <h3>Starter</h3>
-                    <div class="price">$29<span>/mo</span></div>
-                    <p>Perfect for small businesses just getting started.</p>
+                {% for tier in tiers %}
+                <article class="glass-card pricing-card {% if tier.tier_name == 'professional' %}featured{% endif %}">
+                    {% if tier.tier_name == 'professional' %}<div class="badge-popular">Most Popular</div>{% endif %}
+                    <h3>{{ tier.display_name }}</h3>
+                    <div class="price">
+                        {% if tier.price_monthly > 0 %}
+                            GHS {{ tier.price_monthly }}<span>/mo</span>
+                        {% else %}
+                            Custom
+                        {% endif %}
+                    </div>
+                    <p>{{ tier.description }}</p>
                     <ul class="pricing-features">
-                        <li>1 Register</li>
-                        <li>Basic Analytics</li>
-                        <li>Email Support</li>
-                        <li>Up to 1,000 Products</li>
+                        {% for feature, value in tier.features.items %}
+                            <li>{{ feature|title }}: {{ value }}</li>
+                        {% endfor %}
                     </ul>
                 </article>
-                
-                <article class="glass-card pricing-card featured">
-                    <div class="badge-popular">Most Popular</div>
-                    <h3>Professional</h3>
-                    <div class="price">$79<span>/mo</span></div>
-                    <p>For growing businesses that need more power.</p>
-                    <ul class="pricing-features">
-                        <li>3 Registers</li>
-                        <li>Advanced Analytics</li>
-                        <li>24/7 Priority Support</li>
-                        <li>Unlimited Products</li>
-                        <li>Inventory Management</li>
-                    </ul>
-                </article>
-
-                <article class="glass-card pricing-card">
-                    <h3>Enterprise</h3>
-                    <div class="price">Custom</div>
-                    <p>For large-scale operations with specific needs.</p>
-                    <ul class="pricing-features">
-                        <li>Unlimited Registers</li>
-                        <li>Custom Integrations</li>
-                        <li>Dedicated Success Manager</li>
-                        <li>Multi-location Support</li>
-                    </ul>
-                </article>
+                {% endfor %}
             </div>
         </section>
 

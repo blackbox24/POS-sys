@@ -8,6 +8,7 @@ from django.http.response import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
+from apps.billings.models import TierConfig
 from apps.inventory.models import Product
 from apps.sales.models import Sale
 
@@ -15,8 +16,9 @@ from apps.sales.models import Sale
 
 
 def index(request):
+    tiers = TierConfig.objects.filter(is_active=True).order_by("sort_order")
     template_name = "core/index.html"
-    context = {"section": "index"}
+    context = {"section": "index", "tiers": tiers}
 
     return render(request, template_name, context)
 
