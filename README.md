@@ -1,50 +1,159 @@
 # Retail POS SaaS — Refined Technical Specification
 
-## 1. Overview
+An enterprise-grade, multi-tenant cloud-hosted Point-of-Sale (POS) and inventory management platform for small and medium retail stores. Built on Python (Django) and PostgreSQL, each store operates as an isolated **tenant** subscribing to a tiered billing plan (*Basic / Dev / Pro*) that governs resource and feature limits.
 
-A multi-tenant, cloud-hosted Point-of-Sale (POS) and inventory management system for small retail stores. Each store/business is a separate **tenant**, subscribing to a billing plan (Basic / Dev / Pro) that gates feature limits.
+---
 
-## 2. Tech Stack
+## 🛠️ Tech Stack
 
-| Layer | Choice |
-| --- | --- |
-| Markup/Styling | HTML5, Bootstrap 5 (with standard UI theme) |
-| Backend | Python (Django) |
-| Database | PostgreSQL |
-| Frontend interactivity | Vanilla JS, Chart.js, DataTables |
-| Auth | Django Auth (allauth for email/social) |
+| Layer | Choice | Details |
+| --- | --- | --- |
+| **Markup & Styling** | HTML5, Bootstrap 5 | Standard responsive UI layout theme |
+| **Backend** | Python 3.13, Django 6.0 | Robust MTV architecture with typing and linting checks |
+| **Database** | PostgreSQL | Multi-tenant relational data models |
+| **Frontend Interactivity** | Vanilla JS, Chart.js, DataTables | Real-time charts, dynamic pagination & search |
+| **Authentication** | Django Auth & `django-allauth` | Email-based login, RBAC, social logins |
+| **Background / Extras** | `django-axes`, `django-redis` | Security rate-limiting, session & cache caching |
 
-## 3. Key Features
+---
 
-- **Multi-tenancy**: Store isolation via `Store` model.
-- **Role-Based Access Control**: Admins, Managers, Cashiers.
-- **Subscription Management**: Tenant-level billing plans (active/inactive check).
-- **Inventory Management**:
-    - Product categorization.
-    - Automated SKU generation.
-    - Purchase-based stock replenishment tracking.
-- **Sales & Customer Tracking**: Customer records, transaction recording, export permissions.
-- **Dashboard**: Dynamic reporting (KPIs, Charts) with date-range query support.
+## 🏗️ Architectural Overview & Directory Structure
 
-## 4. Database Schema Summary
+The project maintains clean separation of concerns using decoupled apps mapped under `apps/`:
 
-- **Users/Auth**: `CustomUser` (scoped to `Store`), `Store`.
-- **Billings**: `Payment`, `Subscription`, `TierConfig`.
-- **Inventory**: `Product`, `Category`, `Purchase`, `PurchaseItem`.
-- **Sales**: `Sale`, `SaleItem`, `Customer`.
+* 📂 `apps/users` — Multi-tenant Stores, Profiles, custom email-based `CustomUser` models, and RBAC groups.
+* 📂 `apps/billings` — Tier configuration, USSD/Paystack/Manual payments tracking, and sub status management.
+* 📂 `apps/inventory` — Product catalog, automated SKU tracking, categories, supplier purchase orders.
+* 📂 `apps/sales` — Customer tracking, POS checkout, line items tracking, and Excel reporting engines.
+* 📂 `apps/core` — Index welcome views, business intelligence metrics, and dashboard reports.
+* 📂 `utils/` — Custom subscription validation decorators, low-stock real-time context processors, and billing tier enums.
 
-## 5. Functional Requirements
+---
 
-- **Inventory**: Purchase-based updates to product stock and costs.
-- **Sales**: Record transactions associated with customers and cashiers.
-- **Dashboard**: Filterable KPIs (Sales, Transactions, P&L) and trend visualization.
-- **Security**: Subscription enforcement middleware/decorator for sensitive actions.
+## ✨ Implemented Core Features
 
-## 6. Build Status
+### 1. Multi-Tenancy & Access Control (`apps/users`)
 
-- [x] Multi-tenant auth + roles (Stores, Users).
-- [x] Billing/Subscription logic + enforcement.
-- [x] Product CRUD + automated SKU/Barcode tracking.
-- [x] Purchase management with stock replenishment.
-- [x] Dashboard with date-range queries + visualization.
-- [x] Customer management + Sale associations.
+* **Store Isolation**: Fully scoped data models where all records are pinned to the tenant's `Store`.
+* **Role-Based Access Control (RBAC)**: Fine-grained permissions enforced across `ADMIN`, `MANAGER`, and `CASHIER` roles.
+* **Custom Identity Engine**: Overrides standard Django usernames to implement email-based login flows with custom profile sync.
+
+### 2. Subscription Engine & Billing (`apps/billings`)
+
+* **SaaS Tiers (`TierConfig`)**: JSON-driven feature flags that define plan capabilities (e.g., PDF export, priority support).
+* **Active Sub Enforcement**: Custom `@check_subscription` decorator automatically checks and gates views, redirecting expired stores.
+* **Flexible Payments (`Payment`)**: Captures and processes online (Paystack), cellular (USSD), and manual proof-of-payment bank runs.
+
+### 3. Inventory Replenishment (`apps/inventory`)
+
+* **Product Catalog**: Categorized items with automatic custom UUID-based SKU generation, barcodes, and reorder alerts.
+* **Stock Replenishment Flow**: Tracks purchase orders (`PurchaseItem`) to automatically adjust product stock quantities and update cost prices when restocking.
+* **Low Stock Warning System**: Global `low_stock_processor` context processor raises alert counts on dashboard navigation bars for items matching or falling below `reorder_level`.
+
+### 4. Sales Checkout & Customers (`apps/sales`)
+
+* **POS Checkout Engine**: Creates sales with inline-validated items, decreases product stock levels on-the-fly, and records associated cashier/customer records.
+* **Data Reporting**: Generates exportable Excel spreadsheets utilizing Pandas to download sales history.
+
+### 5. Interactive Business Dashboard (`apps/core`)
+
+* **Real-Time Profit & Loss (P&L)**: Computes gross sales, transaction counts, average basket sizes, Cost of Goods Sold (COGS), and net gross profit.
+* **Interactive Trend Visualizations**: Filter metrics by Today, This Week, This Month, or custom date ranges using integrated dynamic `Chart.js` charts.
+
+---
+
+## 📊 Database Schema Summary
+
+```markdown
+                +---------------+
+                |     Store     |
+                +-------+-------+
+                        |
+      +-----------------+-----------------+-----------------+
+      |                 |                 |                 |
++-----+-----+     +-----+-----+     +-----+-----+     +-----+-----+
+|CustomUser |     |Subscription|     |  Product  |     | Customer  |
++-----+-----+     +-----+-----+     +-----+-----+     +-----+-----+
+      |                 |                 |                 |
+      |           +-----+-----+     +-----+-----+           |
+      |           |TierConfig |     | Category  |           |
+      |           +-----------+     +-----------+           |
++-----+-----+                                               |
+|  Profile  |                       +-----------+           |
++-----------+                       | Purchase  |           |
+                                    +-----+-----+           |
+                                          |                 |
+                                    +-----+-----+           |
+                                    |PurchaseItem|          |
+                                    +-----------+           |
+                                                            |
+                                    +-----------+           |
+                                    |   Sale    |<----------+
+                                    +-----+-----+
+                                          |
+                                    +-----+-----+
+                                    | SaleItem  |
+                                    +-----------+
+```
+
+---
+
+## 🚀 Future Roadmap & Development Priorities
+
+### 1. POS Frontend & User Experience
+
+* **Single-Page Register**: Create an interactive, scanner-compatible cashier terminal using Vanilla JS or React for rapid additions and hotkey checkouts.
+* **Offline Support**: Sync sales locally via IndexedDB or Service Workers to support checkouts during internet brownouts.
+
+### 2. Deep Logistics & Supply Chain
+
+* **Multi-Outlet Inventories**: Support stock transfers and tracking across separate storefronts under a single Store tenant.
+* **Inventory Logs**: Maintain structured audits for stock adjustments, damage write-offs, and shrinkage.
+
+### 3. Seamless Payment Integration
+
+* **Automated Webhooks**: Implement background listener scripts to capture automated bank alerts or Paystack webhook callbacks for instant plan activations.
+* **Trial Flow**: Add zero-card on-boarding trials to simplify business acquisition.
+
+---
+
+## 🔧 Getting Started
+
+### 1. Environment Setup
+
+Create a local `.env` file from the example:
+
+```bash
+cp .env.example .env
+```
+
+### 2. Install Dependencies
+
+Using your preferred Python dependency manager (e.g. `uv` or `pip`):
+
+```bash
+uv pip install -r requirements.txt
+# Or
+pip install -r requirements.txt
+```
+
+### 3. Run Migrations & Seed Users
+
+```bash
+python manage.py migrate
+python manage.py seed_users
+```
+
+### 4. Start the Server
+
+```bash
+python manage.py runserver
+```
+
+### 5. Running Tests
+
+Verify the complete operational status of the suite using pytest:
+
+```bash
+pytest
+```
