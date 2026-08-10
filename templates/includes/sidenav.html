@@ -36,13 +36,29 @@
         </li>
         {% endif %}
         <!-- Sales -->
-        {% if perms.sales.view_sale %}
-         <li class="menu-item {% if section == 'sales' %} active {% endif %} ">
-            <a href="{% url 'sales:list' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-chart"></i>
-                <div class="text-truncate" data-i18n="dashboard">Sales</div>
-            </a>
-        </li>
+        {% if perms.sales.view_sale or perms.sales.view_customer %}
+            <li class="menu-item {% if section == 'sales' %} active open{% endif %} ">
+                <a href="javascript:void(0);" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bxs-chart"></i>
+                    <div class="text-truncate" data-i18n="perms">Sales</div>
+                </a>
+                <ul class="menu-sub">
+                    {% if perms.sales.view_sale %}
+                        <li class="menu-item {% if subsection == 'sale' %} active{% endif %} ">
+                            <a href="{% url 'sales:list' %}" class="menu-link">
+                                <div class="text-truncate" data-i18n="users">Shop</div>
+                            </a>
+                        </li>
+                    {% endif %}
+                    {% if perms.sales.view_customer %}
+                        <li class="menu-item {% if subsection == 'customers' %} active{% endif %} ">
+                            <a href="{% url 'sales:customers' %}" class="menu-link">
+                                <div class="text-truncate" data-i18n="users">Customers</div>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </li>
         {% endif %}
 
         {% if perms.billings.view_payment or perms.billings.view_subscription %}

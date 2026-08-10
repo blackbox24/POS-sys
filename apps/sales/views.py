@@ -8,8 +8,45 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone  # Import timezone utilities
 
 from apps.sales.forms import SaleForm, SaleItemFormSet
-from apps.sales.models import Customer, Sale
+from apps.sales.models import Customer, Sale, SaleItem
 from utils.decorators import check_subscription
+
+
+@login_required
+@permission_required("sales.view_customer", raise_exception=True)
+def customer_detail_view(request, pk: int) -> HttpResponse:
+    customer = get_object_or_404(Customer, pk=pk, store=request.user.store)
+    sales = Sale.objects.filter(customer=customer).order_by("-created_at")
+
+    # Calculate lifetime metrics
+    stats = sales.aggregate(total_spent=Sum("total_amount"), total_orders=Count("id"))
+    total_spent = stats["total_spent"] or 0
+
+    # Simple Loyalty Tier Logic
+    tier = "Bronze"
+    discount = "0%"
+    if total_spent > 5000:
+        tier = "Gold"
+        discount = "10%"
+    elif total_spent > 1000:
+        tier = "Silver"
+        discount = "5%"
+
+    # Top items
+    top_items = SaleItem.objects.filter(sale__customer=customer).values("product__name").annotate(total_qty=Sum("quantity")).order_by("-total_qty")[:5]
+
+    template_name = "sales/customer_detail.html"
+    context = {
+        "section": "sales",
+        "subsection": "customers",
+        "customer": customer,
+        "sales": sales,
+        "total_spent": total_spent,
+        "tier": tier,
+        "discount": discount,
+        "top_items": top_items,
+    }
+    return render(request, template_name, context)
 
 
 @login_required
@@ -119,7 +156,7 @@ def sale_detail_view(request, pk: int) -> HttpResponse:
 
 
 @login_required
-@permission_required("sales.view_sale", raise_exception=True)
+@permission_required("sales.view_customer", raise_exception=True)
 def customer_list_view(request) -> HttpResponse:
     customers = Customer.objects.filter(store=request.user.store).annotate(total_spent=Sum("sales__total_amount"), total_orders=Count("sales"))
     template_name = "sales/customers.html"

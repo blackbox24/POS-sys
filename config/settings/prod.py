@@ -51,9 +51,7 @@ CACHES = {
 }
 
 RATELIMIT_BACKEND = "redis"
-RATELIMIT_REDIS = {
-    "url": REDIS_URL
-}
+RATELIMIT_REDIS = {"url": REDIS_URL}
 
 # Production email (example)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

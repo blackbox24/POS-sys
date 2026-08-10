@@ -17,6 +17,7 @@
                         <th>Phone</th>
                         <th>Total Orders</th>
                         <th>Total Spent</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -27,6 +28,9 @@
                         <td>{{ customer.phone|default:"N/A" }}</td>
                         <td>{{ customer.total_orders|default:0 }}</td>
                         <td>GHS {{ customer.total_spent|default:0 }}</td>
+                        <td>
+                            <a href="{% url 'sales:customer_detail' customer.pk %}" class="btn btn-sm btn-info">Details</a>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

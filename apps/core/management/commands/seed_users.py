@@ -20,11 +20,20 @@ CATEGORIES = ["Electronics", "Groceries", "Clothing", "Stationery", "Home & Kitc
 
 GROUP_PERMISSIONS = {
     "customuser": {
-        "view": ["admin","manager"],
-        "add": ["admin",],
+        "view": ["admin", "manager"],
+        "add": [
+            "admin",
+        ],
         "change": ["admin"],
     },
-    "store":{
+    "customer": {
+        "view": ["admin", "manager"],
+        "add": [
+            "admin",
+        ],
+        "change": ["admin"],
+    },
+    "store": {
         "view": ["admin", "manager"],
         "add": ["admin"],
         "change": ["admin", "manager"],
@@ -140,6 +149,7 @@ class Command(BaseCommand):
             "purchaseitem": "inventory",
             "sale": "sales",
             "saleitem": "sales",
+            "customer": "sales",
         }
         return mapping.get(model_name, "users")
 

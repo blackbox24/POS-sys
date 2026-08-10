@@ -1,0 +1,64 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Customer Detail: {{ customer.name }}{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header"><h5 class="card-title">Customer Info</h5></div>
+                <div class="card-body">
+                    <p><strong>Name:</strong> {{ customer.name }}</p>
+                    <p><strong>Email:</strong> {{ customer.email|default:"N/A" }}</p>
+                    <p><strong>Phone:</strong> {{ customer.phone|default:"N/A" }}</p>
+                    <hr>
+                    <p><strong>Lifetime Spent:</strong> GHS {{ total_spent }}</p>
+                    <p><strong>Loyalty Tier:</strong> <span class="badge bg-label-primary">{{ tier }}</span></p>
+                    <p><strong>Recommended Discount:</strong> {{ discount }}</p>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header"><h5 class="card-title">Top Purchased Items</h5></div>
+                <div class="card-body">
+                    <ul class="list-group">
+                        {% for item in top_items %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            {{ item.product__name }}
+                            <span class="badge bg-primary">{{ item.total_qty }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header"><h5 class="card-title">Transaction History</h5></div>
+                <div class="table-responsive p-4">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Sale ID</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in sales %}
+                            <tr>
+                                <td>{{ sale.created_at|date:"Y-m-d" }}</td>
+                                <td><a href="{% url 'sales:detail' sale.pk %}">#{{ sale.pk }}</a></td>
+                                <td>GHS {{ sale.total_amount }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
