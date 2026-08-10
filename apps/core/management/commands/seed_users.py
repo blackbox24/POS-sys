@@ -20,9 +20,14 @@ CATEGORIES = ["Electronics", "Groceries", "Clothing", "Stationery", "Home & Kitc
 
 GROUP_PERMISSIONS = {
     "customuser": {
-        "view": ["admin"],
-        "add": ["admin"],
+        "view": ["admin","manager"],
+        "add": ["admin",],
         "change": ["admin"],
+    },
+    "store":{
+        "view": ["admin", "manager"],
+        "add": ["admin"],
+        "change": ["admin", "manager"],
     },
     "subscription": {
         "view": ["cashier", "manager", "admin"],
