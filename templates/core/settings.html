@@ -1,0 +1,31 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <h4 class="fw-bold py-3 mb-4">System Settings</h4>
+    <div class="row">
+        {% if perms.users.view_store %}
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header"><h5 class="card-title">Store Management</h5></div>
+                <div class="card-body">
+                    <p>Manage your store details and branding.</p>
+                    <a href="{% url 'users:edit_store' %}" class="btn btn-primary">Edit Store</a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header"><h5 class="card-title">User Account</h5></div>
+                <div class="card-body">
+                    <p>Manage your profile and account settings.</p>
+                    <a href="{% url 'users:profile_view' %}" class="btn btn-secondary">Edit Profile</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

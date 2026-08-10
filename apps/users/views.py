@@ -10,11 +10,27 @@ from django.urls import reverse
 
 from utils.decorators import check_subscription
 
-from .forms import ProfileForm, UserForm
+from .forms import ProfileForm, StoreForm, UserForm
 from .models import CustomUser as User
 from .models import Profile
 
 logger = logging.getLogger(__name__)
+
+
+@login_required
+@permission_required("users.change_store", raise_exception=True)
+def edit_store_view(request) -> HttpResponse:
+    store = request.user.store
+    if request.method == "POST":
+        form = StoreForm(request.POST, instance=store)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Store details updated.")
+            return redirect("core:settings")
+    else:
+        form = StoreForm(instance=store)
+
+    return render(request, "users/edit_store.html", {"form": form})
 
 
 @login_required

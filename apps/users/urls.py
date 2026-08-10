@@ -10,4 +10,5 @@ urlpatterns = [
     path("add/", views.add_user_view, name="add_user"),
     path("edit/<int:pk>/", views.edit_user_view, name="edit_user"),
     path("delete/<int:pk>/", views.delete_user_view, name="delete_user"),
+    path("store/edit/", views.edit_store_view, name="edit_store"),
 ]

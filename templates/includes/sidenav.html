@@ -109,6 +109,13 @@
                 </ul>
             </li>
         {% endif %}
+        <!-- Settings -->
+        <li class="menu-item {% if section == 'settings' %} active {% endif %} ">
+            <a href="{% url 'core:settings' %}" class="menu-link">
+                <i class="menu-icon tf-icons bx bxs-cog"></i>
+                <div class="text-truncate" data-i18n="settings">Settings</div>
+            </a>
+        </li>
     </ul>
 </aside>
 <!-- / Menu -->

@@ -90,3 +90,10 @@ def dashboard(request) -> HttpResponse:
         "chart_data": json.dumps(data),
     }
     return render(request, template_name, context)
+
+
+@login_required
+def settings_view(request) -> HttpResponse:
+    template_name = "core/settings.html"
+    context = {"section": "settings"}
+    return render(request, template_name, context)

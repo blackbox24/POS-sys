@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import CustomUser
+from .models import CustomUser, Store
 
 
 class UserForm(forms.ModelForm):
@@ -87,3 +87,14 @@ class ProfileForm(forms.ModelForm):
             self.profile.dob = self.cleaned_data["dob"]
             self.profile.save()
         return user
+
+
+class StoreForm(forms.ModelForm):
+    class Meta:
+        model = Store
+        fields = ["name", "address", "phone"]
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "form-control"}),
+            "address": forms.TextInput(attrs={"class": "form-control"}),
+            "phone": forms.TextInput(attrs={"class": "form-control"}),
+        }
