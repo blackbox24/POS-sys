@@ -7,9 +7,10 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.billings.models import Subscription
 
-from .models import CustomUser, Store, Profile
+from .models import CustomUser, Profile, Store
 
 # ... (rest of the file remains same, keeping the existing CustomUserAdmin)
+
 
 @admin.register(Store)
 class StoreAdmin(admin.ModelAdmin):
@@ -17,6 +18,7 @@ class StoreAdmin(admin.ModelAdmin):
     search_fields = ("name", "phone")
     list_filter = ("created_at",)
     readonly_fields = ("created_at", "updated_at")
+
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):

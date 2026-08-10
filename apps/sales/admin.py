@@ -1,5 +1,7 @@
 from django.contrib import admin
+
 from .models import Customer, Sale, SaleItem
+
 
 @admin.register(Customer)
 class CustomerAdmin(admin.ModelAdmin):
@@ -7,10 +9,12 @@ class CustomerAdmin(admin.ModelAdmin):
     list_filter = ("store",)
     search_fields = ("name", "email", "phone")
 
+
 class SaleItemInline(admin.TabularInline):
     model = SaleItem
     extra = 0
     readonly_fields = ("subtotal",)
+
 
 @admin.register(Sale)
 class SaleAdmin(admin.ModelAdmin):
@@ -19,6 +23,7 @@ class SaleAdmin(admin.ModelAdmin):
     search_fields = ("customer__name",)
     inlines = [SaleItemInline]
     readonly_fields = ("created_at",)
+
 
 @admin.register(SaleItem)
 class SaleItemAdmin(admin.ModelAdmin):
