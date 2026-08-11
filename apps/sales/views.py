@@ -1,3 +1,5 @@
+import decimal
+
 import pandas as pd
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -130,6 +132,14 @@ def add_sale_view(request) -> HttpResponse:
                         # Reduce stock
                         product.stock_quantity -= quantity
                         product.save()
+                sale.total_amount = total_amount
+                sale.balance_due = max(0, total_amount - sale.paid_amount)
+                if sale.balance_due == 0:
+                    sale.status = "paid"
+                elif sale.paid_amount > 0:
+                    sale.status = "partially_paid"
+                else:
+                    sale.status = "on_credit"
 
                 sale.total_amount = total_amount
                 sale.save()
@@ -163,3 +173,26 @@ def customer_list_view(request) -> HttpResponse:
     template_name = "sales/customers.html"
     context = {"section": "sales", "subsection": "customers", "customers": customers}
     return render(request, template_name, context)
+
+@login_required
+@permission_required("sales.change_sale", raise_exception=True)
+def settle_credit_view(request, pk: int) -> HttpResponse:
+    sale = get_object_or_404(Sale, pk=pk, store=request.user.store)
+    
+    if request.method == "POST":
+        amount = float(request.POST.get("amount", 0))
+        if amount > 0 and amount <= sale.balance_due:
+            sale.paid_amount += decimal.Decimal(str(amount))
+            sale.balance_due -= decimal.Decimal(str(amount))
+            if sale.balance_due == 0:
+                sale.status = "paid"
+            else:
+                sale.status = "partially_paid"
+            sale.save()
+            messages.success(request, "Payment recorded.")
+            return redirect("sales:detail", pk=sale.pk)
+        else:
+            messages.error(request, "Invalid amount.")
+            
+    return render(request, "sales/settle.html", {"sale": sale})
+

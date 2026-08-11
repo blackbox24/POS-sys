@@ -20,13 +20,26 @@ class Sale(models.Model):
         ("cash", "Cash"),
         ("card", "Card"),
         ("mobile", "Mobile Money"),
+        ("credit", "Credit"),
+    )
+
+    STATUS_CHOICES = (
+        ("paid", "Paid"),
+        ("partially_paid", "Partially Paid"),
+        ("on_credit", "On Credit"),
     )
 
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="sales")
     cashier = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True)
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True, related_name="sales")
+    
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    balance_due = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    
     payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="paid")
+    
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -35,7 +48,7 @@ class Sale(models.Model):
         ]
 
     def __str__(self):
-        return f"Sale {self.id} - {self.total_amount}"
+        return f"Sale {self.id} - {self.total_amount} ({self.status})"
 
 
 class SaleItem(models.Model):
