@@ -57,6 +57,7 @@ CUSTOM_APPS = [
     "apps.core",
     "apps.sales",
     "apps.inventory",
+    "apps.finance",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CUSTOM_APPS

@@ -115,6 +115,21 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 * **Automated Webhooks**: Implement background listener scripts to capture automated bank alerts or Paystack webhook callbacks for instant plan activations.
 * **Trial Flow**: Add zero-card on-boarding trials to simplify business acquisition.
 
+### 4. Financial Management (Finance App)
+
+* **Module Structure**: Implement `apps/finance` to manage Assets, Expenses, and Capital transactions.
+* **Core Models**:
+  * `Asset`: Tracks purchase date, initial cost, and current valuation.
+  * `Expense`: Categorized operational spending (Rent, Salaries, Utilities, Marketing).
+  * `CapitalTransaction`: Records owner contributions, withdrawals, and business loans.
+* **Dashboard Integration**: Extend the core dashboard's Profit & Loss (P&L) calculations to subtract operational expenses from Gross Profit, providing a real-time Net Profit metric.
+
+### 5. Invoice & Receipt Generation
+
+* **Template Engine**: Create HTML/CSS templates optimized for A4/A5 PDF generation and 58mm/80mm thermal printers.
+* **Customer Delivery**: Enable email-sending for generated invoices directly from the Sale detail page.
+* **Professional Branding**: Add store logo and contact details dynamically to all printable invoices.
+
 ---
 
 ## 🔧 Getting Started

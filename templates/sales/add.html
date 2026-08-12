@@ -26,8 +26,16 @@
                 </div>
 
                 <h5 class="mt-4 mb-3">Sale Details</h5>
-                {{ form.payment_method.label_tag }}
-                {{ form.payment_method }}
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        {{ form.payment_method.label_tag }}
+                        {{ form.payment_method }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        {{ form.paid_amount.label_tag }}
+                        {{ form.paid_amount }}
+                    </div>
+                </div>
                 
                 <h5 class="mt-4">Sale Items</h5>
                 {{ formset.management_form }}
