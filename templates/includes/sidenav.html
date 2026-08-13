@@ -20,11 +20,25 @@
 
     <ul class="menu-inner py-1">
         <!-- Dashboards -->
-        <li class="menu-item {% if section == 'dashboard' %} active {% endif %} ">
-            <a href="{% url 'core:dashboard' %}" class="menu-link">
+        <li class="menu-item {% if section == 'dashboard' %} active open{% endif %} ">
+            <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bxs-dashboard"></i>
-                <div class="text-truncate" data-i18n="dashboard">Dashboard</div>
+                <div class="text-truncate" data-i18n="perms">Dashboard</div>
             </a>
+            <ul class="menu-sub">
+                <li class="menu-item {% if subsection == 'shop' %} active{% endif %} ">
+                    <a href="{% url 'core:dashboard' %}" class="menu-link">
+                        <div class="text-truncate" data-i18n="users">Shop</div>
+                    </a>
+                </li>
+                {% if perms.finance.view_expense %}
+                    <li class="menu-item {% if subsection == 'finance' %} active{% endif %} ">
+                        <a href="{% url 'finance:dashboard' %}" class="menu-link">
+                            <div class="text-truncate" data-i18n="users">Finance</div>
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
         </li>
         <!-- Users and Permissions -->
         {% if perms.users.view_customuser %}
@@ -116,6 +130,45 @@
                 <div class="text-truncate" data-i18n="settings">Settings</div>
             </a>
         </li>
+        <!-- Finance -->
+        {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor  %}
+           
+        <li class="menu-item {% if section == 'finance' %} active open {% endif %}">
+            <a href="javascript:void(0);" class="menu-link menu-toggle">
+                <i class="menu-icon tf-icons bx bxs-wallet"></i>
+                <div class="text-truncate" data-i18n="finance">Finance</div>
+            </a>
+            <ul class="menu-sub">
+                {% if perms.finance.view_expense %}
+                <li class="menu-item {% if subsection == 'expense' %} active{% endif %} ">
+                    <a href="{% url 'finance:expenses' %}" class="menu-link">Expenses</a>
+                </li>
+                {% endif %}
+                {% if perms.finance.view_capitalproject %}
+                <li class="menu-item {% if subsection == 'project' %} active{% endif %}" >
+                    <a href="{% url 'finance:projects' %}" class="menu-link">Projects</a>
+                </li>
+                {% endif %}
+                {% if perms.finance.view_department %}
+                <li class="menu-item {% if subsection == 'department' %} active{% endif %} ">
+                    <a href="{% url 'finance:departments' %}" class="menu-link">Departments</a>
+                </li>
+                {% endif %}
+                
+                {% if perms.finance.view_budget %}
+                <li class="menu-item {% if subsection == 'budget' %} active{% endif %} ">
+                    <a href="{% url 'finance:budgets' %}" class="menu-link">Budgets</a>
+                </li>
+                {% endif %}
+                
+                {% if perms.finance.view_vendor %}
+                <li class="menu-item {% if subsection == 'vendors' %} active{% endif %} ">
+                    <a href="{% url 'finance:vendors' %}" class="menu-link">Vendors</a>
+                </li>
+                {% endif %}
+            </ul>
+        </li>
+        {% endif %}
     </ul>
 </aside>
 <!-- / Menu -->

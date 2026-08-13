@@ -1,0 +1,46 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <h4 class="fw-bold py-3 mb-4">{{ title }}</h4>
+    
+    <div class="card mb-4 p-4">
+        <h5>Add New {{ title }}</h5>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+
+    <div class="card p-4">
+        <h5>Existing {{ title }}</h5>
+        <table class="table">
+            <thead>
+                <tr>
+                    {% if departments %}<th>Name</th><th>Code</th>{% endif %}
+                    {% if budgets %}<th>Dept</th><th>Fiscal Year</th><th>Type</th><th>Allocated</th>{% endif %}
+                    {% if vendors %}<th>Name</th><th>Contact</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% if departments %}
+                    {% for dept in departments %}
+                    <tr><td>{{ dept.name }}</td><td>{{ dept.code }}</td></tr>
+                    {% endfor %}
+                {% elif budgets %}
+                    {% for budget in budgets %}
+                    <tr><td>{{ budget.department.name }}</td><td>{{ budget.fiscal_year }}</td><td>{{ budget.get_budget_type_display }}</td><td>GHS {{ budget.allocated_amount }}</td></tr>
+                    {% endfor %}
+                {% elif vendors %}
+                    {% for vendor in vendors %}
+                    <tr><td>{{ vendor.name }}</td><td>{{ vendor.contact_info }}</td></tr>
+                    {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
