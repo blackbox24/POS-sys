@@ -7,7 +7,9 @@ from django.http import HttpRequest
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.billings.models import Subscription
 from utils.decorators import check_subscription
 
 from .forms import ProfileForm, StoreForm, UserForm
@@ -92,6 +94,14 @@ def _sync_user_group(user: User):
 @permission_required("users.add_customuser", raise_exception=True)
 @check_subscription
 def add_user_view(request) -> HttpResponse:
+    # Quantitative Check: Limit number of users
+    subscription = Subscription.objects.filter(store=request.user.store, status="active", current_period_end__gte=timezone.now()).first()
+
+    limit = subscription.tier.features.get("users", 3) if subscription else 3
+    if request.user.store.customuser_set.count() >= limit:
+        messages.error(request, f"Your plan limits you to {limit} users. Please upgrade.")
+        return redirect("users:index")
+
     if request.method == "POST":
         form = UserForm(request.POST)
         if form.is_valid():

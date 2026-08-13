@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('finance', '0001_initial'),
+        ("finance", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='capitalproject',
-            options={'ordering': ['-created_at'], 'permissions': [('approve_capitalproject', 'Can approve capital project'), ('deny_capitalproject', 'Can deny capital project')]},
+            name="capitalproject",
+            options={"ordering": ["-created_at"], "permissions": [("approve_capitalproject", "Can approve capital project"), ("deny_capitalproject", "Can deny capital project")]},
         ),
     ]

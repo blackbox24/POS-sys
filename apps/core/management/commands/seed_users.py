@@ -137,7 +137,7 @@ class Command(BaseCommand):
         store = Store.objects.filter(name=store_data["name"]).first()
         if not store:
             store = Store.objects.filter(phone=store_data["phone"]).first()
-            
+
         if store:
             self.stdout.write(self.style.WARNING(f"Store '{store_data['name']}' (or store with phone '{store_data['phone']}') already exists as '{store.name}'."))
         else:
