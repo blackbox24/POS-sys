@@ -6,7 +6,11 @@
 <div class="container-xxl flex-grow-1 container-p-y">
     <div class="d-flex justify-content-between align-items-center py-3 mb-4">
         <h4 class="fw-bold">Expenses Ledger</h4>
-        <a href="{% url 'finance:add_expense' %}" class="btn btn-primary">Add Expense</a>
+        <div>
+            <a href="{% url 'finance:add_expense' %}" class="btn btn-primary">Add Expense</a>
+            <!-- Future Export Feature Placeholder -->
+            <button class="btn btn-outline-secondary ms-2" disabled title="Coming soon">Export Expenses</button>
+        </div>
     </div>
     <div class="card">
         <div class="table-responsive p-4">
@@ -17,6 +21,8 @@
                         <th>Category</th>
                         <th>Amount</th>
                         <th>Description</th>
+                        <th>Capitalized</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -24,8 +30,22 @@
                     <tr>
                         <td>{{ expense.expense_date|date:"Y-m-d" }}</td>
                         <td>{{ expense.get_category_display }}</td>
-                        <td>GHS {{ expense.amount }}</td>
+                        <td>₦ {{ expense.amount }}</td>
                         <td>{{ expense.description }}</td>
+                        <td>
+                            {% if expense.is_capitalized %}
+                                <span class="badge bg-label-success">Yes</span>
+                            {% else %}
+                                <span class="badge bg-label-secondary">No</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'finance:expense_edit' expense.id %}" class="btn btn-sm btn-info mb-1">Edit</a>
+                            <a href="{% url 'finance:expense_delete' expense.id %}" class="btn btn-sm btn-danger mb-1" onclick="return confirm('Delete this expense?')">Delete</a>
+                            {% if not expense.is_capitalized %}
+                                <a href="{% url 'finance:expense_edit' expense.id %}" class="btn btn-sm btn-outline-primary mb-1" title="Check 'Is Capitalized' in Edit to convert">Convert to Asset</a>
+                            {% endif %}
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

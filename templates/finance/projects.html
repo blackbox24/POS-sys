@@ -17,6 +17,7 @@
                         <th>Department</th>
                         <th>Cost</th>
                         <th>Status</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -24,8 +25,31 @@
                     <tr>
                         <td>{{ project.title }}</td>
                         <td>{{ project.department.name }}</td>
-                        <td>GHS {{ project.estimated_cost }}</td>
-                        <td><span class="badge bg-label-secondary">{{ project.get_approval_status_display }}</span></td>
+                        <td>₦ {{ project.estimated_cost }}</td>
+                        <td>
+                            {% if project.approval_status == 'pending' %}
+                                <span class="badge bg-label-warning">{{ project.get_approval_status_display }}</span>
+                            {% elif project.approval_status == 'approved' %}
+                                <span class="badge bg-label-info">{{ project.get_approval_status_display }}</span>
+                            {% elif project.approval_status == 'completed' %}
+                                <span class="badge bg-label-success">{{ project.get_approval_status_display }}</span>
+                            {% else %}
+                                <span class="badge bg-label-secondary">{{ project.get_approval_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'finance:project_edit' project.id %}" class="btn btn-sm btn-info mb-1">Edit</a>
+                            <a href="{% url 'finance:project_delete' project.id %}" class="btn btn-sm btn-danger mb-1" onclick="return confirm('Delete this project?')">Delete</a>
+                            
+                            {% if project.approval_status == 'pending' %}
+                                {% if perms.finance.approve_capitalproject %}
+                                    <a href="{% url 'finance:approve_reject_project' project.id 'approve' %}" class="btn btn-sm btn-success mb-1">Approve</a>
+                                    <a href="{% url 'finance:approve_reject_project' project.id 'reject' %}" class="btn btn-sm btn-secondary mb-1">Reject</a>
+                                {% endif %}
+                            {% elif project.approval_status == 'approved' %}
+                                <a href="{% url 'finance:create_asset_from_project' project.id %}" class="btn btn-sm btn-primary mb-1">Mark as Purchased & Create Asset</a>
+                            {% endif %}
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

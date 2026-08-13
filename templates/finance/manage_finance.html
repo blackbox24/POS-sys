@@ -7,11 +7,25 @@
     <h4 class="fw-bold py-3 mb-4">{{ title }}</h4>
     
     <div class="card mb-4 p-4">
-        <h5>Add New {{ title }}</h5>
+        <h5>{% if edit_id %}Edit{% else %}Add New{% endif %} {{ title }}</h5>
         <form method="post">
             {% csrf_token %}
-            {{ form.as_p }}
+            {% for field in form %}
+                <div class="mb-3">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <div class="form-text text-muted">{{ field.help_text }}</div>
+                    {% endif %}
+                    {% if field.errors %}
+                        <div class="text-danger mt-1">{{ field.errors }}</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
             <button type="submit" class="btn btn-primary">Save</button>
+            {% if edit_id %}
+            <a href="." class="btn btn-secondary">Cancel</a>
+            {% endif %}
         </form>
     </div>
 
@@ -20,23 +34,46 @@
         <table class="table">
             <thead>
                 <tr>
-                    {% if departments %}<th>Name</th><th>Code</th>{% endif %}
-                    {% if budgets %}<th>Dept</th><th>Fiscal Year</th><th>Type</th><th>Allocated</th>{% endif %}
-                    {% if vendors %}<th>Name</th><th>Contact</th>{% endif %}
+                    {% if departments %}<th>Name</th><th>Code</th><th>Actions</th>{% endif %}
+                    {% if budgets %}<th>Dept</th><th>Fiscal Year</th><th>Type</th><th>Allocated</th><th>Actions</th>{% endif %}
+                    {% if vendors %}<th>Name</th><th>Contact</th><th>Actions</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
                 {% if departments %}
                     {% for dept in departments %}
-                    <tr><td>{{ dept.name }}</td><td>{{ dept.code }}</td></tr>
+                    <tr>
+                        <td>{{ dept.name }}</td>
+                        <td>{{ dept.code }}</td>
+                        <td>
+                            <a href="{% url 'finance:department_edit' dept.id %}" class="btn btn-sm btn-info">Edit</a>
+                            <a href="{% url 'finance:department_delete' dept.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this department?')">Delete</a>
+                        </td>
+                    </tr>
                     {% endfor %}
                 {% elif budgets %}
                     {% for budget in budgets %}
-                    <tr><td>{{ budget.department.name }}</td><td>{{ budget.fiscal_year }}</td><td>{{ budget.get_budget_type_display }}</td><td>GHS {{ budget.allocated_amount }}</td></tr>
+                    <tr>
+                        <td>{{ budget.department.name }}</td>
+                        <td>{{ budget.fiscal_year }}</td>
+                        <td>{{ budget.get_budget_type_display }}</td>
+                        <td>₦ {{ budget.allocated_amount }}</td>
+                        <td>
+                            <a href="{% url 'finance:budget_edit' budget.id %}" class="btn btn-sm btn-info">Edit</a>
+                            <a href="{% url 'finance:budget_delete' budget.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this budget?')">Delete</a>
+                        </td>
+                    </tr>
                     {% endfor %}
                 {% elif vendors %}
                     {% for vendor in vendors %}
-                    <tr><td>{{ vendor.name }}</td><td>{{ vendor.contact_info }}</td></tr>
+                    <tr>
+                        <td>{{ vendor.name }}</td>
+                        <td>{{ vendor.contact_info }}</td>
+                        <td>
+                            <a href="{% url 'finance:vendor_edit' vendor.id %}" class="btn btn-sm btn-info">Edit</a>
+                            <a href="{% url 'finance:vendor_delete' vendor.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this vendor?')">Delete</a>
+                        </td>
+                    </tr>
                     {% endfor %}
                 {% endif %}
             </tbody>

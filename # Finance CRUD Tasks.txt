@@ -1,0 +1,23 @@
+# Finance CRUD Tasks
+
+- `[/]` 1. Form Enhancements & Validation (`apps/finance/forms.py`)
+  - `[ ]` Add `help_texts` to VendorForm, DepartmentForm, BudgetForm, CapitalProjectForm, ExpenseForm
+  - `[ ]` Create `AssetForm` with `clean_purchase_date` validation
+  - `[ ]` Add `clean_fiscal_year` validation to `BudgetForm`
+- `[ ]` 2. View Logic Implementation (`apps/finance/views.py` & `urls.py`)
+  - `[ ]` Implement Update views for Vendor, Department, Budget, Expense
+  - `[ ]` Implement Capital Project Edit and Delete views
+  - `[ ]` Implement Capital Project Approve/Reject view
+  - `[ ]` Implement Assets CRUD (list, add, edit, delete)
+- `[ ]` 3. Asset Logic & Conversions (`apps/finance/views.py`)
+  - `[ ]` Implement `create_asset_from_project` view and logic
+  - `[ ]` Update `expense_edit` to handle `is_capitalized` state toggling (creating or deleting linked asset)
+- `[ ]` 4. UI/UX and Templates
+  - `[ ]` Add "Actions" column to `manage_finance.html` (Edit/Delete for Departments, Budgets, Vendors)
+  - `[ ]` Update `projects.html` for Approve/Reject and Mark as Purchased buttons
+  - `[ ]` Update `expenses.html` for Edit and Convert to Asset actions
+  - `[ ]` Build `assets.html` and `asset_form.html`
+- `[ ]` 5. Verification
+  - `[ ]` Verify forms validation
+  - `[ ]` Verify Capital Project lifecycle
+  - `[ ]` Verify Expense capitalization lifecycle

@@ -1,0 +1,55 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Assets{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="d-flex justify-content-between align-items-center py-3 mb-4">
+        <h4 class="fw-bold">Corporate Assets</h4>
+        <a href="{% url 'finance:add_asset' %}" class="btn btn-primary">Add Asset Manually</a>
+    </div>
+    <div class="card">
+        <div class="table-responsive p-4">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Purchase Date</th>
+                        <th>Initial Value</th>
+                        <th>Current Value</th>
+                        <th>Origin</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for asset in assets %}
+                    <tr>
+                        <td><strong>{{ asset.name }}</strong></td>
+                        <td>{{ asset.purchase_date|date:"Y-m-d" }}</td>
+                        <td>₦ {{ asset.initial_value }}</td>
+                        <td>₦ {{ asset.current_value }}</td>
+                        <td>
+                            {% if asset.project %}
+                                <span class="badge bg-label-primary">Capital Project</span>
+                            {% elif asset.source_expenses.first %}
+                                <span class="badge bg-label-info">Converted Expense</span>
+                            {% else %}
+                                <span class="badge bg-label-secondary">Manual</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'finance:asset_edit' asset.id %}" class="btn btn-sm btn-info">Edit</a>
+                            <a href="{% url 'finance:asset_delete' asset.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this asset?')">Delete</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center">No assets found in the registry.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
