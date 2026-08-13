@@ -174,11 +174,12 @@ def customer_list_view(request) -> HttpResponse:
     context = {"section": "sales", "subsection": "customers", "customers": customers}
     return render(request, template_name, context)
 
+
 @login_required
 @permission_required("sales.change_sale", raise_exception=True)
 def settle_credit_view(request, pk: int) -> HttpResponse:
     sale = get_object_or_404(Sale, pk=pk, store=request.user.store)
-    
+
     if request.method == "POST":
         amount = float(request.POST.get("amount", 0))
         if amount > 0 and amount <= sale.balance_due:
@@ -193,6 +194,5 @@ def settle_credit_view(request, pk: int) -> HttpResponse:
             return redirect("sales:detail", pk=sale.pk)
         else:
             messages.error(request, "Invalid amount.")
-            
-    return render(request, "sales/settle.html", {"sale": sale})
 
+    return render(request, "sales/settle.html", {"sale": sale})

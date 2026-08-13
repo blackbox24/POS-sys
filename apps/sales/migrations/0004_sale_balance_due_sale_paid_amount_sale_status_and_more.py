@@ -4,30 +4,29 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('sales', '0003_customer_sale_customer'),
+        ("sales", "0003_customer_sale_customer"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='sale',
-            name='balance_due',
+            model_name="sale",
+            name="balance_due",
             field=models.DecimalField(decimal_places=2, default=0.0, max_digits=10),
         ),
         migrations.AddField(
-            model_name='sale',
-            name='paid_amount',
+            model_name="sale",
+            name="paid_amount",
             field=models.DecimalField(decimal_places=2, default=0.0, max_digits=10),
         ),
         migrations.AddField(
-            model_name='sale',
-            name='status',
-            field=models.CharField(choices=[('paid', 'Paid'), ('partially_paid', 'Partially Paid'), ('on_credit', 'On Credit')], default='paid', max_length=20),
+            model_name="sale",
+            name="status",
+            field=models.CharField(choices=[("paid", "Paid"), ("partially_paid", "Partially Paid"), ("on_credit", "On Credit")], default="paid", max_length=20),
         ),
         migrations.AlterField(
-            model_name='sale',
-            name='payment_method',
-            field=models.CharField(choices=[('cash', 'Cash'), ('card', 'Card'), ('mobile', 'Mobile Money'), ('credit', 'Credit')], max_length=20),
+            model_name="sale",
+            name="payment_method",
+            field=models.CharField(choices=[("cash", "Cash"), ("card", "Card"), ("mobile", "Mobile Money"), ("credit", "Credit")], max_length=20),
         ),
     ]
