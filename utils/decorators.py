@@ -47,7 +47,7 @@ def check_feature(feature_name: str):
                 return redirect("billings:subscription")
 
             # 3. Check feature gate
-            features = subscription.tier.features
+            features = subscription.effective_tier.features
             if not features.get(feature_name, False):
                 messages.error(request, "Your current plan does not support this feature.")
                 return redirect("billings:subscription")
