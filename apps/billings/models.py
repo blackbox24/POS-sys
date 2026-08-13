@@ -142,11 +142,33 @@ class Subscription(models.Model):
 
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="subscription")
     tier = models.ForeignKey(TierConfig, on_delete=models.PROTECT, related_name="tiers")
+    scheduled_tier = models.ForeignKey(TierConfig, on_delete=models.SET_NULL, null=True, blank=True, related_name="scheduled_subscriptions")
 
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active")
 
     current_period_start = models.DateTimeField()
     current_period_end = models.DateTimeField()
+
+    @property
+    def effective_tier(self):
+        """Returns the tier currently in effect based on the cycle."""
+        if self.scheduled_tier and timezone.now() > self.current_period_end:
+            return self.scheduled_tier
+        return self.tier
+
+    def can_switch_to(self, new_tier):
+        """
+        Returns (True, None) if switch is allowed,
+        or (False, "Reason") if it would violate limits.
+        """
+        # Seat limit check
+        current_users_count = self.store.customuser_set.count()
+        new_user_limit = new_tier.features.get("users", 3)
+
+        if current_users_count > new_user_limit:
+            return False, f"Downgrade blocked: You have {current_users_count} users, but the new plan limits you to {new_user_limit}."
+
+        return True, None
 
     # Optional: link to the payment that activated this subscription
     activated_by_payment = models.ForeignKey(
