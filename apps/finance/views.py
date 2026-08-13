@@ -6,8 +6,8 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.urls import reverse
+from django.utils import timezone
 
 from utils.decorators import check_feature
 
@@ -65,6 +65,7 @@ def finance_dashboard(request) -> HttpResponse:
 
 # ================== EXPENSES ==================
 
+
 @login_required
 @permission_required("finance.view_expense", raise_exception=True)
 def expenses_list_view(request) -> HttpResponse:
@@ -90,6 +91,7 @@ def add_expense_view(request) -> HttpResponse:
         form.fields["vendor"].queryset = Vendor.objects.filter(store=request.user.store)
     return render(request, "finance/expense_form.html", {"section": "finance", "subsection": "expense", "form": form, "title": "Add Expense"})
 
+
 @login_required
 @permission_required("finance.change_expense", raise_exception=True)
 def expense_edit(request, pk):
@@ -98,18 +100,18 @@ def expense_edit(request, pk):
         form = ExpenseForm(request.POST, instance=expense)
         if form.is_valid():
             expense = form.save(commit=False)
-            
+
             # Logic: If capitalized is removed, delete linked asset
             if not expense.is_capitalized and expense.asset:
                 expense.asset.delete()
                 expense.asset = None
-                
+
             expense.save()
-            
+
             # If capitalized is true but no asset exists, create one via redirect
             if expense.is_capitalized and not expense.asset:
                 return redirect(reverse("finance:add_asset") + f"?expense_id={expense.id}")
-                
+
             messages.success(request, "Expense updated successfully.")
             return redirect("finance:expenses")
     else:
@@ -119,6 +121,7 @@ def expense_edit(request, pk):
         form.fields["vendor"].queryset = Vendor.objects.filter(store=request.user.store)
     return render(request, "finance/expense_form.html", {"section": "finance", "subsection": "expense", "form": form, "title": "Edit Expense"})
 
+
 @login_required
 @permission_required("finance.delete_expense", raise_exception=True)
 def expense_delete(request, pk):
@@ -127,7 +130,9 @@ def expense_delete(request, pk):
     messages.success(request, "Expense deleted.")
     return redirect("finance:expenses")
 
+
 # ================== PROJECTS ==================
+
 
 @login_required
 @permission_required("finance.view_capitalproject", raise_exception=True)
@@ -153,6 +158,7 @@ def add_project_view(request) -> HttpResponse:
         form.fields["budget"].queryset = Budget.objects.filter(department__store=request.user.store)
     return render(request, "finance/project_form.html", {"section": "finance", "subsection": "project", "form": form, "title": "New Capital Project"})
 
+
 @login_required
 @permission_required("finance.change_capitalproject", raise_exception=True)
 def project_edit(request, pk):
@@ -169,6 +175,7 @@ def project_edit(request, pk):
         form.fields["budget"].queryset = Budget.objects.filter(department__store=request.user.store)
     return render(request, "finance/project_form.html", {"section": "finance", "subsection": "project", "form": form, "title": "Edit Project"})
 
+
 @login_required
 @permission_required("finance.delete_capitalproject", raise_exception=True)
 def project_delete(request, pk):
@@ -176,6 +183,7 @@ def project_delete(request, pk):
     project.delete()
     messages.success(request, "Project deleted.")
     return redirect("finance:projects")
+
 
 @login_required
 @permission_required("finance.approve_capitalproject", raise_exception=True)
@@ -192,6 +200,7 @@ def approve_reject_project(request, pk, action):
     project.save()
     return redirect("finance:projects")
 
+
 @login_required
 @permission_required("finance.change_capitalproject", raise_exception=True)
 def create_asset_from_project(request, pk):
@@ -199,11 +208,12 @@ def create_asset_from_project(request, pk):
     if project.approval_status != CapitalProject.ApprovalStatus.APPROVED:
         messages.error(request, "Only approved projects can be converted to assets.")
         return redirect("finance:projects")
-        
+
     return redirect(reverse("finance:add_asset") + f"?project_id={project.id}")
 
 
 # ================== ASSETS ==================
+
 
 @login_required
 @permission_required("finance.view_asset", raise_exception=True)
@@ -211,15 +221,16 @@ def assets_list_view(request) -> HttpResponse:
     assets = Asset.objects.filter(store=request.user.store).order_by("-purchase_date")
     return render(request, "finance/assets.html", {"section": "finance", "subsection": "asset", "assets": assets})
 
+
 @login_required
 @permission_required("finance.add_asset", raise_exception=True)
 def add_asset_view(request) -> HttpResponse:
-    project_id = request.GET.get('project_id')
-    expense_id = request.GET.get('expense_id')
-    
+    project_id = request.GET.get("project_id")
+    expense_id = request.GET.get("expense_id")
+
     project = None
     expense = None
-    
+
     if project_id:
         project = get_object_or_404(CapitalProject, pk=project_id, department__store=request.user.store)
     if expense_id:
@@ -234,28 +245,29 @@ def add_asset_view(request) -> HttpResponse:
                 asset.project = project
             asset.current_value = asset.initial_value
             asset.save()
-            
+
             if project:
                 project.approval_status = CapitalProject.ApprovalStatus.COMPLETED
                 project.save()
-                
+
             if expense:
                 expense.asset = asset
                 expense.is_capitalized = True
                 expense.save()
-                
+
             messages.success(request, "Asset created successfully.")
             return redirect("finance:assets")
     else:
         initial = {}
         if project:
-            initial = {'name': project.title, 'initial_value': project.estimated_cost}
+            initial = {"name": project.title, "initial_value": project.estimated_cost}
         elif expense:
-            initial = {'name': expense.description or f"{expense.category} asset", 'initial_value': expense.amount, 'purchase_date': expense.expense_date}
-            
+            initial = {"name": expense.description or f"{expense.category} asset", "initial_value": expense.amount, "purchase_date": expense.expense_date}
+
         form = AssetForm(initial=initial)
-        
+
     return render(request, "finance/asset_form.html", {"section": "finance", "subsection": "asset", "form": form, "title": "Add Asset"})
+
 
 @login_required
 @permission_required("finance.change_asset", raise_exception=True)
@@ -271,6 +283,7 @@ def asset_edit(request, pk):
         form = AssetForm(instance=asset)
     return render(request, "finance/asset_form.html", {"section": "finance", "subsection": "asset", "form": form, "title": "Edit Asset"})
 
+
 @login_required
 @permission_required("finance.delete_asset", raise_exception=True)
 def asset_delete(request, pk):
@@ -279,7 +292,9 @@ def asset_delete(request, pk):
     messages.success(request, "Asset deleted.")
     return redirect("finance:assets")
 
+
 # ================== SETTINGS ==================
+
 
 @login_required
 @permission_required("finance.change_department", raise_exception=True)
@@ -296,6 +311,7 @@ def manage_departments_view(request) -> HttpResponse:
         form = DepartmentForm()
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "department", "departments": departments, "form": form, "title": "Departments"})
 
+
 @login_required
 @permission_required("finance.change_department", raise_exception=True)
 def department_edit(request, pk):
@@ -308,6 +324,7 @@ def department_edit(request, pk):
     else:
         form = DepartmentForm(instance=dept)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "department", "departments": Department.objects.filter(store=request.user.store), "form": form, "title": "Departments", "edit_id": pk})
+
 
 @login_required
 @permission_required("finance.delete_department", raise_exception=True)
@@ -332,6 +349,7 @@ def manage_budgets_view(request) -> HttpResponse:
         form.fields["department"].queryset = Department.objects.filter(store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "budget", "budgets": budgets, "form": form, "title": "Budgets"})
 
+
 @login_required
 @permission_required("finance.change_budget", raise_exception=True)
 def budget_edit(request, pk):
@@ -346,6 +364,7 @@ def budget_edit(request, pk):
         form = BudgetForm(instance=budget)
         form.fields["department"].queryset = Department.objects.filter(store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "budget", "budgets": Budget.objects.filter(department__store=request.user.store), "form": form, "title": "Budgets", "edit_id": pk})
+
 
 @login_required
 @permission_required("finance.delete_budget", raise_exception=True)
@@ -370,6 +389,7 @@ def manage_vendors_view(request) -> HttpResponse:
         form = VendorForm()
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "vendor", "vendors": vendors, "form": form, "title": "Vendors"})
 
+
 @login_required
 @permission_required("finance.change_vendor", raise_exception=True)
 def vendor_edit(request, pk):
@@ -382,6 +402,7 @@ def vendor_edit(request, pk):
     else:
         form = VendorForm(instance=vendor)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "vendor", "vendors": Vendor.objects.filter(store=request.user.store), "form": form, "title": "Vendors", "edit_id": pk})
+
 
 @login_required
 @permission_required("finance.delete_vendor", raise_exception=True)
