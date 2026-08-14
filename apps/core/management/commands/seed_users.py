@@ -49,6 +49,7 @@ GROUP_PERMISSIONS = {
         "view": ["manager", "cashier", "admin"],
         "add": ["manager", "admin", "cashier"],
         "export": ["admin", "manager"],
+        "change": ["admin", "cashier", "manager" ],
     },
     "saleitem": {
         "view": ["manager", "cashier", "admin"],
