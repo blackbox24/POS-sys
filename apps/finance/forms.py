@@ -19,17 +19,12 @@ class ExpenseForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "is_capitalized": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
-        help_texts = {
-            "department": "The department responsible for this expense.",
-            "budget": "Which budget this expense should be deducted from.",
-            "vendor": "The vendor associated with this expense (optional).",
-            "amount": "Total cost of the expense.",
-            "expense_date": "The date the expense occurred.",
-            "category": "The classification of the expense.",
-            "description": "A brief explanation of the expense.",
-            "is_capitalized": "Check this to convert this expense into a long-term Asset."
-        }
+        help_texts = {"department": "The department responsible for this expense.", "budget": "Which budget this expense should be deducted from.", "vendor": "The vendor associated with this expense (optional).", "amount": "Total cost of the expense.", "expense_date": "The date the expense occurred.", "category": "The classification of the expense.", "description": "A brief explanation of the expense.", "is_capitalized": "Check this to convert this expense into a long-term Asset."}
+
+
 ...
+
+
 class CapitalProjectForm(forms.ModelForm):
     class Meta:
         model = CapitalProject
@@ -41,14 +36,12 @@ class CapitalProjectForm(forms.ModelForm):
             "title": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
         }
-        help_texts = {
-            "department": "Department initiating the capital project.",
-            "budget": "Select a Capital budget to fund this project.",
-            "title": "A clear, concise name for this project.",
-            "description": "Detailed scope of the project.",
-            "estimated_cost": "Total projected cost. This amount will be reserved upon approval."
-        }
+        help_texts = {"department": "Department initiating the capital project.", "budget": "Select a Capital budget to fund this project.", "title": "A clear, concise name for this project.", "description": "Detailed scope of the project.", "estimated_cost": "Total projected cost. This amount will be reserved upon approval."}
+
+
 ...
+
+
 class DepartmentForm(forms.ModelForm):
     class Meta:
         model = Department
@@ -57,11 +50,12 @@ class DepartmentForm(forms.ModelForm):
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "code": forms.TextInput(attrs={"class": "form-control"}),
         }
-        help_texts = {
-            "name": "Full name of the department.",
-            "code": "A unique short code (e.g., OPS, IT, MKT)."
-        }
+        help_texts = {"name": "Full name of the department.", "code": "A unique short code (e.g., OPS, IT, MKT)."}
+
+
 ...
+
+
 class BudgetForm(forms.ModelForm):
     class Meta:
         model = Budget
@@ -72,13 +66,12 @@ class BudgetForm(forms.ModelForm):
             "budget_type": forms.Select(attrs={"class": "form-select"}),
             "allocated_amount": forms.NumberInput(attrs={"class": "form-control"}),
         }
-        help_texts = {
-            "department": "The department this budget applies to.",
-            "fiscal_year": "Enter the 4-digit fiscal year (e.g., 2026).",
-            "budget_type": "Capital is for long-term assets; Operational is for day-to-day expenses.",
-            "allocated_amount": "Total funds allocated for this budget."
-        }
+        help_texts = {"department": "The department this budget applies to.", "fiscal_year": "Enter the 4-digit fiscal year (e.g., 2026).", "budget_type": "Capital is for long-term assets; Operational is for day-to-day expenses.", "allocated_amount": "Total funds allocated for this budget."}
+
+
 ...
+
+
 class VendorForm(forms.ModelForm):
     class Meta:
         model = Vendor
@@ -87,10 +80,7 @@ class VendorForm(forms.ModelForm):
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "contact_info": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
         }
-        help_texts = {
-            "name": "The name of the vendor or supplier.",
-            "contact_info": "Include email, phone number, and address if available."
-        }
+        help_texts = {"name": "The name of the vendor or supplier.", "contact_info": "Include email, phone number, and address if available."}
 
 
 class AssetForm(forms.ModelForm):

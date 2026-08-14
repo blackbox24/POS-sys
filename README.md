@@ -133,6 +133,10 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 * **Soft Delete Functionality**: Implement logical deletion (soft delete) for all Finance and Inventory records to maintain full historical audit trails and prevent accidental data loss.
 
+### 6. Scalability
+
+* **Server-Side Pagination**: Currently utilizing client-side DataTables for rapid, interactive UX in the Finance module. Will migrate to server-side AJAX pagination if datasets exceed 1,000 records per table to ensure optimal browser performance.
+
 ---
 
 ## 🔧 Getting Started

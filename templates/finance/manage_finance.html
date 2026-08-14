@@ -29,55 +29,92 @@
         </form>
     </div>
 
-    <div class="card p-4">
-        <h5>Existing {{ title }}</h5>
-        <table class="table">
-            <thead>
-                <tr>
-                    {% if departments %}<th>Name</th><th>Code</th><th>Actions</th>{% endif %}
-                    {% if budgets %}<th>Dept</th><th>Fiscal Year</th><th>Type</th><th>Allocated</th><th>Actions</th>{% endif %}
-                    {% if vendors %}<th>Name</th><th>Contact</th><th>Actions</th>{% endif %}
-                </tr>
-            </thead>
-            <tbody>
-                {% if departments %}
-                    {% for dept in departments %}
+    <div class="card">
+        <div class="card-header">
+            <h5>Existing {{ title }}</h5>
+        </div>
+        <div class="table-responsive p-4">
+            <table class="table display" id="financeTable">
+                <thead>
                     <tr>
-                        <td>{{ dept.name }}</td>
-                        <td>{{ dept.code }}</td>
-                        <td>
-                            <a href="{% url 'finance:department_edit' dept.id %}" class="btn btn-sm btn-info">Edit</a>
-                            <a href="{% url 'finance:department_delete' dept.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this department?')">Delete</a>
-                        </td>
+                        {% if departments %}<th>Name</th><th>Code</th><th>Actions</th>{% endif %}
+                        {% if budgets %}<th>Dept</th><th>Fiscal Year</th><th>Type</th><th>Allocated</th><th>Actions</th>{% endif %}
+                        {% if vendors %}<th>Name</th><th>Contact</th><th>Actions</th>{% endif %}
                     </tr>
-                    {% endfor %}
-                {% elif budgets %}
-                    {% for budget in budgets %}
-                    <tr>
-                        <td>{{ budget.department.name }}</td>
-                        <td>{{ budget.fiscal_year }}</td>
-                        <td>{{ budget.get_budget_type_display }}</td>
-                        <td>GH₵ {{ budget.allocated_amount }}</td>
-                        <td>
-                            <a href="{% url 'finance:budget_edit' budget.id %}" class="btn btn-sm btn-info">Edit</a>
-                            <a href="{% url 'finance:budget_delete' budget.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this budget?')">Delete</a>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                {% elif vendors %}
-                    {% for vendor in vendors %}
-                    <tr>
-                        <td>{{ vendor.name }}</td>
-                        <td>{{ vendor.contact_info }}</td>
-                        <td>
-                            <a href="{% url 'finance:vendor_edit' vendor.id %}" class="btn btn-sm btn-info">Edit</a>
-                            <a href="{% url 'finance:vendor_delete' vendor.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this vendor?')">Delete</a>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                {% endif %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% if departments %}
+                        {% for dept in departments %}
+                        <tr>
+                            <td>{{ dept.name }}</td>
+                            <td>{{ dept.code }}</td>
+                            <td>
+                                <div class="dropdown">
+                                    <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base bx bx-dots-vertical-rounded"></i></button>
+                                    <div class="dropdown-menu">
+                                        {% if perms.finance.change_department %}
+                                            <a class="dropdown-item" href="{% url 'finance:department_edit' dept.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
+                                        {% endif %}
+                                        {% if perms.finance.delete_department %}
+                                            <a class="dropdown-item" href="{% url 'finance:department_delete' dept.id %}" onclick="return confirm('Delete this department?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% elif budgets %}
+                        {% for budget in budgets %}
+                        <tr>
+                            <td>{{ budget.department.name }}</td>
+                            <td>{{ budget.fiscal_year }}</td>
+                            <td>{{ budget.get_budget_type_display }}</td>
+                            <td>GH₵ {{ budget.allocated_amount }}</td>
+                            <td>
+                                <div class="dropdown">
+                                    <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base bx bx-dots-vertical-rounded"></i></button>
+                                    <div class="dropdown-menu">
+                                        {% if perms.finance.change_budget %}
+                                            <a class="dropdown-item" href="{% url 'finance:budget_edit' budget.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
+                                        {% endif %}
+                                        {% if perms.finance.delete_budget %}
+                                            <a class="dropdown-item" href="{% url 'finance:budget_delete' budget.id %}" onclick="return confirm('Delete this budget?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% elif vendors %}
+                        {% for vendor in vendors %}
+                        <tr>
+                            <td>{{ vendor.name }}</td>
+                            <td>{{ vendor.contact_info }}</td>
+                            <td>
+                                <div class="dropdown">
+                                    <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base bx bx-dots-vertical-rounded"></i></button>
+                                    <div class="dropdown-menu">
+                                        {% if perms.finance.change_vendor %}
+                                            <a class="dropdown-item" href="{% url 'finance:vendor_edit' vendor.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
+                                        {% endif %}
+                                        {% if perms.finance.delete_vendor %}
+                                            <a class="dropdown-item" href="{% url 'finance:vendor_delete' vendor.id %}" onclick="return confirm('Delete this vendor?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    new DataTable("#financeTable");
+</script>
 {% endblock %}

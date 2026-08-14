@@ -4,13 +4,15 @@
 
 {% block content %}
 <div class="container-xxl flex-grow-1 container-p-y">
-    <div class="d-flex justify-content-between align-items-center py-3 mb-4">
-        <h4 class="fw-bold">Capital Projects</h4>
-        <a href="{% url 'finance:add_project' %}" class="btn btn-primary">New Project</a>
-    </div>
     <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center py-3 mb-4">
+            <h5 class="card-title">Capital Projects</h5>
+            {% if perms.finance.add_capitalproject %}
+                <a href="{% url 'finance:add_project' %}" class="btn btn-primary">New Project</a>
+            {% endif %}
+        </div>
         <div class="table-responsive p-4">
-            <table class="table">
+            <table class="table display" id="projectsTable">
                 <thead>
                     <tr>
                         <th>Title</th>
@@ -38,17 +40,25 @@
                             {% endif %}
                         </td>
                         <td>
-                            <a href="{% url 'finance:project_edit' project.id %}" class="btn btn-sm btn-info mb-1">Edit</a>
-                            <a href="{% url 'finance:project_delete' project.id %}" class="btn btn-sm btn-danger mb-1" onclick="return confirm('Delete this project?')">Delete</a>
-                            
-                            {% if project.approval_status == 'pending' %}
-                                {% if perms.finance.approve_capitalproject %}
-                                    <a href="{% url 'finance:approve_reject_project' project.id 'approve' %}" class="btn btn-sm btn-success mb-1">Approve</a>
-                                    <a href="{% url 'finance:approve_reject_project' project.id 'reject' %}" class="btn btn-sm btn-secondary mb-1">Reject</a>
-                                {% endif %}
-                            {% elif project.approval_status == 'approved' %}
-                                <a href="{% url 'finance:create_asset_from_project' project.id %}" class="btn btn-sm btn-primary mb-1">Mark as Purchased & Create Asset</a>
-                            {% endif %}
+                            <div class="dropdown">
+                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                                    <i class="icon-base bx bx-dots-vertical-rounded"></i>
+                                </button>
+                                <div class="dropdown-menu">
+                                    {% if perms.finance.change_capitalproject %}
+                                        <a class="dropdown-item" href="{% url 'finance:project_edit' project.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
+                                    {% endif %}
+                                    {% if perms.finance.delete_capitalproject %}
+                                        <a class="dropdown-item" href="{% url 'finance:project_delete' project.id %}" onclick="return confirm('Delete this project?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
+                                    {% endif %}
+                                    {% if project.approval_status == 'pending' and perms.finance.approve_capitalproject %}
+                                        <a class="dropdown-item" href="{% url 'finance:approve_reject_project' project.id 'approve' %}"><i class="icon-base bx bx-check me-1"></i> Approve</a>
+                                        <a class="dropdown-item" href="{% url 'finance:approve_reject_project' project.id 'reject' %}"><i class="icon-base bx bx-x me-1"></i> Reject</a>
+                                    {% elif project.approval_status == 'approved' %}
+                                        <a class="dropdown-item" href="{% url 'finance:create_asset_from_project' project.id %}"><i class="icon-base bx bx-purchase-tag-alt me-1"></i> Mark as Purchased</a>
+                                    {% endif %}
+                                </div>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -57,4 +67,10 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    new DataTable("#projectsTable");
+</script>
 {% endblock %}
