@@ -54,6 +54,14 @@
             </table>
             <div class="mt-4 no-print">
                 <button onclick="window.print()" class="btn btn-primary">Print Invoice</button>
+                
+                {% if sale.status == 'partially_paid' %}
+                    <a href="{% url 'sales:invoice_pdf' sale.pk 'a4' %}" class="btn btn-info" target="_blank">Download Invoice (A4)</a>
+                    <a href="{% url 'sales:invoice_email' sale.pk %}" class="btn btn-success">Email Invoice</a>
+                {% else %}
+                    <a href="{% url 'sales:invoice_pdf' sale.pk 'thermal' %}" class="btn btn-info" target="_blank">Download Receipt (Thermal)</a>
+                {% endif %}
+                
                 {% if sale.balance_due > 0 %}
                     <a href="{% url 'sales:settle_credit' sale.pk %}" class="btn btn-warning">Settle Credit</a>
                 {% endif %}
