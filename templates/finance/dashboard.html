@@ -8,14 +8,20 @@
 
     <!-- Alerts -->
     {% if overspending_alerts %}
-    <div class="alert alert-danger alert-dismissible mb-4" role="alert">
-        <h6 class="alert-heading fw-bold mb-1"><i class="bx bx-error-circle"></i> Budget Overspending Alerts (≥ 90%)</h6>
-        <ul class="mb-0">
-            {% for alert in overspending_alerts %}
-            <li><strong>{{ alert.department }} ({{ alert.budget_type }})</strong> is at <strong>{{ alert.percentage }}%</strong> utilization. ({{ alert.used }} used out of {{ alert.allocated }})</li>
-            {% endfor %}
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <div class="row">
+        <div class="col-12">
+            <div class="card bg-danger text-white mb-4">
+                <div class="card-body">
+                    <h5 class="card-title text-white mb-2"><i class="bx bx-error-circle"></i> Budget Overspending Warnings</h5>
+                    <p class="mb-2">The following departments have exceeded 90% of their allocated budget:</p>
+                    <ul class="mb-0">
+                        {% for alert in overspending_alerts %}
+                        <li><strong>{{ alert.department }} ({{ alert.budget_type }})</strong>: <strong>{{ alert.percentage }}%</strong> utilization (GH₵ {{ alert.used }} / GH₵ {{ alert.allocated }})</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
     </div>
     {% endif %}
 
@@ -136,13 +142,13 @@
 </div>
 {% endblock %}
 
-{% block custom_js %}
+{% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     // Budget Chart Data
     const budgetData = JSON.parse('{{ budget_chart_data|escapejs }}');
-    
+    console.log(budgetData);
     if (budgetData.labels.length > 0) {
         const ctxBudget = document.getElementById('budgetChart').getContext('2d');
         new Chart(ctxBudget, {
