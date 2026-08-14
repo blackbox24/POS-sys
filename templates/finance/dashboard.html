@@ -25,7 +25,7 @@
             <div class="card bg-primary text-white">
                 <div class="card-body">
                     <h5 class="card-title text-white">Total Asset Value</h5>
-                    <h2 class="text-white mb-0">₦ {{ total_asset_value|floatformat:2 }}</h2>
+                    <h2 class="text-white mb-0">GH₵ {{ total_asset_value|floatformat:2 }}</h2>
                 </div>
             </div>
         </div>
@@ -33,7 +33,7 @@
             <div class="card bg-success text-white">
                 <div class="card-body">
                     <h5 class="card-title text-white">Current Month Expenses</h5>
-                    <h2 class="text-white mb-0">₦ {{ current_month_expenses|floatformat:2 }}</h2>
+                    <h2 class="text-white mb-0">GH₵ {{ current_month_expenses|floatformat:2 }}</h2>
                 </div>
             </div>
         </div>
@@ -86,7 +86,7 @@
                             <tr>
                                 <td><strong>{{ p.title }}</strong></td>
                                 <td>{{ p.department.name }}</td>
-                                <td>₦ {{ p.estimated_cost|floatformat:2 }}</td>
+                                <td>GH₵ {{ p.estimated_cost|floatformat:2 }}</td>
                             </tr>
                             {% empty %}
                             <tr>
@@ -120,7 +120,7 @@
                             <tr>
                                 <td>{{ b.department.name }}</td>
                                 <td><span class="badge bg-label-info">{{ b.get_budget_type_display }}</span></td>
-                                <td>₦ {{ b.remaining_amount|floatformat:2 }}</td>
+                                <td>GH₵ {{ b.remaining_amount|floatformat:2 }}</td>
                             </tr>
                             {% empty %}
                             <tr>

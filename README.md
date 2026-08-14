@@ -26,6 +26,7 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 * 📂 `apps/inventory` — Product catalog, automated SKU tracking, categories, supplier purchase orders.
 * 📂 `apps/sales` — Customer tracking, POS checkout, line items tracking, and Excel reporting engines.
 * 📂 `apps/core` — Index welcome views, business intelligence metrics, and dashboard reports.
+* 📂 `apps/finance` — Asset registry, expense ledger, capital project budget tracking, and automated P&L integrations.
 * 📂 `utils/` — Custom subscription validation decorators, low-stock real-time context processors, and billing tier enums.
 
 ---
@@ -59,6 +60,13 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 * **Real-Time Profit & Loss (P&L)**: Computes gross sales, transaction counts, average basket sizes, Cost of Goods Sold (COGS), and net gross profit.
 * **Interactive Trend Visualizations**: Filter metrics by Today, This Week, This Month, or custom date ranges using integrated dynamic `Chart.js` charts.
+
+### 6. Financial Management (`apps/finance`)
+
+* **Capital Project Lifecycle**: Automated budget reservation, approval workflows, and completion tracking.
+* **Asset Registry**: Integrated asset tracking linked to capital projects or converted operational expenses.
+* **Automated Accounting**: Database-level triggers ensure budget `reserved_amount` and `used_amount` remain consistent across all CRUD operations.
+* **Robust Verification**: Fully tested suite ensuring business logic integrity, form validations, and tenant isolation.
 
 ---
 
@@ -115,20 +123,15 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 * **Automated Webhooks**: Implement background listener scripts to capture automated bank alerts or Paystack webhook callbacks for instant plan activations.
 * **Trial Flow**: Add zero-card on-boarding trials to simplify business acquisition.
 
-### 4. Financial Management (Finance App)
-
-* **Module Structure**: Implement `apps/finance` to manage Assets, Expenses, and Capital transactions.
-* **Core Models**:
-  * `Asset`: Tracks purchase date, initial cost, and current valuation.
-  * `Expense`: Categorized operational spending (Rent, Salaries, Utilities, Marketing).
-  * `CapitalTransaction`: Records owner contributions, withdrawals, and business loans.
-* **Dashboard Integration**: Extend the core dashboard's Profit & Loss (P&L) calculations to subtract operational expenses from Gross Profit, providing a real-time Net Profit metric.
-
-### 5. Invoice & Receipt Generation
+### 4. Invoice & Receipt Generation
 
 * **Template Engine**: Create HTML/CSS templates optimized for A4/A5 PDF generation and 58mm/80mm thermal printers.
 * **Customer Delivery**: Enable email-sending for generated invoices directly from the Sale detail page.
 * **Professional Branding**: Add store logo and contact details dynamically to all printable invoices.
+
+### 5. Data Integrity
+
+* **Soft Delete Functionality**: Implement logical deletion (soft delete) for all Finance and Inventory records to maintain full historical audit trails and prevent accidental data loss.
 
 ---
 

@@ -123,15 +123,8 @@
                 </ul>
             </li>
         {% endif %}
-        <!-- Settings -->
-        <li class="menu-item {% if section == 'settings' %} active {% endif %} ">
-            <a href="{% url 'core:settings' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bxs-cog"></i>
-                <div class="text-truncate" data-i18n="settings">Settings</div>
-            </a>
-        </li>
         <!-- Finance -->
-        {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor  %}
+        {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
            
         <li class="menu-item {% if section == 'finance' %} active open {% endif %}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
@@ -142,6 +135,11 @@
                 {% if perms.finance.view_expense %}
                 <li class="menu-item {% if subsection == 'expense' %} active{% endif %} ">
                     <a href="{% url 'finance:expenses' %}" class="menu-link">Expenses</a>
+                </li>
+                {% endif %}
+                {% if perms.finance.view_asset %}
+                <li class="menu-item {% if subsection == 'asset' %} active{% endif %}" >
+                    <a href="{% url 'finance:assets' %}" class="menu-link">Assets</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_capitalproject %}
@@ -169,6 +167,13 @@
             </ul>
         </li>
         {% endif %}
+        <!-- Settings -->
+        <li class="menu-item {% if section == 'settings' %} active {% endif %} ">
+            <a href="{% url 'core:settings' %}" class="menu-link">
+                <i class="menu-icon tf-icons bx bxs-cog"></i>
+                <div class="text-truncate" data-i18n="settings">Settings</div>
+            </a>
+        </li>
     </ul>
 </aside>
 <!-- / Menu -->

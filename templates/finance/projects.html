@@ -25,7 +25,7 @@
                     <tr>
                         <td>{{ project.title }}</td>
                         <td>{{ project.department.name }}</td>
-                        <td>₦ {{ project.estimated_cost }}</td>
+                        <td>GH₵ {{ project.estimated_cost }}</td>
                         <td>
                             {% if project.approval_status == 'pending' %}
                                 <span class="badge bg-label-warning">{{ project.get_approval_status_display }}</span>

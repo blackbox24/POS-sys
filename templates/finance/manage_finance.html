@@ -57,7 +57,7 @@
                         <td>{{ budget.department.name }}</td>
                         <td>{{ budget.fiscal_year }}</td>
                         <td>{{ budget.get_budget_type_display }}</td>
-                        <td>₦ {{ budget.allocated_amount }}</td>
+                        <td>GH₵ {{ budget.allocated_amount }}</td>
                         <td>
                             <a href="{% url 'finance:budget_edit' budget.id %}" class="btn btn-sm btn-info">Edit</a>
                             <a href="{% url 'finance:budget_delete' budget.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Delete this budget?')">Delete</a>

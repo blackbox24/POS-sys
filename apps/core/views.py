@@ -74,6 +74,7 @@ def dashboard(request) -> HttpResponse:
     template_name = "core/dashboard.html"
     context = {
         "section": "dashboard",
+        "subsection": "shop",
         "kpi_data": [
             {"title": "Total Sales", "value": f"GHS {total_sales:,.2f}", "badge_class": "bg-label-primary", "icon": "bxs-badge-dollar", "icon_bg": "bg-label-success"},
             {"title": "Total Transactions", "value": total_tx, "badge_class": "bg-label-warning", "icon": "bx-cart", "icon_bg": "bg-label-warning"},
