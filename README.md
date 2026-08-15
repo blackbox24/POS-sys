@@ -61,12 +61,19 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 * **Real-Time Profit & Loss (P&L)**: Computes gross sales, transaction counts, average basket sizes, Cost of Goods Sold (COGS), and net gross profit.
 * **Interactive Trend Visualizations**: Filter metrics by Today, This Week, This Month, or custom date ranges using integrated dynamic `Chart.js` charts.
 
-### 6. Financial Management (`apps/finance`)
+### 6. Financial Management & Inventory Integration (`apps/finance`)
 
 * **Capital Project Lifecycle**: Automated budget reservation, approval workflows, and completion tracking.
 * **Asset Registry**: Integrated asset tracking linked to capital projects or converted operational expenses.
 * **Automated Accounting**: Database-level triggers ensure budget `reserved_amount` and `used_amount` remain consistent across all CRUD operations.
+* **Adaptive Purchase Integration**: Bridges Inventory `Purchase` actions to the Finance module. If a store has `advanced_finance` active, they must select a funding `Budget` which automatically triggers an `Expense` creation and verifies budget limits. For standard tiers, the budget input is hidden and skipped, allowing friction-free restocking.
 * **Robust Verification**: Fully tested suite ensuring business logic integrity, form validations, and tenant isolation.
+
+### 7. Invoice & Receipt Generation (`apps/sales`)
+
+* **Semantic Document Engine**: Dynamically generates A4 Invoices for partially-paid credit sales and compact Thermal Receipts for fully-paid transactions.
+* **Automated PDF & Emailing**: Uses `WeasyPrint` for high-quality PDF generation and provides integrated email delivery directly from the sales detail interface.
+* **Professional Branding**: Dynamically populates store details and transaction-specific branding.
 
 ---
 
@@ -123,17 +130,11 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 * **Automated Webhooks**: Implement background listener scripts to capture automated bank alerts or Paystack webhook callbacks for instant plan activations.
 * **Trial Flow**: Add zero-card on-boarding trials to simplify business acquisition.
 
-### 4. Invoice & Receipt Generation
-
-* **Template Engine**: Create HTML/CSS templates optimized for A4/A5 PDF generation and 58mm/80mm thermal printers.
-* **Customer Delivery**: Enable email-sending for generated invoices directly from the Sale detail page.
-* **Professional Branding**: Add store logo and contact details dynamically to all printable invoices.
-
-### 5. Data Integrity
+### 4. Data Integrity
 
 * **Soft Delete Functionality**: Implement logical deletion (soft delete) for all Finance and Inventory records to maintain full historical audit trails and prevent accidental data loss.
 
-### 6. Scalability
+### 5. Scalability
 
 * **Server-Side Pagination**: Currently utilizing client-side DataTables for rapid, interactive UX in the Finance module. Will migrate to server-side AJAX pagination if datasets exceed 1,000 records per table to ensure optimal browser performance.
 
