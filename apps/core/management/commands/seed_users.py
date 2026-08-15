@@ -40,6 +40,7 @@ GROUP_PERMISSIONS = {
     },
     "subscription": {
         "view": ["cashier", "manager", "admin"],
+        "change": ["admin",]
     },
     "payment": {
         "view": ["manager", "admin"],

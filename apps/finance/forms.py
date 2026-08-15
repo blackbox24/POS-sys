@@ -21,6 +21,19 @@ class ExpenseForm(forms.ModelForm):
         }
         help_texts = {"department": "The department responsible for this expense.", "budget": "Which budget this expense should be deducted from.", "vendor": "The vendor associated with this expense (optional).", "amount": "Total cost of the expense.", "expense_date": "The date the expense occurred.", "category": "The classification of the expense.", "description": "A brief explanation of the expense.", "is_capitalized": "Check this to convert this expense into a long-term Asset."}
 
+    def clean(self):
+        cleaned_data = super().clean()
+        budget = cleaned_data.get("budget")
+        amount = cleaned_data.get("amount")
+
+        if budget and amount:
+            if amount > budget.remaining_amount:
+                raise forms.ValidationError(
+                    f"Insufficient funds in {budget.department.name} {budget.get_budget_type_display()} budget. "
+                    f"Remaining: GH₵ {budget.remaining_amount}"
+                )
+        return cleaned_data
+
 
 ...
 

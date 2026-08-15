@@ -2,6 +2,7 @@ import uuid
 
 from django.db import models
 
+from apps.finance.models import Budget
 from apps.users.models import Store
 
 
@@ -45,6 +46,7 @@ class Purchase(models.Model):
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="purchases")
     supplier_name = models.CharField(max_length=200)
     total_cost = models.DecimalField(max_digits=10, decimal_places=2)
+    budget = models.ForeignKey(Budget, on_delete=models.SET_NULL, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
