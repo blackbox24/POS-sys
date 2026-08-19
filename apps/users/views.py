@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.views.decorators.http import require_POST
+from django_smart_ratelimit import ratelimit
 
 from apps.billings.models import Subscription
 from utils.decorators import check_subscription
@@ -169,6 +170,7 @@ def delete_user_view(request, pk: int) -> HttpResponse:
 
 @login_required
 @permission_required("users.reset_password_customuser", raise_exception=True)
+@ratelimit(key="user", rate="5/m", block=True)
 @require_POST
 def reset_user_password_view(request, pk: int) -> HttpResponse:
     user = get_object_or_404(User, pk=pk, store=request.user.store)

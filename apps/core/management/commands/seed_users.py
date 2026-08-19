@@ -26,7 +26,7 @@ GROUP_PERMISSIONS = {
         ],
         "change": ["admin"],
         "reset_password": ["admin"],
-        "toggle_activity": ["admin"]
+        "toggle_activity": ["admin"],
     },
     "customer": {
         "view": ["admin", "manager"],
