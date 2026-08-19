@@ -17,7 +17,6 @@ class UserForm(forms.ModelForm):
             "email",
             "phone_number",
             "role",
-            "is_active",
             "password",
         ]
         widgets = {
@@ -27,7 +26,6 @@ class UserForm(forms.ModelForm):
             "email": forms.EmailInput(attrs={"class": "form-control", "placeholder": "john.doe@example.com"}),
             "phone_number": forms.TextInput(attrs={"class": "form-control", "placeholder": "123456789"}),
             "role": forms.Select(attrs={"class": "form-select"}),
-            "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
     def __init__(self, *args, **kwargs):
