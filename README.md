@@ -138,6 +138,16 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 * **Server-Side Pagination**: Currently utilizing client-side DataTables for rapid, interactive UX in the Finance module. Will migrate to server-side AJAX pagination if datasets exceed 1,000 records per table to ensure optimal browser performance.
 
+### TODO
+
+[ ] Password should be automatically generated when user is created
+[ ] Send email to the newly created users containing password and login
+[ ] Remove password field in the edit user
+[ ] Add reset password permission, feature and set it to admin group
+[ ] Add email for reset password
+[ ] Add toggel_activity permission, feature and set it to admin group
+[ ] Add ratelimit to reset password action
+
 ---
 
 ## 🔧 Getting Started
