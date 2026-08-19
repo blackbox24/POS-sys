@@ -53,15 +53,15 @@ CACHES = {
 RATELIMIT_BACKEND = "redis"
 RATELIMIT_REDIS = {"url": REDIS_URL}
 
-# Production email (example)
+# Production email - SMTP configuration
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = config("EMAIL_HOST", cast=str, default="smtp.gmail.com")
-EMAIL_PORT = config("EMAIL_PORT", cast=int, default=587)
-EMAIL_HOST_USER = config("EMAIL_HOST_USER", cast=str, default="nelsondecardikwame24th@gmail.com")
-EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", cast=str, default="jwoe ercx pddq egyi")
-EMAIL_USE_TLS = True
-DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@csvdash.net")
-SUPPORT_EMAIL = config("SUPPORT_EMAIL", default="noreply@csvdash.net")
+EMAIL_HOST = config("EMAIL_HOST")
+EMAIL_PORT = config("EMAIL_PORT", cast=int)
+EMAIL_HOST_USER = config("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD")
+EMAIL_USE_TLS = config("EMAIL_USE_TLS", cast=bool, default=True)
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL")
+SUPPORT_EMAIL = config("SUPPORT_EMAIL", default=DEFAULT_FROM_EMAIL)
 
 # AWS S3 Static Files Storage
 STATICFILES_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
@@ -71,8 +71,10 @@ AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY")
 AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME")
 AWS_S3_REGION_NAME = config("AWS_S3_REGION_NAME")
+AWS_S3_ENDPOINT_URL = config("AWS_S3_ENDPOINT_URL")
+CLEAN_ENDPOINT = AWS_S3_ENDPOINT_URL.replace("https://", "").replace("http://", "")
+AWS_S3_CUSTOM_DOMAIN = f"{CLEAN_ENDPOINT}/{AWS_STORAGE_BUCKET_NAME}"
 AWS_DEFAULT_ACL = "public-read"
-AWS_S3_CUSTOM_DOMAIN = f"{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com"
 AWS_S3_OBJECT_PARAMETERS = {"CacheControl": "max-age=86400"}
 
 STORAGES = {
@@ -80,8 +82,8 @@ STORAGES = {
     "default": {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
-            # Files remain private by default unless default_acl is specified
             "location": "media",
+            "default_acl": "public-read",
         },
     },
     # Backend for static assets (CSS, JS, Images) collected via collectstatic
@@ -89,6 +91,7 @@ STORAGES = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
             "location": "static",
+            "default_acl": "public-read",
         },
     },
 }
@@ -101,3 +104,4 @@ MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/media/"
 logging_dict: dict[str, Any] = settings.LOGGING
 logging_dict["root"]["level"] = "WARNING"
 logging_dict["handlers"]["console"]["level"] = "WARNING"
+
