@@ -210,7 +210,7 @@ class Command(BaseCommand):
                 "staff": True,
                 "super": True,
             },
-            {"email": "admin@mail.com", "password": "admin123", "group": "admin", "store": "store_1"},
+            {"email": "nelsondecardikwame24th@gmail.com", "password": "admin123", "group": "admin", "store": "store_1"},
             {"email": "cashier@mail.com", "password": "cashier123", "group": "cashier", "store": "store_1"},
             {"email": "manager@mail.com", "password": "manager123", "group": "manager", "store": "store_1"},
             {"email": "admin2@mail.com", "password": "admin123", "group": "admin", "store": "store_2"},

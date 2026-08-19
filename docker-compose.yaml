@@ -9,6 +9,7 @@ services:
       - 9000
     depends_on:
       - db
+      - redis
     networks:
       - db_net
       - web_net
@@ -29,10 +30,17 @@ services:
     networks:
       - db_net
 
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - db_net
+
 networks:
   db_net:
   web_net:
 
 volumes:
   postgres_data:
-
