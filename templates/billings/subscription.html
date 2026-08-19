@@ -27,13 +27,43 @@
             <div class="row">
                 {% for tier in tiers %}
                 <div class="col-md-4 mb-4">
-                    <div class="card border">
+                    <div class="card border {% if tier == subscription.effective_tier %}border-primary{% endif %}">
                         <div class="card-body text-center">
                             <h5 class="card-title">{{ tier.display_name }}</h5>
                             <p class="card-text">{{ tier.description }}</p>
                             <h4 class="text-primary">{{ tier.currency }} {{ tier.price_monthly }}/mo</h4>
-                            <a href="#" class="btn btn-outline-primary mt-3">Select Plan</a>
+                            
+                            {% if tier == subscription.effective_tier %}
+                                <button class="btn btn-primary mt-3" disabled>Current Plan</button>
+                            {% else %}
+                                <button type="button" class="btn btn-outline-primary mt-3" data-bs-toggle="modal" data-bs-target="#confirmSwitchModal-{{ tier.pk }}">
+                                    Switch Plan
+                                </button>
+                            {% endif %}
                         </div>
+                    </div>
+                </div>
+
+                <!-- Modal for each tier -->
+                <div class="modal fade" id="confirmSwitchModal-{{ tier.pk }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <form method="post" action="{% url 'billings:switch_tier' tier.pk %}">
+                            {% csrf_token %}
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Switch to {{ tier.display_name }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p>Your current plan cycle ends on <strong>{{ subscription.current_period_end|date:"Y-m-d" }}</strong>.</p>
+                                    <p>If you switch now, your plan will update at the end of this period. You may be restricted from certain features if downgrading.</p>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn btn-primary">Confirm Switch</button>
+                                </div>
+                            </div>
+                        </form>
                     </div>
                 </div>
                 {% endfor %}

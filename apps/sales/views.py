@@ -1,15 +1,62 @@
+import decimal
+
 import pandas as pd
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.mail import EmailMessage
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone  # Import timezone utilities
+from weasyprint import HTML
 
 from apps.sales.forms import SaleForm, SaleItemFormSet
 from apps.sales.models import Customer, Sale, SaleItem
 from utils.decorators import check_feature, check_subscription
+
+
+@login_required
+@permission_required("sales.view_sale", raise_exception=True)
+def generate_invoice_pdf(request, sale_id, template_type="a4"):
+    sale = get_object_or_404(Sale, pk=sale_id, store=request.user.store)
+    store = request.user.store
+
+    template = "sales/invoice_a4.html" if template_type == "a4" else "sales/receipt_thermal.html"
+    html_string = render_to_string(template, {"sale": sale, "store": store})
+
+    pdf_file = HTML(string=html_string).write_pdf()
+
+    response = HttpResponse(pdf_file, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="invoice_{sale.id}.pdf"'
+    return response
+
+
+@login_required
+@permission_required("sales.view_sale", raise_exception=True)
+def send_invoice_email(request, sale_id):
+    sale = get_object_or_404(Sale, pk=sale_id, store=request.user.store)
+
+    if not sale.customer or not sale.customer.email:
+        messages.error(request, "Customer has no email address.")
+        return redirect("sales:detail", pk=sale.id)
+
+    store = request.user.store
+    html_string = render_to_string("sales/invoice_a4.html", {"sale": sale, "store": store})
+    pdf_file = HTML(string=html_string).write_pdf()
+
+    email = EmailMessage(
+        f"Invoice for Sale #{sale.id}",
+        "Please find your invoice attached.",
+        "noreply@yourdomain.com",
+        [sale.customer.email],
+    )
+    email.attach(f"invoice_{sale.id}.pdf", pdf_file, "application/pdf")
+    email.send()
+
+    messages.success(request, "Invoice sent to customer.")
+    return redirect("sales:detail", pk=sale.id)
 
 
 @login_required
@@ -130,6 +177,12 @@ def add_sale_view(request) -> HttpResponse:
                         # Reduce stock
                         product.stock_quantity -= quantity
                         product.save()
+                sale.total_amount = total_amount
+                sale.balance_due = max(0, total_amount - sale.paid_amount)
+                if sale.balance_due == 0:
+                    sale.status = "paid"
+                else:
+                    sale.status = "partially_paid"
 
                 sale.total_amount = total_amount
                 sale.save()
@@ -163,3 +216,26 @@ def customer_list_view(request) -> HttpResponse:
     template_name = "sales/customers.html"
     context = {"section": "sales", "subsection": "customers", "customers": customers}
     return render(request, template_name, context)
+
+
+@login_required
+@permission_required("sales.change_sale", raise_exception=True)
+def settle_credit_view(request, pk: int) -> HttpResponse:
+    sale = get_object_or_404(Sale, pk=pk, store=request.user.store)
+
+    if request.method == "POST":
+        amount = float(request.POST.get("amount", 0))
+        if amount > 0 and amount <= sale.balance_due:
+            sale.paid_amount += decimal.Decimal(str(amount))
+            sale.balance_due -= decimal.Decimal(str(amount))
+            if sale.balance_due == 0:
+                sale.status = "paid"
+            else:
+                sale.status = "partially_paid"
+            sale.save()
+            messages.success(request, "Payment recorded.")
+            return redirect("sales:detail", pk=sale.pk)
+        else:
+            messages.error(request, "Invalid amount.")
+
+    return render(request, "sales/settle.html", {"sale": sale})

@@ -35,16 +35,28 @@ class ProductForm(forms.ModelForm):
 class PurchaseForm(forms.ModelForm):
     class Meta:
         model = Purchase
-        fields = ["supplier_name"]
+        fields = ["supplier_name", "budget"]
         widgets = {
             "supplier_name": forms.TextInput(attrs={"class": "form-control"}),
+            "budget": forms.Select(attrs={"class": "form-select"}),
         }
         labels = {
             "supplier_name": "Supplier Name",
+            "budget": "Funding Budget",
         }
         help_texts = {
             "supplier_name": "Enter the name of the supplier providing these goods.",
+            "budget": "Select the budget to fund this purchase.",
         }
+
+    def __init__(self, *args, **kwargs):
+        has_advanced_finance = kwargs.pop("has_advanced_finance", False)
+        super().__init__(*args, **kwargs)
+        if not has_advanced_finance:
+            self.fields["budget"].required = False
+            self.fields["budget"].widget = forms.HiddenInput()
+        else:
+            self.fields["budget"].required = True
 
 
 PurchaseItemFormSet = forms.inlineformset_factory(  # type: ignore

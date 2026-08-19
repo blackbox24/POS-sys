@@ -4,7 +4,9 @@ from django.db import transaction
 from django.db.models import F
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
+from apps.finance.models import Budget, Expense
 from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
 from apps.inventory.models import Product, Purchase
 from utils.decorators import check_subscription
@@ -67,8 +69,16 @@ def edit_product_view(request, pk: int) -> HttpResponse:
 @permission_required("inventory.add_purchase", raise_exception=True)
 @check_subscription
 def add_purchase_view(request) -> HttpResponse:
+    # 1. Evaluate if the store's tier has advanced_finance feature
+    from apps.billings.models import Subscription
+
+    subscription = Subscription.objects.filter(store=request.user.store, status="active", current_period_end__gte=timezone.now()).first()
+    has_advanced_finance = False
+    if subscription:
+        has_advanced_finance = subscription.effective_tier.features.get("advanced_finance", False)
+
     if request.method == "POST":
-        form = PurchaseForm(request.POST)
+        form = PurchaseForm(request.POST, has_advanced_finance=has_advanced_finance)
         formset = PurchaseItemFormSet(request.POST)
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
@@ -95,12 +105,25 @@ def add_purchase_view(request) -> HttpResponse:
                 purchase.total_cost = total_cost
                 purchase.save()
 
+                # Bridge to Finance: ONLY Create Expense if tier has advanced_finance
+                if has_advanced_finance:
+                    Expense.objects.create(
+                        store=request.user.store,
+                        budget=purchase.budget,
+                        amount=total_cost,
+                        expense_date=timezone.now().date(),
+                        category=Expense.Category.SUPPLIES,
+                        description=f"Purchase #{purchase.pk} - {purchase.supplier_name}",
+                    )
+
                 messages.success(request, "Purchase recorded successfully.")
                 return redirect("inventory:list_purchases")
         else:
             messages.error(request, "Failed to record purchase. Please correct the errors.")
     else:
-        form = PurchaseForm()
+        form = PurchaseForm(has_advanced_finance=has_advanced_finance)
+        if has_advanced_finance:
+            form.fields["budget"].queryset = Budget.objects.filter(department__store=request.user.store)
         formset = PurchaseItemFormSet()
 
     template_name = "inventory/add_purchase.html"

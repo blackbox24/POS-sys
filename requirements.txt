@@ -7,3 +7,4 @@ redis
 django-axes
 boto3
 django-storages
+weasyprint

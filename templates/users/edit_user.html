@@ -62,18 +62,9 @@
                     </div>
                 </div>
 
-                {# Row 4: Password field #}
+                {# Row 4: Removed password field #}
                 <div class="row">
-                    <div class="col-12 mb-4 form-password-toggle">
-                        <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
-                        <div class="input-group input-group-merge">
-                            {{ form.password }}
-                            <span class="input-group-text cursor-pointer"><i class="icon-base bx bx-hide"></i></span>
-                        </div>
-                        {% if form.password.help_text %}
-                            <div class="form-text">{{ form.password.help_text }}</div>
-                        {% endif %}
-                    </div>
+                    {{ form.password }}
                 </div>
 
                 <button type="submit" class="btn btn-primary">Update User</button>

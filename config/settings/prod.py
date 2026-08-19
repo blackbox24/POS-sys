@@ -61,6 +61,7 @@ EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = True
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@csvdash.net")
+SUPPORT_EMAIL = config("SUPPORT_EMAIL", default="noreply@csvdash.net")
 
 # AWS S3 Static Files Storage
 STATICFILES_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"

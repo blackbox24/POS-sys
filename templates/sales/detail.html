@@ -22,6 +22,10 @@
         </div>
         <div class="card-body">
             <p><strong>Customer:</strong> {{ sale.customer.name|default:"Walk-in" }}</p>
+            <p><strong>Status:</strong> <span class="badge bg-label-{% if sale.status == 'paid' %}success{% else %}warning{% endif %}">{{ sale.get_status_display }}</span></p>
+            <p><strong>Paid:</strong> GHS {{ sale.paid_amount }}</p>
+            <p><strong>Balance Due:</strong> GHS {{ sale.balance_due }}</p>
+
             <table class="table">
                 <thead>
                     <tr>
@@ -50,6 +54,17 @@
             </table>
             <div class="mt-4 no-print">
                 <button onclick="window.print()" class="btn btn-primary">Print Invoice</button>
+                
+                {% if sale.status == 'partially_paid' %}
+                    <a href="{% url 'sales:invoice_pdf' sale.pk 'a4' %}" class="btn btn-info" target="_blank">Download Invoice (A4)</a>
+                    <a href="{% url 'sales:invoice_email' sale.pk %}" class="btn btn-success">Email Invoice</a>
+                {% else %}
+                    <a href="{% url 'sales:invoice_pdf' sale.pk 'thermal' %}" class="btn btn-info" target="_blank">Download Receipt (Thermal)</a>
+                {% endif %}
+                
+                {% if sale.balance_due > 0 %}
+                    <a href="{% url 'sales:settle_credit' sale.pk %}" class="btn btn-warning">Settle Credit</a>
+                {% endif %}
                 <a href="{% url 'sales:list' %}" class="btn btn-secondary">Back to Sales</a>
             </div>
         </div>

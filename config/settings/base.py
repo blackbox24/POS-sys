@@ -24,9 +24,6 @@ SECRET_KEY = config("SECRET_KEY", cast=str)
 DEBUG = config("DEBUG", cast=bool, default=False)
 logger.info("DEBUG: " + str(DEBUG))
 
-ALLOWED_HOSTS = config("ALLOWED_HOSTS", cast=Csv())
-logger.info("ALLOWED_HOSTS: " + str(ALLOWED_HOSTS))
-
 # Application definition
 DJANGO_APPS = [
     "django.contrib.admin",
@@ -49,6 +46,7 @@ THIRD_PARTY_APPS = [
 ]
 
 SITE_ID = 1
+SITE_NAME = config("SITE_NAME", cast=str, default="cloudpos")
 # Custom apps
 CUSTOM_APPS = [
     # Add your custom apps here
@@ -57,6 +55,7 @@ CUSTOM_APPS = [
     "apps.core",
     "apps.sales",
     "apps.inventory",
+    "apps.finance",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CUSTOM_APPS

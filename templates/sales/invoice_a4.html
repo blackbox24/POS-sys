@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: sans-serif; }
+        .invoice-box { max-width: 800px; margin: auto; padding: 30px; border: 1px solid #eee; }
+        table { width: 100%; line-height: inherit; text-align: left; border-collapse: collapse; }
+        table th { border-bottom: 1px solid #eee; padding: 10px; }
+        table td { padding: 10px; }
+        .total { font-weight: bold; border-top: 2px solid #000; }
+    </style>
+</head>
+<body>
+    <div class="invoice-box">
+        <h1 style="text-align: right; color: #777;">INVOICE</h1>
+        <h2>{{ store.name }}</h2>
+        <p>{{ store.address }}<br>Phone: {{ store.phone }}</p>
+        <hr>
+        <p><strong>To:</strong> {{ sale.customer.name|default:"Walk-in" }}</p>
+        <p><strong>Invoice #:</strong> {{ sale.id }}<br>
+           <strong>Date:</strong> {{ sale.created_at|date:"Y-m-d" }}<br>
+           <strong>Due Date:</strong> {{ sale.created_at|date:"Y-m-d" }} (Due on receipt)</p>
+        <table>
+            <thead>
+                <tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Subtotal</th></tr>
+            </thead>
+            <tbody>
+                {% for item in sale.items.all %}
+                <tr>
+                    <td>{{ item.product.name }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ item.unit_price }}</td>
+                    <td>{{ item.subtotal }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="total" style="text-align: right;">Total Amount Due: {{ sale.total_amount }}</p>
+    </div>
+</body>
+</html>

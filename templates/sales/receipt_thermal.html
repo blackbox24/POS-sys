@@ -1,0 +1,23 @@
+<style>
+    body { width: 58mm; font-size: 10pt; font-family: monospace; }
+    table { width: 100%; border-collapse: collapse; }
+    .total { border-top: 1px dashed black; font-weight: bold; padding-top: 5px; }
+</style>
+<div style="text-align: center;">
+    <h3>{{ store.name }}</h3>
+    <p>{{ store.address }}</p>
+    <hr>
+    <h3>RECEIPT</h3>
+    <p>Receipt #{{ sale.id }}<br>
+    Date: {{ sale.created_at|date:"Y-m-d H:i" }}</p>
+</div>
+<table>
+    {% for item in sale.items.all %}
+    <tr><td>{{ item.product.name }} x {{ item.quantity }}</td><td style="text-align:right">{{ item.subtotal }}</td></tr>
+    {% endfor %}
+    <tr class="total"><td>Total Paid</td><td style="text-align:right">{{ sale.paid_amount }}</td></tr>
+</table>
+<div style="text-align: center;">
+    <p>Payment Method: {{ sale.get_payment_method_display }}</p>
+    <p>Thank you for your purchase!</p>
+</div>

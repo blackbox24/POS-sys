@@ -62,49 +62,10 @@
                     </div>
                 </div>
 
-                {# Row 4: Password field #}
-                <div class="row">
-                    <div class="col-12 mb-4 form-password-toggle">
-                        <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
-                        <div class="input-group input-group-merge">
-                            {{ form.password }}
-                            <span class="input-group-text cursor-pointer"><i class="icon-base bx bx-hide"></i></span>
-                        </div>
-                    </div>
-                </div>
-
                 <button type="submit" class="btn btn-primary">Save User</button>
                 <a href="{% url 'users:index' %}" class="btn btn-secondary">Cancel</a>
             </form>
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-    function generatePassword() {
-        const length = 12;
-        const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+";
-        let retVal = "";
-        for (let i = 0, n = charset.length; i < length; ++i) {
-            retVal += charset.charAt(Math.floor(Math.random() * n));
-        }
-        return retVal;
-    }
-
-    window.addEventListener('DOMContentLoaded', (event) => {
-        const passwordField = document.getElementById('id_password');
-        if (passwordField) {
-            passwordField.value = generatePassword();
-        }
-    });
-
-    document.getElementById('userForm').addEventListener('submit', function() {
-        const passwordField = document.getElementById('id_password');
-        if (passwordField) {
-            passwordField.disabled = false;
-        }
-    });
-</script>
 {% endblock %}

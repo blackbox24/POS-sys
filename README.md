@@ -26,6 +26,7 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 * 📂 `apps/inventory` — Product catalog, automated SKU tracking, categories, supplier purchase orders.
 * 📂 `apps/sales` — Customer tracking, POS checkout, line items tracking, and Excel reporting engines.
 * 📂 `apps/core` — Index welcome views, business intelligence metrics, and dashboard reports.
+* 📂 `apps/finance` — Asset registry, expense ledger, capital project budget tracking, and automated P&L integrations.
 * 📂 `utils/` — Custom subscription validation decorators, low-stock real-time context processors, and billing tier enums.
 
 ---
@@ -59,6 +60,20 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 * **Real-Time Profit & Loss (P&L)**: Computes gross sales, transaction counts, average basket sizes, Cost of Goods Sold (COGS), and net gross profit.
 * **Interactive Trend Visualizations**: Filter metrics by Today, This Week, This Month, or custom date ranges using integrated dynamic `Chart.js` charts.
+
+### 6. Financial Management & Inventory Integration (`apps/finance`)
+
+* **Capital Project Lifecycle**: Automated budget reservation, approval workflows, and completion tracking.
+* **Asset Registry**: Integrated asset tracking linked to capital projects or converted operational expenses.
+* **Automated Accounting**: Database-level triggers ensure budget `reserved_amount` and `used_amount` remain consistent across all CRUD operations.
+* **Adaptive Purchase Integration**: Bridges Inventory `Purchase` actions to the Finance module. If a store has `advanced_finance` active, they must select a funding `Budget` which automatically triggers an `Expense` creation and verifies budget limits. For standard tiers, the budget input is hidden and skipped, allowing friction-free restocking.
+* **Robust Verification**: Fully tested suite ensuring business logic integrity, form validations, and tenant isolation.
+
+### 7. Invoice & Receipt Generation (`apps/sales`)
+
+* **Semantic Document Engine**: Dynamically generates A4 Invoices for partially-paid credit sales and compact Thermal Receipts for fully-paid transactions.
+* **Automated PDF & Emailing**: Uses `WeasyPrint` for high-quality PDF generation and provides integrated email delivery directly from the sales detail interface.
+* **Professional Branding**: Dynamically populates store details and transaction-specific branding.
 
 ---
 
@@ -114,6 +129,24 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 * **Automated Webhooks**: Implement background listener scripts to capture automated bank alerts or Paystack webhook callbacks for instant plan activations.
 * **Trial Flow**: Add zero-card on-boarding trials to simplify business acquisition.
+
+### 4. Data Integrity
+
+* **Soft Delete Functionality**: Implement logical deletion (soft delete) for all Finance and Inventory records to maintain full historical audit trails and prevent accidental data loss.
+
+### 5. Scalability
+
+* **Server-Side Pagination**: Currently utilizing client-side DataTables for rapid, interactive UX in the Finance module. Will migrate to server-side AJAX pagination if datasets exceed 1,000 records per table to ensure optimal browser performance.
+
+### TODO
+
+[ ] Password should be automatically generated when user is created
+[ ] Send email to the newly created users containing password and login
+[ ] Remove password field in the edit user
+[ ] Add reset password permission, feature and set it to admin group
+[ ] Add email for reset password
+[ ] Add toggel_activity permission, feature and set it to admin group
+[ ] Add ratelimit to reset password action
 
 ---
 

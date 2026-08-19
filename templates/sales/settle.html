@@ -1,0 +1,24 @@
+{% extends 'apps/adminbase.html' %}
+{% load static %}
+{% block title %}Settle Credit{% endblock %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header"><h5 class="card-title">Settle Credit for Sale #{{ sale.pk }}</h5></div>
+        <div class="card-body">
+            <p><strong>Total Amount:</strong> GHS {{ sale.total_amount }}</p>
+            <p><strong>Balance Due:</strong> GHS {{ sale.balance_due }}</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Payment Amount</label>
+                    <input type="number" step="0.01" name="amount" class="form-control" max="{{ sale.balance_due }}" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Record Payment</button>
+                <a href="{% url 'sales:detail' sale.pk %}" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

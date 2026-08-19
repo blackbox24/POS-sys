@@ -25,6 +25,8 @@ GROUP_PERMISSIONS = {
             "admin",
         ],
         "change": ["admin"],
+        "reset_password": ["admin"],
+        "toggle_activity": ["admin"],
     },
     "customer": {
         "view": ["admin", "manager"],
@@ -40,6 +42,9 @@ GROUP_PERMISSIONS = {
     },
     "subscription": {
         "view": ["cashier", "manager", "admin"],
+        "change": [
+            "admin",
+        ],
     },
     "payment": {
         "view": ["manager", "admin"],
@@ -49,6 +54,7 @@ GROUP_PERMISSIONS = {
         "view": ["manager", "cashier", "admin"],
         "add": ["manager", "admin", "cashier"],
         "export": ["admin", "manager"],
+        "change": ["admin", "cashier", "manager"],
     },
     "saleitem": {
         "view": ["manager", "cashier", "admin"],
@@ -66,6 +72,38 @@ GROUP_PERMISSIONS = {
     "purchaseitem": {
         "view": ["manager", "admin"],
         "add": ["manager", "admin"],
+    },
+    "department": {
+        "view": ["manager", "admin"],
+        "add": ["admin"],
+        "change": ["admin"],
+    },
+    "budget": {
+        "view": ["manager", "admin"],
+        "add": ["admin"],
+        "change": ["admin"],
+    },
+    "vendor": {
+        "view": ["manager", "admin"],
+        "add": ["manager", "admin"],
+        "change": ["manager", "admin"],
+    },
+    "capitalproject": {
+        "view": ["manager", "admin"],
+        "add": ["manager", "admin"],
+        "change": ["manager", "admin"],
+        "approve": ["admin"],
+        "deny": ["admin"],
+    },
+    "asset": {
+        "view": ["manager", "admin"],
+        "add": ["manager", "admin"],
+        "change": ["manager", "admin"],
+    },
+    "expense": {
+        "view": ["manager", "admin"],
+        "add": ["manager", "admin"],
+        "change": ["manager", "admin"],
     },
 }
 
@@ -102,11 +140,15 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Initial setup completed successfully!"))
 
     def create_stores(self, store_data):
-        store, created = Store.objects.get_or_create(name=store_data["name"], defaults={"address": store_data["address"], "phone": store_data["phone"]})
-        if created:
-            self.stdout.write(self.style.SUCCESS(f"{store.name} store successfully created"))
+        store = Store.objects.filter(name=store_data["name"]).first()
+        if not store:
+            store = Store.objects.filter(phone=store_data["phone"]).first()
+
+        if store:
+            self.stdout.write(self.style.WARNING(f"Store '{store_data['name']}' (or store with phone '{store_data['phone']}') already exists as '{store.name}'."))
         else:
-            self.stdout.write(self.style.WARNING(f"{store.name} store already exists"))
+            store = Store.objects.create(name=store_data["name"], address=store_data["address"], phone=store_data["phone"])
+            self.stdout.write(self.style.SUCCESS(f"Store '{store.name}' successfully created."))
         return store
 
     def create_categories(self):
@@ -150,6 +192,12 @@ class Command(BaseCommand):
             "sale": "sales",
             "saleitem": "sales",
             "customer": "sales",
+            "department": "finance",
+            "budget": "finance",
+            "vendor": "finance",
+            "capitalproject": "finance",
+            "asset": "finance",
+            "expense": "finance",
         }
         return mapping.get(model_name, "users")
 
