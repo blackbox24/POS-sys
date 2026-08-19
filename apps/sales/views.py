@@ -22,12 +22,12 @@ from utils.decorators import check_feature, check_subscription
 def generate_invoice_pdf(request, sale_id, template_type="a4"):
     sale = get_object_or_404(Sale, pk=sale_id, store=request.user.store)
     store = request.user.store
-    
+
     template = "sales/invoice_a4.html" if template_type == "a4" else "sales/receipt_thermal.html"
     html_string = render_to_string(template, {"sale": sale, "store": store})
-    
+
     pdf_file = HTML(string=html_string).write_pdf()
-    
+
     response = HttpResponse(pdf_file, content_type="application/pdf")
     response["Content-Disposition"] = f'inline; filename="invoice_{sale.id}.pdf"'
     return response
@@ -37,15 +37,15 @@ def generate_invoice_pdf(request, sale_id, template_type="a4"):
 @permission_required("sales.view_sale", raise_exception=True)
 def send_invoice_email(request, sale_id):
     sale = get_object_or_404(Sale, pk=sale_id, store=request.user.store)
-    
+
     if not sale.customer or not sale.customer.email:
         messages.error(request, "Customer has no email address.")
         return redirect("sales:detail", pk=sale.id)
-    
+
     store = request.user.store
     html_string = render_to_string("sales/invoice_a4.html", {"sale": sale, "store": store})
     pdf_file = HTML(string=html_string).write_pdf()
-    
+
     email = EmailMessage(
         f"Invoice for Sale #{sale.id}",
         "Please find your invoice attached.",
@@ -54,10 +54,9 @@ def send_invoice_email(request, sale_id):
     )
     email.attach(f"invoice_{sale.id}.pdf", pdf_file, "application/pdf")
     email.send()
-    
+
     messages.success(request, "Invoice sent to customer.")
     return redirect("sales:detail", pk=sale.id)
-
 
 
 @login_required

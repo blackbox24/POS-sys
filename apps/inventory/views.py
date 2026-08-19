@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.finance.models import Budget, Expense
 from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
 from apps.inventory.models import Product, Purchase
-from utils.decorators import check_feature, check_subscription
+from utils.decorators import check_subscription
 
 
 @login_required
@@ -71,9 +71,8 @@ def edit_product_view(request, pk: int) -> HttpResponse:
 def add_purchase_view(request) -> HttpResponse:
     # 1. Evaluate if the store's tier has advanced_finance feature
     from apps.billings.models import Subscription
-    subscription = Subscription.objects.filter(
-        store=request.user.store, status="active", current_period_end__gte=timezone.now()
-    ).first()
+
+    subscription = Subscription.objects.filter(store=request.user.store, status="active", current_period_end__gte=timezone.now()).first()
     has_advanced_finance = False
     if subscription:
         has_advanced_finance = subscription.effective_tier.features.get("advanced_finance", False)

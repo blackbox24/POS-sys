@@ -40,7 +40,9 @@ GROUP_PERMISSIONS = {
     },
     "subscription": {
         "view": ["cashier", "manager", "admin"],
-        "change": ["admin",]
+        "change": [
+            "admin",
+        ],
     },
     "payment": {
         "view": ["manager", "admin"],
@@ -50,7 +52,7 @@ GROUP_PERMISSIONS = {
         "view": ["manager", "cashier", "admin"],
         "add": ["manager", "admin", "cashier"],
         "export": ["admin", "manager"],
-        "change": ["admin", "cashier", "manager" ],
+        "change": ["admin", "cashier", "manager"],
     },
     "saleitem": {
         "view": ["manager", "cashier", "admin"],

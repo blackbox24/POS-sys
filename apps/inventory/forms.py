@@ -59,7 +59,6 @@ class PurchaseForm(forms.ModelForm):
             self.fields["budget"].required = True
 
 
-
 PurchaseItemFormSet = forms.inlineformset_factory(  # type: ignore
     Purchase,
     PurchaseItem,

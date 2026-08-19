@@ -5,16 +5,15 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('finance', '0002_alter_capitalproject_options'),
-        ('inventory', '0005_remove_category_store_alter_category_name'),
+        ("finance", "0002_alter_capitalproject_options"),
+        ("inventory", "0005_remove_category_store_alter_category_name"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='purchase',
-            name='budget',
-            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='finance.budget'),
+            model_name="purchase",
+            name="budget",
+            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to="finance.budget"),
         ),
     ]

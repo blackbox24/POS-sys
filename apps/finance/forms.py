@@ -26,12 +26,8 @@ class ExpenseForm(forms.ModelForm):
         budget = cleaned_data.get("budget")
         amount = cleaned_data.get("amount")
 
-        if budget and amount:
-            if amount > budget.remaining_amount:
-                raise forms.ValidationError(
-                    f"Insufficient funds in {budget.department.name} {budget.get_budget_type_display()} budget. "
-                    f"Remaining: GH₵ {budget.remaining_amount}"
-                )
+        if budget and amount and amount > budget.remaining_amount:
+            raise forms.ValidationError(f"Insufficient funds in {budget.department.name} {budget.get_budget_type_display()} budget. Remaining: GH₵ {budget.remaining_amount}")
         return cleaned_data
 
 
