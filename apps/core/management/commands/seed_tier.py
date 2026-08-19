@@ -54,8 +54,8 @@ class Command(BaseCommand):
             {
                 "tier_name": "enterprise",
                 "display_name": "Enterprise",
-                "price_monthly": None,  # Custom pricing
-                "price_yearly": None,
+                "price_monthly": 100.0,  # Custom pricing
+                "price_yearly": 1000.0,
                 "sort_order": 3,
                 "description": "For multi-location businesses that need full financial control and custom needs.",
                 "features": {
