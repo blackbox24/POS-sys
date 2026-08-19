@@ -1,10 +1,12 @@
 from django import forms
+from django.utils.crypto import get_random_string
 
 from .models import CustomUser, Store
 
 
 class UserForm(forms.ModelForm):
-    password = forms.CharField(widget=forms.PasswordInput(attrs={"class": "form-control", "placeholder": "••••••••"}), required=True, help_text="Provide a password for the new user.")
+    # Make password optional in the form, we will generate it if missing
+    password = forms.CharField(widget=forms.PasswordInput(attrs={"class": "form-control", "placeholder": "••••••••"}), required=False, help_text="Provide a password for the new user. If left blank, one will be generated.")
 
     class Meta:
         model = CustomUser
@@ -31,17 +33,26 @@ class UserForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
+            # Hide password field during edit
+            self.fields["password"].widget = forms.HiddenInput()
             self.fields["password"].required = False
-            self.fields["password"].help_text = "Leave blank to keep password unchanged."
+        else:
+            self.fields["password"].required = False  # We handle generation
 
     def save(self, commit=True):
         user = super().save(commit=False)
         password = self.cleaned_data.get("password")
-        if password:
+
+        # If no password is provided during creation, generate one
+        if not password and not user.pk:
+            password = get_random_string(12)
             user.set_password(password)
+        elif password:
+            user.set_password(password)
+
         if commit:
             user.save()
-        return user
+        return user, password
 
 
 class ProfileForm(forms.ModelForm):

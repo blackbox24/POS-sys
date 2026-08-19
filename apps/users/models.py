@@ -85,6 +85,10 @@ class CustomUser(AbstractUser):
         verbose_name = _("user")
         verbose_name_plural = _("users")
         ordering = ["-date_joined"]  # noqa: RUF012
+        permissions = [
+            ("reset_password_customuser", "Can reset user password"),
+            ("toggle_activity_customuser", "Can toggle user activeness"),
+        ]
 
     def __str__(self) -> str:
         return self.email

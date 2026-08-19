@@ -49,6 +49,7 @@ THIRD_PARTY_APPS = [
 ]
 
 SITE_ID = 1
+SITE_NAME = config("SITE_NAME", cast=str, default="cloudpos")
 # Custom apps
 CUSTOM_APPS = [
     # Add your custom apps here
