@@ -1,15 +1,18 @@
 from typing import Any
 
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.core.mail import EmailMultiAlternatives
 from django.http import HttpRequest
+from django.template.loader import render_to_string
 from django.utils.translation import gettext_lazy as _
 
 from apps.billings.models import Subscription
 
 from .models import CustomUser, Profile, Store
 
-# ... (rest of the file remains same, keeping the existing CustomUserAdmin)
+# ... (rest of the imports remain the same)
 
 
 @admin.register(Store)
@@ -84,9 +87,7 @@ class CustomUserAdmin(BaseUserAdmin):
         "updated_at",
     )
     # inlines = [SubscriptionInline]
-    raw_id_fields = [
-        "store",
-    ]
+
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (
@@ -141,14 +142,48 @@ class CustomUserAdmin(BaseUserAdmin):
                     "phone_number",
                     "role",
                     "store",
-                    "password1",
-                    "password2",
                     "is_active",
                     "is_staff",
                 ),
             },
         ),
     )
+
+    def save_model(self, request: HttpRequest, obj: CustomUser, form: Any, change: bool):
+        if not change:
+            # Auto-generate password for new users
+            password = CustomUser.objects.make_random_password()
+            obj.set_password(password)
+            
+            # Save the user instance to DB
+            super().save_model(request, obj, form, change)
+            
+            # Context for the welcome template
+            context = {
+                "site_name": "POS System",  # Consider moving to settings
+                "username": obj.display_name,
+                "email": obj.email,
+                "temporary_password": password,
+                "login_url": request.build_absolute_uri(settings.LOGIN_URL),
+                "support_email": settings.DEFAULT_FROM_EMAIL,
+            }
+            
+            # Render HTML and Text content
+            html_content = render_to_string("account/welcome_user.html", context)
+            text_content = render_to_string("account/welcome_user.txt", context)
+            
+            # Send HTML email
+            subject = "Welcome to POS System - Your Account Credentials"
+            email = EmailMultiAlternatives(
+                subject,
+                text_content,
+                settings.DEFAULT_FROM_EMAIL,
+                [obj.email]
+            )
+            email.attach_alternative(html_content, "text/html")
+            email.send()
+        else:
+            super().save_model(request, obj, form, change)
 
     def get_form(self, request: HttpRequest, obj: Any | None = None, change: bool = False, **kwargs: Any):
         form = super().get_form(request, obj=obj, change=change, **kwargs)
