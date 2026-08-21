@@ -1,18 +1,43 @@
 from typing import Any
 
+from django import forms
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.forms import UserCreationForm
 from django.core.mail import EmailMultiAlternatives
 from django.http import HttpRequest
 from django.template.loader import render_to_string
+from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
-
-from apps.billings.models import Subscription
 
 from .models import CustomUser, Profile, Store
 
-# ... (rest of the imports remain the same)
+
+class CustomUserCreationForm(UserCreationForm):
+    class Meta(UserCreationForm.Meta):
+        model = CustomUser
+        fields = ("email",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Make password fields not required so we can auto-generate them
+        for field in self.fields:
+            if field.startswith("password"):
+                self.fields[field].required = False
+                self.fields[field].widget = forms.HiddenInput()
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        # Generate and set password here, BEFORE it's saved
+        password = get_random_string(length=8)
+        user.set_password(password)
+        # Store it on the object temporarily to access it in save_model
+        user._temp_password = password
+
+        if commit:
+            user.save()
+        return user
 
 
 @admin.register(Store)
@@ -30,34 +55,9 @@ class ProfileAdmin(admin.ModelAdmin):
     list_filter = ("country",)
 
 
-class SubscriptionInline(admin.StackedInline):
-    model = Subscription
-    extra = 0
-    can_delete = False
-    show_change_link = True
-
-    fields = (
-        "tier",
-        "status",
-        "current_period_start",
-        "current_period_end",
-        "activated_by_payment",
-        "created_at",
-        "updated_at",
-    )
-    readonly_fields = (
-        "tier",
-        "status",
-        "current_period_start",
-        "current_period_end",
-        "activated_by_payment",
-        "created_at",
-        "updated_at",
-    )
-
-
 @admin.register(CustomUser)
 class CustomUserAdmin(BaseUserAdmin):
+    add_form = CustomUserCreationForm
     ordering = ("-date_joined",)
     list_display = (
         "email",
@@ -86,7 +86,6 @@ class CustomUserAdmin(BaseUserAdmin):
         "created_at",
         "updated_at",
     )
-    # inlines = [SubscriptionInline]
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
@@ -110,7 +109,6 @@ class CustomUserAdmin(BaseUserAdmin):
                     "is_active",
                     "is_staff",
                     "is_superuser",
-                    "is_email_verified",
                     "groups",
                     "user_permissions",
                 )
@@ -150,40 +148,31 @@ class CustomUserAdmin(BaseUserAdmin):
     )
 
     def save_model(self, request: HttpRequest, obj: CustomUser, form: Any, change: bool):
-        if not change:
-            # Auto-generate password for new users
-            password = CustomUser.objects.make_random_password()
-            obj.set_password(password)
-            
-            # Save the user instance to DB
-            super().save_model(request, obj, form, change)
-            
+        # Save the object first to ensure it's in the DB
+        super().save_model(request, obj, form, change)
+
+        if not change and hasattr(obj, "_temp_password"):
+            password = obj._temp_password
+
             # Context for the welcome template
             context = {
-                "site_name": "POS System",  # Consider moving to settings
+                "site_name": "POS System",
                 "username": obj.display_name,
                 "email": obj.email,
                 "temporary_password": password,
                 "login_url": request.build_absolute_uri(settings.LOGIN_URL),
                 "support_email": settings.DEFAULT_FROM_EMAIL,
             }
-            
+
             # Render HTML and Text content
             html_content = render_to_string("account/welcome_user.html", context)
             text_content = render_to_string("account/welcome_user.txt", context)
-            
+
             # Send HTML email
             subject = "Welcome to POS System - Your Account Credentials"
-            email = EmailMultiAlternatives(
-                subject,
-                text_content,
-                settings.DEFAULT_FROM_EMAIL,
-                [obj.email]
-            )
+            email = EmailMultiAlternatives(subject, text_content, settings.DEFAULT_FROM_EMAIL, [obj.email])
             email.attach_alternative(html_content, "text/html")
             email.send()
-        else:
-            super().save_model(request, obj, form, change)
 
     def get_form(self, request: HttpRequest, obj: Any | None = None, change: bool = False, **kwargs: Any):
         form = super().get_form(request, obj=obj, change=change, **kwargs)
