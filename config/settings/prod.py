@@ -1,9 +1,10 @@
 from typing import Any
 
+from decouple import Csv
 from django.conf import settings
 
 from .base import *  # noqa: F403
-from .base import MIDDLEWARE, Csv, config, logger
+from .base import MIDDLEWARE, config, logger
 
 DEBUG = False
 
