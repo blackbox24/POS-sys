@@ -6,12 +6,11 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserCreationForm
 from django.core.mail import EmailMultiAlternatives
-from django.utils.crypto import get_random_string
 from django.http import HttpRequest
 from django.template.loader import render_to_string
+from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
 
-from apps.billings.models import Subscription
 from apps.users.views import _sync_user_group
 
 from .models import CustomUser, Profile, Store
@@ -37,7 +36,7 @@ class CustomUserCreationForm(UserCreationForm):
         user.set_password(password)
         # Store it on the object temporarily to access it in save_model
         user._temp_password = password
-        
+
         if commit:
             user.save()
         return user
@@ -153,13 +152,13 @@ class CustomUserAdmin(BaseUserAdmin):
     def save_model(self, request: HttpRequest, obj: CustomUser, form: Any, change: bool):
         # Save the object first to ensure it's in the DB
         super().save_model(request, obj, form, change)
-        
+
         # Sync groups based on role - NOW IT HAS AN ID
         _sync_user_group(obj)
-        
+
         if not change and hasattr(obj, "_temp_password"):
             password = obj._temp_password
-            
+
             # Context for the welcome template
             context = {
                 "site_name": "POS System",
@@ -169,19 +168,14 @@ class CustomUserAdmin(BaseUserAdmin):
                 "login_url": request.build_absolute_uri(settings.LOGIN_URL),
                 "support_email": settings.DEFAULT_FROM_EMAIL,
             }
-            
+
             # Render HTML and Text content
             html_content = render_to_string("account/welcome_user.html", context)
             text_content = render_to_string("account/welcome_user.txt", context)
-            
+
             # Send HTML email
             subject = "Welcome to POS System - Your Account Credentials"
-            email = EmailMultiAlternatives(
-                subject,
-                text_content,
-                settings.DEFAULT_FROM_EMAIL,
-                [obj.email]
-            )
+            email = EmailMultiAlternatives(subject, text_content, settings.DEFAULT_FROM_EMAIL, [obj.email])
             email.attach_alternative(html_content, "text/html")
             email.send()
 
