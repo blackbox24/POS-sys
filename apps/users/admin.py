@@ -11,6 +11,8 @@ from django.template.loader import render_to_string
 from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
 
+from apps.users.views import _sync_user_group
+
 from .models import CustomUser, Profile, Store
 
 
@@ -148,6 +150,9 @@ class CustomUserAdmin(BaseUserAdmin):
     )
 
     def save_model(self, request: HttpRequest, obj: CustomUser, form: Any, change: bool):
+        # Sync groups based on role
+        _sync_user_group(obj)
+
         # Save the object first to ensure it's in the DB
         super().save_model(request, obj, form, change)
 
