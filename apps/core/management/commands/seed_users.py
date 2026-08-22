@@ -222,7 +222,7 @@ class Command(BaseCommand):
                 continue
             store = Store.objects.get(name=data["store"]) if data.get("store") is not None else None
             user = User.objects.create_user(  # pyright: ignore[reportAttributeAccessIssue]
-                email=data["email"], password=data["password"], is_staff=data.get("staff", True), is_superuser=data.get("super", False), store=store
+                email=data["email"], password=data["password"], is_staff=data.get("staff", False), is_superuser=data.get("super", False), store=store
             )
             user.groups.add(groups[data["group"]])
             self.stdout.write(self.style.SUCCESS(f"Created {data['email']} → {data['group']}"))
