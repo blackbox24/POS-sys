@@ -183,7 +183,6 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = config("STATIC_ROOT", default=os.path.join(BASE_DIR, "static"))
-STATICFILES_DIRS = [BASE_DIR / "statics"]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = config("MEDIA_ROOT", default=os.path.join(BASE_DIR, "media"))

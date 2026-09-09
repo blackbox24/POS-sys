@@ -1,5 +1,12 @@
 # Retail POS SaaS — Refined Technical Specification
 
+## 🧠 Project Context Summary for AI
+This project is an enterprise-grade, multi-tenant cloud-hosted Retail POS SaaS platform built with Python (Django 6.0) and PostgreSQL. The application is architected to support three tightly integrated core functional domains:
+
+1.  **POS & Inventory Management (`apps/sales`, `apps/inventory`)**: A robust system handling retail checkouts, real-time inventory tracking, automated SKU generation, product catalog management, and stock replenishment flows (purchase orders).
+2.  **SaaS Subscription & Billing (`apps/billings`)**: A multi-tenant subscription engine governing resource and feature limits via tiered billing plans (*Basic / Dev / Pro*). It enforces active subscription status across the system and supports multiple payment methods.
+3.  **Financial Management (`apps/finance`)**: A financial suite providing an asset registry, expense ledger, capital project budget tracking, and automated Profit & Loss (P&L) integrations. It bridges inventory purchasing with financial budgeting to ensure fiscal control.
+
 An enterprise-grade, multi-tenant cloud-hosted Point-of-Sale (POS) and inventory management platform for small and medium retail stores. Built on Python (Django) and PostgreSQL, each store operates as an isolated **tenant** subscribing to a tiered billing plan (*Basic / Dev / Pro*) that governs resource and feature limits.
 
 ---
@@ -38,6 +45,12 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 * **Store Isolation**: Fully scoped data models where all records are pinned to the tenant's `Store`.
 * **Role-Based Access Control (RBAC)**: Fine-grained permissions enforced across `ADMIN`, `MANAGER`, and `CASHIER` roles.
 * **Custom Identity Engine**: Overrides standard Django usernames to implement email-based login flows with custom profile sync.
+* **Automated Password Generation**: Securely auto-generates 12-character passwords for newly created users, eliminating manual password assignment.
+* **Automated Email Notifications**: Dispatches professional HTML/text welcome emails containing auto-generated credentials and login instructions to new users.
+* **Form Password Security**: Intelligently hides the password field on user edit screens to prevent accidental modifications or credential leaks.
+* **Secure Admin Password Resets**: Empowers authorized administrators to reset any user's password with a single action, which triggers automatic generation and emailing of the new credentials.
+* **Rate-Limited Actions**: Protects critical endpoints like password reset from brute-force attempts using standard rate-limiting decorators (`5/m` limit).
+* **Administrative Activity Toggle**: Allows authorized administrators to instantly activate or deactivate user accounts, immediately revoking or restoring access.
 
 ### 2. Subscription Engine & Billing (`apps/billings`)
 
@@ -140,13 +153,13 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 ### TODO
 
-[ ] Password should be automatically generated when user is created
-[ ] Send email to the newly created users containing password and login
-[ ] Remove password field in the edit user
-[ ] Add reset password permission, feature and set it to admin group
-[ ] Add email for reset password
-[ ] Add toggel_activity permission, feature and set it to admin group
-[ ] Add ratelimit to reset password action
+[x] Password should be automatically generated when user is created
+[x] Send email to the newly created users containing password and login
+[x] Remove password field in the edit user
+[x] Add reset password permission, feature and set it to admin group
+[x] Add email for reset password
+[x] Add toggel_activity permission, feature and set it to admin group
+[x] Add ratelimit to reset password action
 
 ---
 
