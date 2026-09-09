@@ -55,12 +55,12 @@ RATELIMIT_BACKEND = "redis"
 RATELIMIT_REDIS = {"url": REDIS_URL}
 
 # Production email
-EMAIL_BACKEND = 'django_ses.SESBackend'
+EMAIL_BACKEND = "django_ses.SESBackend"
 
 # Additionally, if you are not using the default AWS region of us-east-1,
 # you need to specify a region, like so:
 AWS_SES_REGION_NAME = config("AWS_SES_REGION_NAME")
-AWS_SES_REGION_ENDPOINT = 'email.'+ str(AWS_SES_REGION_NAME)+ '.amazonaws.com'
+AWS_SES_REGION_ENDPOINT = "email." + str(AWS_SES_REGION_NAME) + ".amazonaws.com"
 
 # If you want to use the SESv2 client
 USE_SES_V2 = True

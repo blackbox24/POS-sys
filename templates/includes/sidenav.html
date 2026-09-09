@@ -1,12 +1,8 @@
 {% load static %}
-<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
-    <div class="app-brand demo">
+<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme" style="box-shadow: 2px 0 10px rgba(0,0,0,0.05); border-right: 1px solid #e2e8f0;">
+    <div class="app-brand demo" style="padding: 1.5rem 1rem; height: auto;">
         <a href="{% url 'core:dashboard' %}" class="app-brand-link">
-            <span class="app-brand-logo demo">
-                <span class="text-primary">
-                    <img  src="{% static 'images/logo.png' %}" sizes="96x96" alt=""  style="background-color: #fff;"/>
-                </span>
-            </span>
+            <img src="{% static 'images/logo.png' %}" alt="Logo" style="height: 70px; width: auto; object-fit: contain;">
         </a>
 
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
@@ -14,166 +10,148 @@
         </a>
     </div>
 
-    <div class="menu-divider mt-0"></div>
+    <div class="menu-divider mt-0" style="border-color: #e2e8f0;"></div>
 
-    <div class="menu-inner-shadow"></div>
+    <ul class="menu-inner py-2">
+        <!-- Dashboard -->
+        <li class="menu-item {% if section == 'dashboard' or section == 'index' %} active {% endif %}">
+            <a href="{% url 'core:dashboard' %}" class="menu-link" style="margin: 0.2rem 1rem; border-radius: 8px;">
+                <i class="menu-icon tf-icons bx bx-home-circle"></i>
+                <div data-i18n="Dashboard">Dashboard</div>
+            </a>
+        </li>
 
-    <ul class="menu-inner py-1">
-        <!-- Dashboards -->
-        <li class="menu-item {% if section == 'dashboard' %} active open{% endif %} ">
-            <a href="javascript:void(0);" class="menu-link menu-toggle">
-                <i class="menu-icon tf-icons bx bxs-dashboard"></i>
-                <div class="text-truncate" data-i18n="perms">Dashboard</div>
+        <li class="menu-header small text-uppercase" style="margin: 1.5rem 1rem 0.5rem;"><span class="menu-header-text">Operations</span></li>
+
+        <!-- Sales -->
+        {% if perms.sales.view_sale or perms.sales.view_customer %}
+        <li class="menu-item {% if section == 'sales' %} active open {% endif %}">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+                <i class="menu-icon tf-icons bx bx-cart"></i>
+                <div data-i18n="Sales">Sales</div>
             </a>
             <ul class="menu-sub">
-                <li class="menu-item {% if subsection == 'shop' %} active{% endif %} ">
-                    <a href="{% url 'core:dashboard' %}" class="menu-link">
-                        <div class="text-truncate" data-i18n="users">Shop</div>
-                    </a>
+                {% if perms.sales.view_sale %}
+                <li class="menu-item {% if subsection == 'sale' %} active{% endif %}">
+                    <a href="{% url 'sales:list' %}" class="menu-link"><div>Shop</div></a>
                 </li>
-                {% if perms.finance.view_expense %}
-                    <li class="menu-item {% if subsection == 'finance' %} active{% endif %} ">
-                        <a href="{% url 'finance:dashboard' %}" class="menu-link">
-                            <div class="text-truncate" data-i18n="users">Finance</div>
-                        </a>
-                    </li>
+                {% endif %}
+                {% if perms.sales.view_customer %}
+                <li class="menu-item {% if subsection == 'customers' %} active{% endif %}">
+                    <a href="{% url 'sales:customers' %}" class="menu-link"><div>Customers</div></a>
+                </li>
                 {% endif %}
             </ul>
         </li>
-        <!-- Users and Permissions -->
-        {% if perms.users.view_customuser %}
-         <li class="menu-item {% if section == 'users' %} active {% endif %} ">
-            <a href="{% url 'users:index' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bxs-user"></i>
-                <div class="text-truncate" data-i18n="dashboard">Users</div>
-            </a>
-        </li>
-        {% endif %}
-        <!-- Sales -->
-        {% if perms.sales.view_sale or perms.sales.view_customer %}
-            <li class="menu-item {% if section == 'sales' %} active open{% endif %} ">
-                <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bxs-chart"></i>
-                    <div class="text-truncate" data-i18n="perms">Sales</div>
-                </a>
-                <ul class="menu-sub">
-                    {% if perms.sales.view_sale %}
-                        <li class="menu-item {% if subsection == 'sale' %} active{% endif %} ">
-                            <a href="{% url 'sales:list' %}" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Shop</div>
-                            </a>
-                        </li>
-                    {% endif %}
-                    {% if perms.sales.view_customer %}
-                        <li class="menu-item {% if subsection == 'customers' %} active{% endif %} ">
-                            <a href="{% url 'sales:customers' %}" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Customers</div>
-                            </a>
-                        </li>
-                    {% endif %}
-                </ul>
-            </li>
         {% endif %}
 
-        {% if perms.billings.view_payment or perms.billings.view_subscription %}
-            <li class="menu-item {% if section == 'billing' %} active open{% endif %} ">
-                <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bxs-credit-card"></i>
-                    <div class="text-truncate" data-i18n="perms">Billing</div>
-                </a>
-                <ul class="menu-sub">
-                    {% if perms.billings.view_payment %}
-                        <li class="menu-item {% if subsection == 'payment' %} active{% endif %} ">
-                            <a href="{% url 'billings:payment_history' %}" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Payments</div>
-                            </a>
-                        </li>
-                    {% endif %}
-                    {% if perms.billings.view_subscription %}
-                        <li class="menu-item {% if subsection == 'subscription' %} active{% endif %} ">
-                            <a href="{% url 'billings:subscription' %}" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Subscription</div>
-                            </a>
-                        </li>
-                    {% endif %}
-                </ul>
-            </li>
-        {% endif %}
+        <!-- Inventory -->
         {% if perms.inventory.view_product or perms.inventory.view_purchase %}
-            <li class="menu-item {% if section == 'inventory' %} active open{% endif %} ">
-                <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bxs-package"></i>
-                    <div class="text-truncate" data-i18n="perms">Inventory</div>
-                </a>
-                <ul class="menu-sub">
-                    {% if perms.inventory.view_product %}
-                        <li class="menu-item {% if subsection == 'product' %} active{% endif %} ">
-                            <a href="{% url 'inventory:list' %}" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Products</div>
-                            </a>
-                        </li>
-                    {% endif %}
-                    {% if perms.inventory.view_purchase %}
-                        <li class="menu-item {% if subsection == 'purchases' %} active{% endif %} ">
-                            <a href="{% url 'inventory:list_purchases' %}" class="menu-link">
-                                <div class="text-truncate" data-i18n="users">Purchases</div>
-                            </a>
-                        </li>
-                    {% endif %}
-                </ul>
-            </li>
-        {% endif %}
-        <!-- Finance -->
-        {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
-           
-        <li class="menu-item {% if section == 'finance' %} active open {% endif %}">
-            <a href="javascript:void(0);" class="menu-link menu-toggle">
-                <i class="menu-icon tf-icons bx bxs-wallet"></i>
-                <div class="text-truncate" data-i18n="finance">Finance</div>
+        <li class="menu-item {% if section == 'inventory' %} active open {% endif %}">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+                <i class="menu-icon tf-icons bx bx-package"></i>
+                <div data-i18n="Inventory">Inventory</div>
             </a>
             <ul class="menu-sub">
+                {% if perms.inventory.view_product %}
+                <li class="menu-item {% if subsection == 'product' %} active{% endif %}">
+                    <a href="{% url 'inventory:list' %}" class="menu-link"><div>Products</div></a>
+                </li>
+                {% endif %}
+                {% if perms.inventory.view_purchase %}
+                <li class="menu-item {% if subsection == 'purchases' %} active{% endif %}">
+                    <a href="{% url 'inventory:list_purchases' %}" class="menu-link"><div>Purchases</div></a>
+                </li>
+                {% endif %}
+            </ul>
+        </li>
+        {% endif %}
+
+        <!-- Finance -->
+        {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
+        <li class="menu-item {% if section == 'finance' %} active open {% endif %}">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+                <i class="menu-icon tf-icons bx bx-wallet"></i>
+                <div data-i18n="Finance">Finance</div>
+            </a>
+            <ul class="menu-sub">
+                <li class="menu-item {% if subsection == 'finance_dash' %} active{% endif %}">
+                    <a href="{% url 'finance:dashboard' %}" class="menu-link">Overview</a>
+                </li>
                 {% if perms.finance.view_expense %}
-                <li class="menu-item {% if subsection == 'expense' %} active{% endif %} ">
+                <li class="menu-item {% if subsection == 'expense' %} active{% endif %}">
                     <a href="{% url 'finance:expenses' %}" class="menu-link">Expenses</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_asset %}
-                <li class="menu-item {% if subsection == 'asset' %} active{% endif %}" >
+                <li class="menu-item {% if subsection == 'asset' %} active{% endif %}">
                     <a href="{% url 'finance:assets' %}" class="menu-link">Assets</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_capitalproject %}
-                <li class="menu-item {% if subsection == 'project' %} active{% endif %}" >
+                <li class="menu-item {% if subsection == 'project' %} active{% endif %}">
                     <a href="{% url 'finance:projects' %}" class="menu-link">Projects</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_department %}
-                <li class="menu-item {% if subsection == 'department' %} active{% endif %} ">
+                <li class="menu-item {% if subsection == 'department' %} active{% endif %}">
                     <a href="{% url 'finance:departments' %}" class="menu-link">Departments</a>
                 </li>
                 {% endif %}
-                
                 {% if perms.finance.view_budget %}
-                <li class="menu-item {% if subsection == 'budget' %} active{% endif %} ">
+                <li class="menu-item {% if subsection == 'budget' %} active{% endif %}">
                     <a href="{% url 'finance:budgets' %}" class="menu-link">Budgets</a>
                 </li>
                 {% endif %}
-                
                 {% if perms.finance.view_vendor %}
-                <li class="menu-item {% if subsection == 'vendor' %} active{% endif %} ">
+                <li class="menu-item {% if subsection == 'vendor' %} active{% endif %}">
                     <a href="{% url 'finance:vendors' %}" class="menu-link">Vendors</a>
                 </li>
                 {% endif %}
             </ul>
         </li>
         {% endif %}
+
+        <!-- Users -->
+        {% if perms.users.view_customuser %}
+        <li class="menu-item {% if section == 'users' %} active {% endif %}">
+            <a href="{% url 'users:index' %}" class="menu-link" style="margin: 0.2rem 1rem; border-radius: 8px;">
+                <i class="menu-icon tf-icons bx bx-user-pin"></i>
+                <div data-i18n="Users">Team Members</div>
+            </a>
+        </li>
+        {% endif %}
+
+        <li class="menu-header small text-uppercase" style="margin: 1.5rem 1rem 0.5rem;"><span class="menu-header-text">System</span></li>
+
+        <!-- Billing -->
+        {% if perms.billings.view_payment %}
+        <li class="menu-item {% if section == 'billing' %} active open {% endif %}">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+                <i class="menu-icon tf-icons bx bx-credit-card"></i>
+                <div data-i18n="Billing">Billing & Plans</div>
+            </a>
+            <ul class="menu-sub">
+                {% if perms.billings.view_payment %}
+                <li class="menu-item {% if subsection == 'payment' %} active{% endif %}">
+                    <a href="{% url 'billings:payment_history' %}" class="menu-link">Payments</a>
+                </li>
+                {% endif %}
+                {% if perms.billings.view_subscription %}
+                <li class="menu-item {% if subsection == 'subscription' %} active{% endif %}">
+                    <a href="{% url 'billings:subscription' %}" class="menu-link">Subscription</a>
+                </li>
+                {% endif %}
+            </ul>
+        </li>
+        {% endif %}
+
         <!-- Settings -->
-        <li class="menu-item {% if section == 'settings' %} active {% endif %} ">
-            <a href="{% url 'core:settings' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bxs-cog"></i>
-                <div class="text-truncate" data-i18n="settings">Settings</div>
+        <li class="menu-item {% if section == 'settings' %} active {% endif %}">
+            <a href="{% url 'core:settings' %}" class="menu-link" style="margin: 0.2rem 1rem; border-radius: 8px;">
+                <i class="menu-icon tf-icons bx bx-cog"></i>
+                <div data-i18n="Settings">Settings</div>
             </a>
         </li>
     </ul>
 </aside>
-<!-- / Menu -->

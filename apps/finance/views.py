@@ -49,8 +49,8 @@ def finance_dashboard(request) -> HttpResponse:
         expense_chart_data["data"].append(float(ce["total"]))
 
     context = {
-        "section": "dashboard",
-        "subsection": "finance",
+        "section": "finance",
+        "subsection": "finance_dash",
         "total_asset_value": total_asset_value,
         "current_month_expenses": current_month_expenses,
         "pending_projects": pending_projects,

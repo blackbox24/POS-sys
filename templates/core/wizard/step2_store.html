@@ -1,0 +1,36 @@
+{% extends "core/wizard/base_wizard.html" %}
+
+{% block content %}
+<div class="wizard-progress">
+    <div class="step active"><div class="step-circle">1</div><div class="step-label">Store</div></div>
+    <div class="step"><div class="step-circle">2</div><div class="step-label">Profile</div></div>
+    <div class="step"><div class="step-circle">3</div><div class="step-label">Plan</div></div>
+    <div class="step"><div class="step-circle">4</div><div class="step-label">Complete</div></div>
+</div>
+
+<h1>Store Details</h1>
+<p class="subtitle">Tell us about your business.</p>
+
+<form method="POST">
+    {% csrf_token %}
+    <div class="form-group">
+        <label class="form-label">Store Name</label>
+        <input type="text" name="name" class="form-control" placeholder="e.g., SuperMart Accra" value="{{ data.name|default:'' }}" required>
+    </div>
+    
+    <div class="form-group">
+        <label class="form-label">Address</label>
+        <input type="text" name="address" class="form-control" placeholder="123 Main St" value="{{ data.address|default:'' }}" required>
+    </div>
+    
+    <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input type="tel" name="phone" class="form-control" placeholder="+233..." value="{{ data.phone|default:'' }}" maxlength="13" required>
+    </div>
+    
+    <div class="actions">
+        <a href="{% url 'core:wizard_welcome' %}" class="btn-secondary">Back</a>
+        <button type="submit" class="btn-primary">Next Step</button>
+    </div>
+</form>
+{% endblock %}

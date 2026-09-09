@@ -1,0 +1,101 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration | POS-SYS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --primary-hover: #0052cc;
+            --primary-light: #e6f0ff;
+            --bg-main: #f8fafc;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border-color: #e2e8f0;
+        }
+        * { box-sizing: border-box; font-family: 'Outfit', sans-serif; margin: 0; padding: 0; }
+        body { background-color: var(--bg-main); color: var(--text-main); display: flex; flex-direction: column; min-height: 100vh; }
+        
+        .header { background: white; padding: 1rem 2rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .logo-img { height: 40px; }
+        
+        .wizard-container { flex: 1; display: flex; justify-content: center; align-items: center; padding: 2rem; }
+        .wizard-card { background: white; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); width: 100%; max-width: 600px; padding: 2.5rem; }
+        
+        .wizard-progress { display: flex; justify-content: space-between; margin-bottom: 2.5rem; position: relative; }
+        .wizard-progress::before { content: ''; position: absolute; top: 15px; left: 0; width: 100%; height: 2px; background: var(--border-color); z-index: 1; }
+        .step { position: relative; z-index: 2; text-align: center; background: white; padding: 0 10px; }
+        .step-circle { width: 32px; height: 32px; border-radius: 50%; background: var(--border-color); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; margin: 0 auto 0.5rem; }
+        .step.active .step-circle { background: var(--primary); }
+        .step.completed .step-circle { background: #10b981; }
+        .step-label { font-size: 0.875rem; color: var(--text-muted); font-weight: 600; }
+        .step.active .step-label { color: var(--primary); }
+        
+        h1 { font-size: 1.75rem; margin-bottom: 0.5rem; text-align: center; }
+        p.subtitle { text-align: center; color: var(--text-muted); margin-bottom: 2rem; }
+        
+        .form-group { margin-bottom: 1.5rem; }
+        .form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+        .form-control { width: 100%; padding: 0.8rem 1rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 1rem; transition: border-color 0.2s; }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+        
+        .btn-primary { background: var(--primary); color: white; border: none; padding: 0.8rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; font-size: 1rem; transition: background 0.2s; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: white; color: var(--text-main); border: 1px solid var(--border-color); padding: 0.8rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
+        .btn-secondary:hover { background: var(--bg-main); }
+        
+        .actions { display: flex; gap: 1rem; margin-top: 2rem; }
+        .actions > * { flex: 1; }
+        
+        .messages { margin-bottom: 1.5rem; }
+        .alert { padding: 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+        .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
+        
+        /* Plan Cards */
+        .plan-grid { display: grid; gap: 1rem; margin-bottom: 2rem; }
+        .plan-card { border: 2px solid var(--border-color); border-radius: 12px; padding: 1.5rem; cursor: pointer; transition: all 0.2s; position: relative; }
+        .plan-card:hover { border-color: var(--primary-light); }
+        .plan-card.selected { border-color: var(--primary); background: var(--primary-light); }
+        .plan-price { font-size: 1.5rem; font-weight: 800; margin: 0.5rem 0; }
+        .plan-card input[type="radio"] { position: absolute; opacity: 0; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header class="header">
+        <a href="{% url 'core:index' %}">
+            <img src="{% static 'images/logo.png' %}" alt="POS-SYS Logo" class="logo-img">
+        </a>
+        <a href="{% url 'account_login' %}" style="text-decoration: none; font-weight: 600; color: var(--primary);">Log In</a>
+    </header>
+    
+    <main class="wizard-container">
+        <div class="wizard-card">
+            {% if messages %}
+            <div class="messages">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+    
+    <script>
+        // Select plan card logic
+        document.querySelectorAll('.plan-card').forEach(card => {
+            card.addEventListener('click', function() {
+                document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected'));
+                this.classList.add('selected');
+                this.querySelector('input[type="radio"]').checked = true;
+            });
+        });
+    </script>
+</body>
+</html>
