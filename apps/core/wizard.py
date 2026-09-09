@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.billings.models import Payment, Subscription, TierConfig
 from apps.users.models import CustomUser, Profile, Store
+from apps.users.utils import _sync_user_group
 
 
 def wizard_welcome(request):
@@ -81,7 +82,8 @@ def wizard_plan(request):
 
         store = Store.objects.create(name=store_data["name"], address=store_data["address"], phone=store_data["phone"])
 
-        user = CustomUser.objects.create_user(email=user_data["email"], password=user_data["password"], first_name=user_data["first_name"], last_name=user_data["last_name"], role="admin", store=store, phone_number=store_data["phone"])  # type: ignore
+        user = CustomUser.objects.create_user(email=user_data["email"], password=user_data["password"], first_name=user_data["first_name"], last_name=user_data["last_name"], role="admin", store=store, phone_number=store_data["phone"])
+        _sync_user_group(user)
         Profile.objects.create(user=user)
 
         # Create Pending Subscription

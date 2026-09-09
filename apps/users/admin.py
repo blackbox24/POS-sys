@@ -165,7 +165,7 @@ class CustomUserAdmin(BaseUserAdmin):
                 "username": obj.display_name,
                 "email": obj.email,
                 "temporary_password": password,
-                "login_url": request.build_absolute_uri(settings.LOGIN_URL),
+                "login_url": request.build_absolute_uri(str(settings.LOGIN_URL)),
                 "support_email": settings.DEFAULT_FROM_EMAIL,
             }
 

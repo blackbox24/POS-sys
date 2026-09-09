@@ -23,6 +23,8 @@ class ExpenseForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        if not cleaned_data:
+            return cleaned_data
         budget = cleaned_data.get("budget")
         amount = cleaned_data.get("amount")
 
@@ -107,6 +109,6 @@ class AssetForm(forms.ModelForm):
 
     def clean_purchase_date(self):
         date = self.cleaned_data.get("purchase_date")
-        if date < datetime.date.today():
+        if date and date < datetime.date.today():
             raise forms.ValidationError("Purchase date cannot be in the past.")
         return date

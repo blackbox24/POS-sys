@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING, cast
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
@@ -10,6 +12,9 @@ from apps.finance.models import Budget, Expense
 from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
 from apps.inventory.models import Product, Purchase
 from utils.decorators import check_subscription
+
+if TYPE_CHECKING:
+    from django import forms
 
 
 @login_required
@@ -123,7 +128,7 @@ def add_purchase_view(request) -> HttpResponse:
     else:
         form = PurchaseForm(has_advanced_finance=has_advanced_finance)
         if has_advanced_finance:
-            form.fields["budget"].queryset = Budget.objects.filter(department__store=request.user.store)
+            cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
         formset = PurchaseItemFormSet()
 
     template_name = "inventory/add_purchase.html"

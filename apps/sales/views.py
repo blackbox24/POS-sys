@@ -1,4 +1,5 @@
 import decimal
+import io
 
 import pandas as pd
 from django.contrib import messages
@@ -10,7 +11,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone  # Import timezone utilities
-from weasyprint import HTML
+from weasyprint import HTML  # type: ignore
 
 from apps.sales.forms import SaleForm, SaleItemFormSet
 from apps.sales.models import Customer, Sale, SaleItem
@@ -125,9 +126,12 @@ def export_sales_view(request) -> HttpResponse:
         )
     df = pd.DataFrame(data)
 
-    response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    buffer = io.BytesIO()
+    df.to_excel(buffer, index=False)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer.read(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response["Content-Disposition"] = 'attachment; filename="sales_data.xlsx"'
-    df.to_excel(response, index=False)
     return response
 
 

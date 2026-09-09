@@ -73,18 +73,24 @@ class Command(BaseCommand):
                 },
             },
         ]
+        from typing import Any, cast
+
         for tier_data in tiers:
             tier, created = TierConfig.objects.get_or_create(
                 tier_name=tier_data["tier_name"],
-                defaults={
-                    "display_name": tier_data["display_name"],
-                    "price_monthly": tier_data["price_monthly"],
-                    "price_yearly": tier_data["price_yearly"],
-                    "sort_order": tier_data["sort_order"],
-                    "description": tier_data["description"],
-                    "features": tier_data["features"],
-                },
+                defaults=cast(
+                    "dict[str, Any]",
+                    {
+                        "display_name": tier_data["display_name"],
+                        "price_monthly": tier_data["price_monthly"],
+                        "price_yearly": tier_data["price_yearly"],
+                        "sort_order": tier_data["sort_order"],
+                        "description": tier_data["description"],
+                        "features": tier_data["features"],
+                    },
+                ),
             )
+
             if created:
                 self.stdout.write(self.style.SUCCESS(f"Created tier: {tier.display_name}"))
             else:
