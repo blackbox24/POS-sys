@@ -3,6 +3,7 @@ from typing import Any
 from django.conf import settings
 
 from .base import *  # noqa: F403
+from .base import BASE_DIR
 
 DEBUG = True
 
