@@ -57,6 +57,13 @@
                 <li class="menu-item {% if subsection == 'product' %} active{% endif %}">
                     <a href="{% url 'inventory:list' %}" class="menu-link"><div>Products</div></a>
                 </li>
+                <li class="menu-item {% if subsection == 'low_stock' %} active{% endif %}">
+                    <a href="{% url 'inventory:list_low_stock' %}" class="menu-link text-warning">
+                        <div class="d-flex align-items-center justify-content-between w-100">
+                            <span><i class="bx bx-error-circle me-1"></i>Low Stock</span>
+                        </div>
+                    </a>
+                </li>
                 {% endif %}
                 {% if perms.inventory.view_purchase %}
                 <li class="menu-item {% if subsection == 'purchases' %} active{% endif %}">

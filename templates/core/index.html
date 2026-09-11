@@ -397,20 +397,110 @@
             margin: 0 auto;
         }
 
-        /* Responsive */
-        @media (max-width: 768px) {
-            .hero h1 { font-size: 2.8rem; }
-            .nav-links { display: none; /* In a real app, add a hamburger menu */ }
-            .pricing-card.featured { transform: none; z-index: 1; }
-            .pricing-card.featured:hover { transform: translateY(-10px); }
-            .footer-content { flex-direction: column; gap: 2rem; }
-            .features-grid { grid-template-columns: 1fr; }
+        /* ── Hamburger button (hidden on desktop) ── */
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px;
+            z-index: 1100;
         }
-        
-        /* Floating Animation */
+        .hamburger span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--text-main);
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+        .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+        .hamburger.open span:nth-child(2) { opacity: 0; }
+        .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+        /* Mobile nav drawer */
+        .mobile-nav {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.98);
+            backdrop-filter: blur(12px);
+            z-index: 1050;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+        }
+        .mobile-nav.open { display: flex; }
+        .mobile-nav a {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        .mobile-nav a:hover { color: var(--primary); }
+        .mobile-nav .btn-primary { font-size: 1.1rem; padding: 0.8rem 2.5rem; }
+        .mobile-nav-close {
+            position: absolute;
+            top: 1.5rem; right: 1.5rem;
+            background: none; border: none;
+            font-size: 2rem; cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        /* ── Tablet (≤ 1024px) ── */
+        @media (max-width: 1024px) {
+            .hero h1 { font-size: 3.5rem; }
+            .section-title { font-size: 2rem; }
+            .dashboard-preview { height: 280px; }
+        }
+
+        /* ── Mobile (≤ 768px) ── */
+        @media (max-width: 768px) {
+            /* Navbar */
+            .hamburger { display: flex; }
+            .nav-links { display: none; }
+
+            /* Hero */
+            .hero { padding-top: 9rem; }
+            .hero h1 { font-size: 2.5rem; }
+            .hero p { font-size: 1rem; }
+            .dashboard-preview { display: none; }
+
+            /* Sections */
+            section { padding: 5rem 5% 3rem; min-height: auto; }
+
+            /* Grids → single column */
+            .features-grid { grid-template-columns: 1fr; gap: 1.5rem; }
+            .pricing-grid  { grid-template-columns: 1fr; gap: 1.5rem; }
+
+            /* Pricing featured card: no scale on mobile */
+            .pricing-card.featured { transform: none; z-index: 1; }
+            .pricing-card.featured:hover { transform: translateY(-6px); }
+
+            /* Section title */
+            .section-title { font-size: 1.75rem; margin-bottom: 2rem; }
+
+            /* Footer */
+            .footer-content { flex-direction: column; align-items: flex-start; gap: 2rem; }
+            .footer-links { flex-wrap: wrap; gap: 1rem; }
+        }
+
+        /* ── Small phones (≤ 480px) ── */
+        @media (max-width: 480px) {
+            .site-header { padding: 1rem 4%; }
+            .hero h1 { font-size: 2rem; }
+            .glass-card { padding: 1.5rem; }
+            .logo-img { height: 80px; }
+        }
+
+        /* ── Floating Animation ── */
         @keyframes float {
-            0% { transform: translateY(0px); }
-            50% { transform: translateY(-15px); }
+            0%   { transform: translateY(0px); }
+            50%  { transform: translateY(-15px); }
             100% { transform: translateY(0px); }
         }
     </style>
@@ -433,7 +523,25 @@
                 <a href="{% url 'account_login' %}" class="btn-primary">Login</a>
             {% endif %}
         </nav>
+        <!-- Hamburger (mobile only) -->
+        <button class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
     </header>
+
+    <!-- Mobile navigation drawer -->
+    <div class="mobile-nav" id="mobileNav" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
+        <button class="mobile-nav-close" id="mobileNavClose" aria-label="Close menu">&times;</button>
+        <a href="#home"    onclick="closeMobileNav()">Home</a>
+        <a href="#about"   onclick="closeMobileNav()">About</a>
+        <a href="#pricing" onclick="closeMobileNav()">Pricing</a>
+        <a href="#contact" onclick="closeMobileNav()">Contact</a>
+        {% if user.is_authenticated %}
+            <a href="{% url 'core:dashboard' %}" class="btn-primary">Dashboard</a>
+        {% else %}
+            <a href="{% url 'account_login' %}" class="btn-primary">Login</a>
+        {% endif %}
+    </div>
 
     <!-- Main Content -->
     <main>
@@ -471,26 +579,58 @@
             </div>
         </section>
 
-        <!-- About Section -->
+        <!-- About / Features Section -->
         <section id="about">
             <header>
-                <h2 class="section-title">Everything you need to <span class="gradient-text">scale</span></h2>
+                <div style="text-align: center; margin-bottom: 1rem;">
+                    <span style="background: var(--primary-light); color: var(--primary); font-weight: 700; font-size: 0.85rem; padding: 0.4rem 1.2rem; border-radius: 9999px; text-transform: uppercase; letter-spacing: 1px;">Built For Modern Commerce</span>
+                </div>
+                <h2 class="section-title">Everything you need to <span class="gradient-text">run & scale</span> your store</h2>
+                <p style="text-align: center; max-width: 680px; margin: -2.5rem auto 3.5rem auto; color: var(--text-muted); font-size: 1.1rem;">
+                    From daily cashier transactions to multi-department financial budgets, POS-SYS consolidates your entire retail operation into one seamless platform.
+                </p>
             </header>
             <div class="features-grid">
+                <!-- Pillar 1: Sales & POS -->
                 <article class="glass-card">
-                    <div class="feature-icon">⚡</div>
-                    <h3>Lightning Fast</h3>
-                    <p>Process transactions in milliseconds. Built on modern architecture to ensure your business never slows down, even during peak hours.</p>
+                    <div class="feature-icon">🏬</div>
+                    <h3>Smart POS & Fast Checkout</h3>
+                    <p>Process transactions rapidly with support for Cash, Card, and Mobile Money. Issue credit sales with settlement tracking, generate professional PDF invoices, and email receipts directly to customers.</p>
                 </article>
-                <article class="glass-card">
-                    <div class="feature-icon">📊</div>
-                    <h3>Real-time Analytics</h3>
-                    <p>Make data-driven decisions with powerful, beautiful dashboards that update instantly as sales happen.</p>
-                </article>
+
+                <!-- Pillar 2: Inventory & Stock Control -->
                 <article class="glass-card">
                     <div class="feature-icon">📦</div>
-                    <h3>Smart Inventory</h3>
-                    <p>Never run out of stock again. Automated tracking, low-stock alerts, and easy purchase order management.</p>
+                    <h3>Real-time Inventory & Stock Alerts</h3>
+                    <p>Track stock levels in real time with automated SKU generation and barcode readiness. Configurable reorder levels trigger low-stock alerts so you never lose revenue to out-of-stock items.</p>
+                </article>
+
+                <!-- Pillar 3: Financial Management -->
+                <article class="glass-card">
+                    <div class="feature-icon">💰</div>
+                    <h3>Financial Control & Budgets</h3>
+                    <p>Move beyond basic POS. Allocate capital & operational budgets by department with auto-recalculating balances, record categorized expenses, track capital projects, and maintain asset registers.</p>
+                </article>
+
+                <!-- Pillar 4: Customer & Credit Tracking -->
+                <article class="glass-card">
+                    <div class="feature-icon">👥</div>
+                    <h3>Customer & Credit Management</h3>
+                    <p>Maintain detailed customer profiles, track purchase histories, and monitor balances due on credit purchases. Settle outstanding balances with automated balance reconciliation.</p>
+                </article>
+
+                <!-- Pillar 5: Team & Role-Based Security -->
+                <article class="glass-card">
+                    <div class="feature-icon">🔐</div>
+                    <h3>Role-Based Access & Security</h3>
+                    <p>Safeguard business data with granular permissions tailored for Admins, Managers, and Cashiers. Includes brute-force login protection (django-axes) and one-click user activity toggling.</p>
+                </article>
+
+                <!-- Pillar 6: Analytics & Business Intelligence -->
+                <article class="glass-card">
+                    <div class="feature-icon">📊</div>
+                    <h3>Live Analytics & Excel Exports</h3>
+                    <p>Understand your business health with interactive KPI dashboards, daily transaction volume charts, and gross profit & COGS breakdowns. Export comprehensive sales reports to Excel in one click.</p>
                 </article>
             </div>
         </section>
@@ -562,8 +702,8 @@
                 <a href="#home">Home</a>
                 <a href="#about">Features</a>
                 <a href="#pricing">Pricing</a>
-                <a href="#">Privacy Policy</a>
-                <a href="#">Terms of Service</a>
+                <a href="{% url 'core:privacy_policy' %}">Privacy Policy</a>
+                <a href="{% url 'core:terms_of_service' %}">Terms of Service</a>
             </nav>
         </div>
         <p class="copyright-text">&copy; 2026 POS-SYS Inc. All rights reserved.</p>
@@ -574,11 +714,37 @@
         // Navbar scroll effect
         window.addEventListener('scroll', () => {
             const nav = document.getElementById('navbar');
-            if (window.scrollY > 50) {
-                nav.classList.add('scrolled');
-            } else {
-                nav.classList.remove('scrolled');
-            }
+            nav.classList.toggle('scrolled', window.scrollY > 50);
+        });
+
+        // Hamburger / mobile nav
+        const hamburger   = document.getElementById('hamburger');
+        const mobileNav   = document.getElementById('mobileNav');
+        const mobileClose = document.getElementById('mobileNavClose');
+
+        function openMobileNav() {
+            hamburger.classList.add('open');
+            mobileNav.classList.add('open');
+            hamburger.setAttribute('aria-expanded', 'true');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeMobileNav() {
+            hamburger.classList.remove('open');
+            mobileNav.classList.remove('open');
+            hamburger.setAttribute('aria-expanded', 'false');
+            document.body.style.overflow = '';
+        }
+
+        hamburger.addEventListener('click', () => {
+            mobileNav.classList.contains('open') ? closeMobileNav() : openMobileNav();
+        });
+
+        mobileClose.addEventListener('click', closeMobileNav);
+
+        // Close on Escape key
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeMobileNav();
         });
     </script>
 </body>

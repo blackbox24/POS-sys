@@ -1,0 +1,168 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block page_title %}Legal{% endblock %} | POS-SYS</title>
+    <link rel="icon" href="{% static 'images/favicon/favicon.ico' %}" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --primary-light: #e6f0ff;
+            --bg-main: #f8fafc;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border-color: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; }
+        body { background: var(--bg-main); color: var(--text-main); -webkit-font-smoothing: antialiased; }
+
+        /* ── Navbar ── */
+        .site-header {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 5%;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .logo-img { height: 50px; object-fit: contain; }
+        .header-links { display: flex; gap: 1.5rem; align-items: center; }
+        .header-links a { text-decoration: none; color: var(--text-muted); font-weight: 600; transition: color 0.2s; }
+        .header-links a:hover { color: var(--primary); }
+        .btn-back {
+            background: var(--primary-light); color: var(--primary);
+            padding: 0.5rem 1.2rem; border-radius: 8px;
+            font-weight: 600; text-decoration: none; font-size: 0.9rem;
+        }
+
+        /* ── Hero banner ── */
+        .legal-hero {
+            background: linear-gradient(135deg, var(--primary-light), #ffffff);
+            border-bottom: 1px solid var(--border-color);
+            padding: 4rem 5% 3rem;
+            text-align: center;
+        }
+        .legal-hero h1 { font-size: 2.5rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.75rem; }
+        .legal-hero p  { color: var(--text-muted); font-size: 1rem; }
+        .last-updated  { display: inline-block; margin-top: 1rem; background: white; border: 1px solid var(--border-color); padding: 0.4rem 1rem; border-radius: 999px; font-size: 0.85rem; color: var(--text-muted); }
+
+        /* ── Layout ── */
+        .legal-layout {
+            max-width: 1100px; margin: 0 auto;
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            gap: 3rem;
+            padding: 3rem 5%;
+        }
+
+        /* ── Table of contents (sidebar) ── */
+        .toc {
+            position: sticky; top: 90px; align-self: start;
+            background: white; border: 1px solid var(--border-color);
+            border-radius: 12px; padding: 1.5rem;
+        }
+        .toc h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 1rem; }
+        .toc ol { list-style: none; counter-reset: toc-counter; }
+        .toc ol li { counter-increment: toc-counter; margin-bottom: 0.5rem; }
+        .toc ol li a {
+            text-decoration: none; font-size: 0.875rem; font-weight: 600;
+            color: var(--text-muted); transition: color 0.2s;
+            display: flex; gap: 0.5rem;
+        }
+        .toc ol li a::before { content: counter(toc-counter) "."; color: var(--primary); min-width: 1.2rem; }
+        .toc ol li a:hover { color: var(--primary); }
+
+        /* ── Article ── */
+        .legal-article { min-width: 0; }
+        .legal-section { margin-bottom: 3rem; scroll-margin-top: 100px; }
+        .legal-section h2 {
+            font-size: 1.35rem; font-weight: 700;
+            color: var(--text-main);
+            border-left: 4px solid var(--primary);
+            padding-left: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        .legal-section p { color: var(--text-muted); line-height: 1.8; margin-bottom: 1rem; font-size: 0.975rem; }
+        .legal-section ul, .legal-section ol { padding-left: 1.5rem; color: var(--text-muted); line-height: 1.8; font-size: 0.975rem; }
+        .legal-section li { margin-bottom: 0.5rem; }
+        .legal-section strong { color: var(--text-main); }
+        .highlight-box {
+            background: var(--primary-light); border-left: 4px solid var(--primary);
+            border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0;
+            font-size: 0.925rem; color: var(--text-main); line-height: 1.7;
+        }
+
+        /* ── Contact card ── */
+        .contact-card {
+            background: white; border: 1px solid var(--border-color);
+            border-radius: 12px; padding: 2rem; text-align: center;
+            margin-top: 3rem;
+        }
+        .contact-card h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+        .contact-card p  { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem; }
+        .contact-card a  {
+            display: inline-block; background: var(--primary); color: white;
+            padding: 0.7rem 1.5rem; border-radius: 8px; text-decoration: none;
+            font-weight: 600; font-size: 0.9rem;
+        }
+
+        /* ── Footer ── */
+        .legal-footer {
+            border-top: 1px solid var(--border-color);
+            padding: 2rem 5%; text-align: center;
+            color: var(--text-muted); font-size: 0.875rem;
+        }
+        .legal-footer a { color: var(--primary); text-decoration: none; font-weight: 600; }
+
+        /* ── Responsive ── */
+        @media (max-width: 768px) {
+            .legal-layout { grid-template-columns: 1fr; }
+            .toc { display: none; }
+            .legal-hero h1 { font-size: 1.75rem; }
+        }
+    </style>
+</head>
+<body>
+
+<header class="site-header">
+    <a href="{% url 'core:index' %}">
+        <img src="{% static 'images/logo.png' %}" alt="POS-SYS Logo" class="logo-img">
+    </a>
+    <div class="header-links">
+        <a href="{% url 'core:index' %}#contact">Contact</a>
+        <a href="{% url 'core:index' %}" class="btn-back">← Back to Home</a>
+    </div>
+</header>
+
+{% block hero %}{% endblock %}
+
+<div class="legal-layout">
+    <aside class="toc">
+        <h3>Contents</h3>
+        {% block toc %}{% endblock %}
+    </aside>
+
+    <article class="legal-article">
+        {% block content %}{% endblock %}
+
+        <div class="contact-card">
+            <h3>Have questions about this policy?</h3>
+            <p>Our team is happy to answer any questions you may have about how we handle your data or our terms.</p>
+            <a href="{% url 'core:index' %}#contact">Contact Us</a>
+        </div>
+    </article>
+</div>
+
+<footer class="legal-footer">
+    <p>&copy; 2026 POS-SYS Inc. All rights reserved. &nbsp;|&nbsp;
+        <a href="{% url 'core:privacy_policy' %}">Privacy Policy</a> &nbsp;|&nbsp;
+        <a href="{% url 'core:terms_of_service' %}">Terms of Service</a>
+    </p>
+</footer>
+
+</body>
+</html>

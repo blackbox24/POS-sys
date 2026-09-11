@@ -13,4 +13,6 @@ urlpatterns = [
     path("register/user/", wizard.wizard_user, name="wizard_user"),
     path("register/plan/", wizard.wizard_plan, name="wizard_plan"),
     path("register/instructions/<int:payment_id>/", wizard.wizard_instructions, name="wizard_instructions"),
+    path("privacy-policy/", views.privacy_policy, name="privacy_policy"),
+    path("terms-of-service/", views.terms_of_service, name="terms_of_service"),
 ]

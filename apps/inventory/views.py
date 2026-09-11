@@ -21,8 +21,14 @@ if TYPE_CHECKING:
 @permission_required("inventory.view_product", raise_exception=True)
 def inventory_list_view(request) -> HttpResponse:
     products = Product.objects.filter(store=request.user.store)
+    low_stock_count = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).count()
     template_name = "inventory/list.html"
-    context = {"section": "inventory", "subsection": "product", "products": products}
+    context = {
+        "section": "inventory",
+        "subsection": "product",
+        "products": products,
+        "low_stock_count": low_stock_count,
+    }
     return render(request, template_name, context)
 
 
@@ -157,7 +163,16 @@ def purchase_detail_view(request, pk: int) -> HttpResponse:
 @login_required
 @permission_required("inventory.view_product", raise_exception=True)
 def low_stock_list_view(request) -> HttpResponse:
-    products = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level"))
+    products = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).order_by("stock_quantity")
+    low_stock_count = products.count()
+    out_of_stock_count = products.filter(stock_quantity=0).count()
     template_name = "inventory/list.html"
-    context = {"section": "inventory", "subsection": "product", "products": products, "is_low_stock": True}
+    context = {
+        "section": "inventory",
+        "subsection": "low_stock",
+        "products": products,
+        "is_low_stock": True,
+        "low_stock_count": low_stock_count,
+        "out_of_stock_count": out_of_stock_count,
+    }
     return render(request, template_name, context)

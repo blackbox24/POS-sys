@@ -27,17 +27,17 @@
             <div class="row">
                 {% for tier in tiers %}
                 <div class="col-md-4 mb-4">
-                    <div class="card border {% if tier == subscription.effective_tier %}border-primary{% endif %}">
+                    <div class="card border {% if subscription and tier == subscription.effective_tier %}border-primary{% endif %}">
                         <div class="card-body text-center">
                             <h5 class="card-title">{{ tier.display_name }}</h5>
                             <p class="card-text">{{ tier.description }}</p>
                             <h4 class="text-primary">{{ tier.currency }} {{ tier.price_monthly }}/mo</h4>
                             
-                            {% if tier == subscription.effective_tier %}
+                            {% if subscription and tier == subscription.effective_tier %}
                                 <button class="btn btn-primary mt-3" disabled>Current Plan</button>
                             {% else %}
                                 <button type="button" class="btn btn-outline-primary mt-3" data-bs-toggle="modal" data-bs-target="#confirmSwitchModal-{{ tier.pk }}">
-                                    Switch Plan
+                                    {% if subscription %}Switch Plan{% else %}Choose Plan{% endif %}
                                 </button>
                             {% endif %}
                         </div>
@@ -51,16 +51,20 @@
                             {% csrf_token %}
                             <div class="modal-content">
                                 <div class="modal-header">
-                                    <h5 class="modal-title">Switch to {{ tier.display_name }}</h5>
+                                    <h5 class="modal-title">{% if subscription %}Switch to {{ tier.display_name }}{% else %}Choose {{ tier.display_name }}{% endif %}</h5>
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
-                                    <p>Your current plan cycle ends on <strong>{{ subscription.current_period_end|date:"Y-m-d" }}</strong>.</p>
-                                    <p>If you switch now, your plan will update at the end of this period. You may be restricted from certain features if downgrading.</p>
+                                    {% if subscription %}
+                                        <p>Your current plan cycle ends on <strong>{{ subscription.current_period_end|date:"Y-m-d" }}</strong>.</p>
+                                        <p>If you switch now, your plan will update at the end of this period. You may be restricted from certain features if downgrading.</p>
+                                    {% else %}
+                                        <p>Your store does not have a plan yet. Confirming will activate <strong>{{ tier.display_name }}</strong> immediately for 30 days.</p>
+                                    {% endif %}
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                    <button type="submit" class="btn btn-primary">Confirm Switch</button>
+                                    <button type="submit" class="btn btn-primary">{% if subscription %}Confirm Switch{% else %}Activate Plan{% endif %}</button>
                                 </div>
                             </div>
                         </form>

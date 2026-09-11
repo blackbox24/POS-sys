@@ -79,7 +79,7 @@ def dashboard(request) -> HttpResponse:
             {"title": "Total Sales", "value": f"GHS {total_sales:,.2f}", "badge_class": "bg-label-primary", "icon": "bxs-badge-dollar", "icon_bg": "bg-label-success"},
             {"title": "Total Transactions", "value": total_tx, "badge_class": "bg-label-warning", "icon": "bx-cart", "icon_bg": "bg-label-warning"},
             {"title": "Average Order", "value": f"GHS {avg_order:,.2f}", "badge_class": "bg-label-info", "icon": "bx-trending-up", "icon_bg": "bg-label-info"},
-            {"title": "Low Stock Items", "value": total_low_stocks, "badge_class": "bg-label-danger", "icon": "bx-trending-down", "icon_bg": "bg-label-danger"},
+            {"title": "Low Stock Items", "value": total_low_stocks, "badge_class": "bg-label-danger", "icon": "bx-trending-down", "icon_bg": "bg-label-danger", "link": "inventory:list_low_stock"},
         ],
         "period_label": period_label,
         "current_period": period,
@@ -100,3 +100,11 @@ def settings_view(request) -> HttpResponse:
     template_name = "core/settings.html"
     context = {"section": "settings"}
     return render(request, template_name, context)
+
+
+def privacy_policy(request) -> HttpResponse:
+    return render(request, "core/legal/privacy_policy.html", {"section": "legal"})
+
+
+def terms_of_service(request) -> HttpResponse:
+    return render(request, "core/legal/terms_of_service.html", {"section": "legal"})
