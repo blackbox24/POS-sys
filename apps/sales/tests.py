@@ -4,6 +4,7 @@ from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.billings.models import Subscription, TierConfig
 from apps.inventory.models import Product
 from apps.sales.models import Customer, Sale, SaleItem
 from apps.users.models import CustomUser, Store
@@ -13,6 +14,20 @@ class SalesTests(TestCase):
     def setUp(self):
         self.store = Store.objects.create(name="Test Store", address="123 St", phone="12345678901")
         self.user = CustomUser.objects.create_user(email="test@test.com", password="password", store=self.store)
+
+        # Create subscription with PDF invoices feature enabled
+        self.tier = TierConfig.objects.create(
+            tier_name="professional",
+            display_name="Professional",
+            features={"pdf_invoices": True}
+        )
+        Subscription.objects.create(
+            store=self.store,
+            tier=self.tier,
+            status="active",
+            current_period_start="2026-01-01",
+            current_period_end="2026-12-31"
+        )
 
         # Assign necessary permissions to user for viewing sales
         perm_view = Permission.objects.get(codename="view_sale")
