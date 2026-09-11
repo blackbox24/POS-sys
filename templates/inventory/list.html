@@ -164,27 +164,7 @@
                         </td>
                     </tr>
                     {% empty %}
-                    <tr>
-                        <td colspan="7" class="text-center py-4">
-                            {% if is_low_stock %}
-                                <div class="py-3">
-                                    <i class="bx bx-check-circle text-success fs-1 mb-2"></i>
-                                    <h5 class="text-success mb-1">Stock Health is Excellent!</h5>
-                                    <p class="text-muted mb-3">No products are currently at or below their reorder thresholds.</p>
-                                    <a href="{% url 'inventory:list' %}" class="btn btn-outline-primary btn-sm">Return to Product Inventory</a>
-                                </div>
-                            {% else %}
-                                <div class="py-3">
-                                    <i class="bx bx-package text-muted fs-1 mb-2"></i>
-                                    <h5 class="mb-1">No products found</h5>
-                                    <p class="text-muted mb-3">Get started by creating your first inventory product.</p>
-                                    {% if perms.inventory.add_product %}
-                                        <a href="{% url 'inventory:add' %}" class="btn btn-primary btn-sm">Add Product</a>
-                                    {% endif %}
-                                </div>
-                            {% endif %}
-                        </td>
-                    </tr>
+                    
                     {% endfor %}
                 </tbody>
             </table>

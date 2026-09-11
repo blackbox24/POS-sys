@@ -38,5 +38,5 @@ RUN uv sync --frozen --no-cache
 # Expose your application port (e.g., 8000 for FastAPI)
 EXPOSE 9000
 
-# Run your application via the virtual environment's binary path
-CMD ["/app/.venv/bin/gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:9000", "--timeout", "120"]
+# Run your application via the virtual environment's binary path with 3 gunicorn workers
+CMD ["/app/.venv/bin/gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:9000", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]

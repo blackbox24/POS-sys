@@ -319,6 +319,67 @@
             box-shadow: 0 4px 6px -1px rgba(0, 102, 255, 0.3);
         }
 
+        /* Feature Comparison Matrix */
+        .comparison-wrapper {
+            margin-top: 4.5rem;
+            background: white;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-md);
+            overflow-x: auto;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            min-width: 680px;
+        }
+        .comparison-table th, .comparison-table td {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.95rem;
+        }
+        .comparison-table thead th {
+            background: #f8fafc;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+        .comparison-table thead th.tier-col {
+            text-align: center;
+            width: 22%;
+        }
+        .comparison-table thead th.featured-col {
+            background: #eff6ff;
+            color: var(--primary);
+            border-top: 3px solid var(--primary);
+        }
+        .comparison-table td.tier-val {
+            text-align: center;
+        }
+        .comparison-table td.featured-val {
+            background: #fbfdff;
+            font-weight: 600;
+        }
+        .comparison-table .category-row td {
+            background: #f1f5f9;
+            font-weight: 800;
+            color: var(--text-main);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-size: 0.8rem;
+            padding: 0.75rem 1.25rem;
+        }
+        .check-yes {
+            color: #10b981;
+            font-weight: 900;
+            font-size: 1.25rem;
+        }
+        .check-no {
+            color: #94a3b8;
+            font-size: 1.25rem;
+        }
+
         /* Contact */
         .contact-form {
             max-width: 600px;
@@ -648,22 +709,201 @@
                 {% for tier in tiers %}
                 <article class="glass-card pricing-card {% if tier.tier_name == 'professional' %}featured{% endif %}">
                     {% if tier.tier_name == 'professional' %}<div class="badge-popular">Most Popular</div>{% endif %}
-                    <h3>{{ tier.display_name }}</h3>
-                    <div class="price">
-                        {% if tier.price_monthly > 0 %}
-                            GHS {{ tier.price_monthly }}<span>/mo</span>
-                        {% else %}
-                            Custom
-                        {% endif %}
+                    <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem;">{{ tier.display_name }}</h3>
+                    <p style="font-size: 0.95rem; color: var(--text-muted); min-height: 48px;">{{ tier.description }}</p>
+                    <div class="price" style="margin: 1.25rem 0 0.5rem 0;">
+                        GHS {{ tier.price_monthly|floatformat:0 }}<span>/mo</span>
                     </div>
-                    <p>{{ tier.description }}</p>
+                    {% if tier.price_yearly %}
+                    <div style="font-size: 0.85rem; color: #10b981; font-weight: 600; margin-bottom: 1.5rem;">
+                        or GHS {{ tier.price_yearly|floatformat:0 }}/yr (Save ~17%)
+                    </div>
+                    {% endif %}
+
+                    <a href="{% url 'core:wizard_welcome' %}" class="btn-primary" style="width: 100%; margin-bottom: 2rem; display: inline-block;">
+                        Get Started with {{ tier.display_name }}
+                    </a>
+
                     <ul class="pricing-features">
-                        {% for feature, value in tier.features.items %}
-                            <li>{{ feature|title }}: {{ value }}</li>
-                        {% endfor %}
+                        <li><strong>{{ tier.features.users }}</strong> Cashier / Register Seat{% if tier.features.users != 1 %}s{% endif %}</li>
+                        <li><strong>{% if tier.features.max_products == 'unlimited' %}Unlimited{% else %}{{ tier.features.max_products }}{% endif %}</strong> Products in Catalog</li>
+                        <li>Full Point of Sale & Inventory</li>
+                        <li>Automated Low-Stock Alerts</li>
+                        {% if tier.features.pdf_invoices %}
+                            <li>PDF Invoices (A4) & Thermal Receipts</li>
+                        {% else %}
+                            <li style="color: var(--text-muted); opacity: 0.6; text-decoration: line-through;">PDF Invoices & Receipts</li>
+                        {% endif %}
+                        {% if tier.features.credit_sales %}
+                            <li>Customer Credit & Settlement</li>
+                        {% else %}
+                            <li style="color: var(--text-muted); opacity: 0.6; text-decoration: line-through;">Credit Sales & Settlement</li>
+                        {% endif %}
+                        {% if tier.features.excel_export %}
+                            <li>1-Click Excel Financial Export</li>
+                        {% endif %}
+                        {% if tier.features.advanced_finance %}
+                            <li>Multi-Dept Budgets & CapEx Projects</li>
+                            <li>Asset Depreciation Register</li>
+                        {% endif %}
+                        <li>{{ tier.features.support }}</li>
                     </ul>
                 </article>
                 {% endfor %}
+            </div>
+
+            <!-- Comprehensive Feature Comparison Table -->
+            <div class="comparison-wrapper">
+                <div style="padding: 1.75rem 2rem; border-bottom: 1px solid var(--border-color); background: white;">
+                    <h3 style="font-size: 1.35rem; margin-bottom: 0.25rem;">Detailed Feature Comparison</h3>
+                    <p style="color: var(--text-muted); margin-bottom: 0; font-size: 0.95rem;">Compare feature availability across all POS-SYS subscription plans.</p>
+                </div>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Feature Capabilities</th>
+                            <th class="tier-col">Starter POS<br><span style="font-size: 0.85rem; font-weight: 500; color: var(--text-muted);">GH₵ 400/mo</span></th>
+                            <th class="tier-col featured-col">Professional<br><span style="font-size: 0.85rem; font-weight: 700;">GH₵ 850/mo</span></th>
+                            <th class="tier-col">Enterprise<br><span style="font-size: 0.85rem; font-weight: 500; color: var(--text-muted);">GH₵ 1,800/mo</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Core POS & Sales -->
+                        <tr class="category-row"><td colspan="4">Core Point of Sale & Checkout</td></tr>
+                        <tr>
+                            <td>Cash, Card & Mobile Money Checkout</td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Thermal Receipt & Screen Checkout</td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>A4 PDF Invoices & Receipt Download</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Direct Email Invoice Delivery to Customer</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Customer Credit Accounts & Settlement Ledger</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>1-Click Excel Sales Data Export</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+
+                        <!-- Inventory & Stock Control -->
+                        <tr class="category-row"><td colspan="4">Inventory & Stock Operations</td></tr>
+                        <tr>
+                            <td>Product Catalog Limit</td>
+                            <td class="tier-val">Up to 1,000 items</td>
+                            <td class="tier-val featured-val">Unlimited</td>
+                            <td class="tier-val">Unlimited</td>
+                        </tr>
+                        <tr>
+                            <td>Automated Unique SKU & Barcode Tracking</td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Critical Low-Stock & Stockout Alert System</td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Purchase Orders (Stock-in) & Supplier Management</td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+
+                        <!-- Financial Control & Budgets -->
+                        <tr class="category-row"><td colspan="4">Financial Control & Enterprise Accounting</td></tr>
+                        <tr>
+                            <td>Business Expense Tracking & Categorization</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-no">—</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Multi-Department Budgets & Auto-Recalculation</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-no">—</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Capital Projects & Approval Workflows</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-no">—</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Asset Register & Depreciation Tracking</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-no">—</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Vendor Ledger Management</td>
+                            <td class="tier-val"><span class="check-no">—</span></td>
+                            <td class="tier-val featured-val"><span class="check-no">—</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+
+                        <!-- Users, Roles & Security -->
+                        <tr class="category-row"><td colspan="4">Staff Seats, Roles & Security</td></tr>
+                        <tr>
+                            <td>Cashier / User Seats Included</td>
+                            <td class="tier-val">1 Seat</td>
+                            <td class="tier-val featured-val">5 Seats</td>
+                            <td class="tier-val">Unlimited</td>
+                        </tr>
+                        <tr>
+                            <td>Role-Based Access (Admin, Manager, Cashier)</td>
+                            <td class="tier-val">Owner Only</td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+                        <tr>
+                            <td>Brute-Force Login Protection (django-axes)</td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val featured-val"><span class="check-yes">✓</span></td>
+                            <td class="tier-val"><span class="check-yes">✓</span></td>
+                        </tr>
+
+                        <!-- Support -->
+                        <tr class="category-row"><td colspan="4">Support & Onboarding</td></tr>
+                        <tr>
+                            <td>Technical Support Channel</td>
+                            <td class="tier-val">Email (48h)</td>
+                            <td class="tier-val featured-val">Priority Email & Chat</td>
+                            <td class="tier-val">Dedicated 24/7 Phone & MoMo</td>
+                        </tr>
+                        <tr>
+                            <td>Action</td>
+                            <td class="tier-val"><a href="{% url 'core:wizard_welcome' %}" class="btn-primary" style="font-size: 0.85rem; padding: 0.5rem 1rem;">Choose Starter</a></td>
+                            <td class="tier-val featured-val"><a href="{% url 'core:wizard_welcome' %}" class="btn-primary" style="font-size: 0.85rem; padding: 0.5rem 1rem;">Choose Pro</a></td>
+                            <td class="tier-val"><a href="{% url 'core:wizard_welcome' %}" class="btn-primary" style="font-size: 0.85rem; padding: 0.5rem 1rem;">Choose Enterprise</a></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 

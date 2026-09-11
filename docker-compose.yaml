@@ -1,46 +1,78 @@
 version: '3.8'
 
 services:
+  nginx:
+    build: ./nginx
+    container_name: pos_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro
+      - certbot_data:/var/www/certbot:ro
+    depends_on:
+      - backend
+    networks:
+      - web_net
+
   backend:
     build: .
+    container_name: pos_backend
+    restart: always
     env_file:
       - ./.env.prod
-    ports:
-      - 9000
+    expose:
+      - "9000"
+    volumes:
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
     depends_on:
-      - db
       - redis
     networks:
       - db_net
       - web_net
 
+  redis:
+    image: redis:7-alpine
+    container_name: pos_redis
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - db_net
+
+  # Local Postgres container (Optional: If using external Neon DB, simply point DATABASE_URL in .env.prod to Neon and omit this service)
   db:
     image: postgres:16-alpine
+    container_name: pos_db
     restart: always
     env_file:
       - ./.env.prod
     environment:
-      POSTGRES_USER: ${POSTGRES_USERNAME}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_NAME}
+      POSTGRES_USER: ${POSTGRES_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_NAME:-pos_db}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - db_net
 
-  redis:
-    image: redis:7-alpine
-    restart: always
-    ports:
-      - "6379:6379"
-    networks:
-      - db_net
-
 networks:
   db_net:
+    driver: bridge
   web_net:
+    driver: bridge
 
 volumes:
   postgres_data:
+  redis_data:
+  static_volume:
+  media_volume:
+  certbot_data:
