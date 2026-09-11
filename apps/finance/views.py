@@ -71,6 +71,7 @@ def finance_dashboard(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.view_expense", raise_exception=True)
 def expenses_list_view(request) -> HttpResponse:
     expenses = Expense.objects.filter(store=request.user.store).order_by("-expense_date")
@@ -78,6 +79,7 @@ def expenses_list_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.add_expense", raise_exception=True)
 def add_expense_view(request) -> HttpResponse:
     if request.method == "POST":
@@ -97,6 +99,7 @@ def add_expense_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_expense", raise_exception=True)
 def expense_edit(request, pk):
     expense = get_object_or_404(Expense, pk=pk, store=request.user.store)
@@ -127,6 +130,7 @@ def expense_edit(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.delete_expense", raise_exception=True)
 def expense_delete(request, pk):
     expense = get_object_or_404(Expense, pk=pk, store=request.user.store)
@@ -139,6 +143,7 @@ def expense_delete(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.view_capitalproject", raise_exception=True)
 def projects_list_view(request) -> HttpResponse:
     projects = CapitalProject.objects.filter(department__store=request.user.store).order_by("-created_at")
@@ -146,6 +151,7 @@ def projects_list_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.add_capitalproject", raise_exception=True)
 def add_project_view(request) -> HttpResponse:
     if request.method == "POST":
@@ -164,6 +170,7 @@ def add_project_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_capitalproject", raise_exception=True)
 def project_edit(request, pk):
     project = get_object_or_404(CapitalProject, pk=pk, department__store=request.user.store)
@@ -181,6 +188,7 @@ def project_edit(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.delete_capitalproject", raise_exception=True)
 def project_delete(request, pk):
     project = get_object_or_404(CapitalProject, pk=pk, department__store=request.user.store)
@@ -190,6 +198,7 @@ def project_delete(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.approve_capitalproject", raise_exception=True)
 def approve_reject_project(request, pk, action):
     project = get_object_or_404(CapitalProject, pk=pk, department__store=request.user.store)
@@ -206,6 +215,7 @@ def approve_reject_project(request, pk, action):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_capitalproject", raise_exception=True)
 def create_asset_from_project(request, pk):
     project = get_object_or_404(CapitalProject, pk=pk, department__store=request.user.store)
@@ -220,6 +230,7 @@ def create_asset_from_project(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.view_asset", raise_exception=True)
 def assets_list_view(request) -> HttpResponse:
     assets = Asset.objects.filter(store=request.user.store).order_by("-purchase_date")
@@ -227,6 +238,7 @@ def assets_list_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.add_asset", raise_exception=True)
 def add_asset_view(request) -> HttpResponse:
     project_id = request.GET.get("project_id")
@@ -274,6 +286,7 @@ def add_asset_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_asset", raise_exception=True)
 def asset_edit(request, pk):
     asset = get_object_or_404(Asset, pk=pk, store=request.user.store)
@@ -289,6 +302,7 @@ def asset_edit(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.delete_asset", raise_exception=True)
 def asset_delete(request, pk):
     asset = get_object_or_404(Asset, pk=pk, store=request.user.store)
@@ -301,6 +315,7 @@ def asset_delete(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_department", raise_exception=True)
 def manage_departments_view(request) -> HttpResponse:
     departments = Department.objects.filter(store=request.user.store)
@@ -317,6 +332,7 @@ def manage_departments_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_department", raise_exception=True)
 def department_edit(request, pk):
     dept = get_object_or_404(Department, pk=pk, store=request.user.store)
@@ -331,6 +347,7 @@ def department_edit(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.delete_department", raise_exception=True)
 def department_delete(request, pk):
     dept = get_object_or_404(Department, pk=pk, store=request.user.store)
@@ -339,6 +356,7 @@ def department_delete(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_budget", raise_exception=True)
 def manage_budgets_view(request) -> HttpResponse:
     budgets = Budget.objects.filter(department__store=request.user.store)
@@ -355,6 +373,7 @@ def manage_budgets_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_budget", raise_exception=True)
 def budget_edit(request, pk):
     budget = get_object_or_404(Budget, pk=pk, department__store=request.user.store)
@@ -371,6 +390,7 @@ def budget_edit(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.delete_budget", raise_exception=True)
 def budget_delete(request, pk):
     budget = get_object_or_404(Budget, pk=pk, department__store=request.user.store)
@@ -379,6 +399,7 @@ def budget_delete(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_vendor", raise_exception=True)
 def manage_vendors_view(request) -> HttpResponse:
     vendors = Vendor.objects.filter(store=request.user.store)
@@ -395,6 +416,7 @@ def manage_vendors_view(request) -> HttpResponse:
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.change_vendor", raise_exception=True)
 def vendor_edit(request, pk):
     vendor = get_object_or_404(Vendor, pk=pk, store=request.user.store)
@@ -409,6 +431,7 @@ def vendor_edit(request, pk):
 
 
 @login_required
+@check_feature("advanced_finance")
 @permission_required("finance.delete_vendor", raise_exception=True)
 def vendor_delete(request, pk):
     vendor = get_object_or_404(Vendor, pk=pk, store=request.user.store)

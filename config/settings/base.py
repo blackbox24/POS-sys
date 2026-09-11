@@ -95,6 +95,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "utils.context_processors.low_stock_processor",
+                "utils.context_processors.subscription_tier_processor",
             ],
         },
     },

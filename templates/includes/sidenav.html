@@ -74,7 +74,8 @@
         </li>
         {% endif %}
 
-        <!-- Finance -->
+        <!-- Finance (Enterprise Tier Only) -->
+        {% if tier_features.advanced_finance %}
         {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
         <li class="menu-item {% if section == 'finance' %} active open {% endif %}">
             <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
@@ -117,6 +118,7 @@
                 {% endif %}
             </ul>
         </li>
+        {% endif %}
         {% endif %}
 
         <!-- Users -->

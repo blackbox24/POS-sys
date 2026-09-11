@@ -126,6 +126,21 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 ---
 
+## 🚀 Upcoming Roadmap
+
+### Multi-Branch & Multi-Location Store Consolidation
+**Status: Planned for Future Release**
+
+We are actively developing multi-location support to enable businesses with multiple storefronts to:
+- Manage inventory across separate store locations under a single tenant
+- Track stock transfers between branches
+- Consolidate sales reporting across all locations
+- Implement location-specific pricing and promotions
+
+This feature will be available as an Enterprise-tier upgrade once released.
+
+---
+
 ## 🚀 Future Roadmap & Development Priorities
 
 ### 1. POS Frontend & User Experience
@@ -135,7 +150,6 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 ### 2. Deep Logistics & Supply Chain
 
-* **Multi-Outlet Inventories**: Support stock transfers and tracking across separate storefronts under a single Store tenant.
 * **Inventory Logs**: Maintain structured audits for stock adjustments, damage write-offs, and shrinkage.
 
 ### 3. Seamless Payment Integration

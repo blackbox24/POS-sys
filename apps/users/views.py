@@ -87,9 +87,9 @@ def add_user_view(request) -> HttpResponse:
     # Quantitative Check: Limit number of users
     subscription = Subscription.objects.filter(store=request.user.store, status="active", current_period_end__gte=timezone.now()).first()
 
-    limit = subscription.tier.features.get("users", 3) if subscription else 3
-    if request.user.store.customuser_set.count() >= limit:
-        messages.error(request, f"Your plan limits you to {limit} users. Please upgrade.")
+    limit = subscription.effective_tier.features.get("users", 1) if subscription else 1
+    if limit != "unlimited" and request.user.store.customuser_set.count() >= limit:
+        messages.error(request, f"Your {subscription.effective_tier.display_name if subscription else 'current'} plan limits you to {limit} users. Please upgrade.")
         return redirect("users:index")
 
     if request.method == "POST":

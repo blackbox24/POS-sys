@@ -36,6 +36,16 @@ def inventory_list_view(request) -> HttpResponse:
 @permission_required("inventory.add_product", raise_exception=True)
 @check_subscription
 def add_product_view(request) -> HttpResponse:
+    from apps.billings.models import Subscription
+
+    # Quantitative Check: Limit number of products
+    subscription = Subscription.objects.filter(store=request.user.store, status="active", current_period_end__gte=timezone.now()).first()
+    max_products = subscription.effective_tier.features.get("max_products", 1000) if subscription else 1000
+
+    if max_products != "unlimited" and request.user.store.products.count() >= max_products:
+        messages.error(request, f"Your {subscription.effective_tier.display_name if subscription else 'current'} plan is limited to {max_products} products. Please upgrade to add more.")
+        return redirect("inventory:list")
+
     if request.method == "POST":
         form = ProductForm(request.POST)
         if form.is_valid():

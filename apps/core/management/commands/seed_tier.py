@@ -31,7 +31,6 @@ class Command(BaseCommand):
                     "credit_sales": False,
                     "excel_export": False,
                     "advanced_finance": False,
-                    "multi_location": False,
                     "support": "Email (48h)",
                 },
             },
@@ -57,7 +56,6 @@ class Command(BaseCommand):
                     "excel_export": True,
                     # Gated on Pro
                     "advanced_finance": False,
-                    "multi_location": False,
                     "support": "Priority Email & Chat (24h)",
                 },
             },
@@ -69,7 +67,7 @@ class Command(BaseCommand):
                 "sort_order": 3,
                 "description": "Full commercial ERP suite with multi-department budgeting, CapEx workflows, and asset registers.",
                 "features": {
-                    "users": 9999,
+                    "users": "unlimited",
                     "registers": "unlimited",
                     "max_products": "unlimited",
                     "inventory_management": True,
@@ -81,7 +79,6 @@ class Command(BaseCommand):
                     "credit_sales": True,
                     "excel_export": True,
                     "advanced_finance": True,
-                    "multi_location": True,
                     "custom_integrations": True,
                     "support": "Dedicated 24/7 Phone & MoMo Support",
                 },
