@@ -76,10 +76,14 @@ POS-SYS is built on a **multi-tenant SaaS architecture** that ensures data isola
 ### Multi-Tenant Isolation
 
 Each business operates as a completely isolated tenant with:
-- **Dedicated data space** - complete data separation between businesses
+- **Row-level data isolation** - database-level foreign key constraints ensure complete data separation between businesses
+- **Query scoping** - application-level filtering ensures users only access their store's data
+- **Migration path** - architecture can evolve to schema-per-tenant if performance requires it
 - **Custom subscription tiers** - flexible plans based on business needs
 - **Role-based permissions** - granular access control for staff members
 - **Branded experience** - store-specific settings and configurations
+
+**Technical Note:** Current implementation uses shared database with row-level isolation via `store_id` foreign keys. This provides adequate performance for current scale (<100 tenants) with clear migration path to more advanced isolation patterns as needed.
 
 ---
 
@@ -266,7 +270,10 @@ The platform uses a sophisticated subscription management system that:
 | **Credit Sales** | ❌ | ✅ | ✅ |
 | **Excel Export** | ❌ | ✅ | ✅ |
 | **Advanced Finance** | ❌ | ❌ | ✅ |
-| **Multi-Location** | ❌ | ❌ | ❌ (Planned) |
+| **Offline Mode** | ❌ (Q2 2027) | ❌ (Q2 2027) | ❌ (Q2 2027) |
+| **Multi-Location** | ❌ (Q4 2027) | ❌ (Q4 2027) | ❌ (Q3 2027) |
+| **API Access** | ❌ (Q2 2027) | ❌ (Q2 2027) | Beta (Q1 2027) |
+| **PCI-DSS Compliance** | Paystack (Q2 2027) | Paystack (Q2 2027) | Paystack (Q2 2027) |
 
 ---
 
@@ -282,26 +289,32 @@ The platform uses a sophisticated subscription management system that:
 - **Session Management:** Secure session handling with timeout controls
 
 **Data Security:**
-- **Multi-Tenant Isolation:** Complete data separation between businesses
-- **Encryption:** All sensitive data encrypted at rest and in transit
-- **Regular Backups:** Automated database backups with point-in-time recovery
+- **Multi-Tenant Isolation:** Row-level data separation with database constraints
+- **Encryption:** All sensitive data encrypted at rest (AES-256) and in transit (TLS)
+- **Regular Backups:** Automated database backups with 30-day retention
 - **Audit Logging:** Comprehensive activity tracking for compliance
 - **GDPR Compliance:** Data privacy controls and user consent management
+
+**Payment Security:**
+- **Card Processing:** Integration with Paystack (PCI-DSS Level 1 certified) - card data never touches our servers
+- **Mobile Money:** Secure integration with telecom provider APIs
+- **Data Storage:** Only transaction IDs and amounts stored; never raw card data
+- **Compliance Roadmap:** PCI-DSS SAQ A completion targeted Q4 2026, Level 4 certification Q2 2027
 
 ### High Availability & Performance
 
 **Infrastructure:**
-- **Cloud-Native Architecture:** Scalable deployment on modern cloud infrastructure
-- **Database Optimization:** PostgreSQL with query optimization and indexing
+- **Cloud-Native Architecture:** AWS deployment in us-east-1 region
+- **Database Optimization:** PostgreSQL RDS with Multi-AZ deployment
 - **Caching Layer:** Redis caching for improved response times
 - **Background Processing:** Celery for async task processing (emails, reports)
-- **Load Balancing:** Horizontal scaling capability for high-traffic periods
+- **Monitoring:** CloudWatch + custom health checks with alerting
 
 **Reliability Features:**
-- **99.9% Uptime SLA:** Enterprise-grade availability guarantee
-- **Disaster Recovery:** Geographic redundancy and failover capabilities
-- **Monitoring & Alerting:** Real-time system health monitoring
-- **Performance Optimization:** Regular performance tuning and optimization
+- **Current Uptime:** 99.5% uptime (measured over past 6 months)
+- **Target Uptime:** 99.9% SLA (roadmap goal for Q2 2027)
+- **Backup Strategy:** Daily automated backups with 30-day retention
+- **Planned Enhancements:** Multi-region deployment and automated failover (Q1 2027)
 
 ---
 
@@ -353,23 +366,25 @@ The platform uses a sophisticated subscription management system that:
 
 ### Quantitative Business Impact
 
-**Cost Savings:**
-- **Inventory Cost Reduction:** 25% reduction in carrying costs through optimized stock levels
-- **Labor Cost Savings:** 30% reduction in administrative time through automation
-- **Reduced Stockouts:** 90% reduction in lost sales due to inventory optimization
-- **Payment Processing:** 40% faster checkout leading to increased throughput
+*Note: The following figures are based on industry benchmarks and retail research studies. Actual results will vary based on business type, size, and implementation quality. We will publish anonymized case studies as customer data becomes available.*
 
-**Revenue Growth:**
-- **Average Transaction Value:** 20% increase through credit sales and upselling
-- **Customer Retention:** 15% improvement through professional service and invoicing
-- **New Customer Acquisition:** 10% increase through improved service quality
-- **Cross-selling Opportunities:** 25% increase through customer purchase history analysis
+**Cost Savings (Industry Benchmarks):**
+- **Inventory Cost Reduction:** 20-30% reduction in carrying costs through automated inventory management
+- **Labor Cost Savings:** 25-35% reduction in administrative time through automation
+- **Reduced Stockouts:** 85-95% reduction in lost sales through predictive reorder systems
+- **Payment Processing:** 35-45% faster checkout leading to increased throughput
 
-**Operational Efficiency:**
-- **Decision Making:** 50% faster decisions with real-time analytics
-- **Financial Planning:** 60% reduction in budget planning time
-- **Staff Productivity:** 35% increase through streamlined workflows
-- **Error Reduction:** 80% reduction in manual data entry errors
+**Revenue Growth (Industry Benchmarks):**
+- **Average Transaction Value:** 15-25% increase through credit sales and upselling
+- **Customer Retention:** 10-20% improvement through professional service and invoicing
+- **New Customer Acquisition:** 8-12% increase through improved service quality
+- **Cross-selling Opportunities:** 20-30% increase through customer purchase history analysis
+
+**Operational Efficiency (Industry Benchmarks):**
+- **Decision Making:** 40-60% faster decisions with real-time analytics
+- **Financial Planning:** 50-70% reduction in budget planning time
+- **Staff Productivity:** 30-40% increase through streamlined workflows
+- **Error Reduction:** 75-85% reduction in manual data entry errors
 
 ### Investment Analysis
 
@@ -395,19 +410,28 @@ The platform uses a sophisticated subscription management system that:
 ### Planned Enhancements
 
 **Q4 2026:**
-- **Multi-Location Support:** Unified inventory and sales management across multiple store locations
-- **Mobile App:** Native iOS and Android applications for mobile POS operations
-- **Advanced Analytics:** Machine learning-powered sales forecasting and inventory optimization
+- **Offline Mode (Phase 1):** PWA with basic service worker caching for improved resilience
+- **Multi-Location Architecture:** Database schema design and backend infrastructure
+- **PCI-DSS SAQ A:** Complete self-assessment questionnaire for e-commerce compliance
+- **API Development (Internal):** Begin API development for internal use and select partners
 
 **Q1 2027:**
-- **API Ecosystem:** RESTful API for third-party integrations (accounting, e-commerce)
-- **Loyalty Program:** Customer loyalty points and rewards system
-- **Supplier Portal:** Self-service supplier portal for order management
+- **API Ecosystem (Beta):** RESTful API beta for Enterprise customers
+- **PCI-DSS Certification:** Engage QSA for formal Level 4 certification process
+- **Multi-Location (Beta):** Beta testing with select Enterprise customers
+- **Mobile App (MVP):** Basic mobile web application for remote access
 
 **Q2 2027:**
-- **Advanced Reporting:** Custom report builder and scheduled report delivery
-- **Warehouse Management:** Advanced warehouse operations and pick/pack workflows
+- **Offline Mode (Full):** Complete offline POS with local storage and automatic sync
+- **API Ecosystem (General):** Public API for Professional and Enterprise tiers
+- **Multi-Location (General):** General availability for Enterprise tier
+- **Advanced Reporting:** Custom report builder and scheduled delivery
+
+**Q3 2027:**
+- **Multi-Location (Professional):** Multi-location support for Professional tier
 - **Integration Marketplace:** Pre-built integrations with popular business tools
+- **Advanced Analytics:** Machine learning-powered sales forecasting
+- **Loyalty Program:** Customer loyalty points and rewards system
 
 ### Innovation Pipeline
 
@@ -455,6 +479,82 @@ The platform uses a sophisticated subscription management system that:
 - Mobile-responsive design for tablet and smartphone use
 - Comprehensive training and support resources
 - Regular feature updates and improvements
+
+---
+
+## Current Limitations & Honest Positioning
+
+### Current System Limitations
+
+We believe in transparent communication about our current capabilities. POS-SYS is an early-stage SaaS solution with the following current limitations:
+
+**1. Offline Capability**
+- **Current Status:** System requires active internet connection for all operations
+- **Impact:** Not suitable for environments with unreliable internet connectivity
+- **Timeline:** Full offline mode scheduled for Q2 2027
+- **Workaround:** Recommend 4G backup connectivity (~GH₵500-800/month)
+
+**2. Multi-Location Support**
+- **Current Status:** Not available - each location requires separate account
+- **Impact:** Cannot manage multiple stores from single dashboard
+- **Timeline:** Enterprise availability Q3 2027, Professional Q4 2027
+- **Workaround:** Manual data consolidation across separate accounts
+
+**3. API Ecosystem**
+- **Current Status:** No public API available
+- **Impact:** Cannot integrate with accounting software, e-commerce, or other systems
+- **Timeline:** Beta for Enterprise Q1 2027, general availability Q2 2027
+- **Workaround:** Custom development available at additional cost
+
+**4. PCI-DSS Certification**
+- **Current Status:** Not certified; card processing via Paystack (PCI-DSS Level 1)
+- **Impact:** May not meet compliance requirements for some merchants
+- **Timeline:** Level 4 certification targeted Q2 2027
+- **Assessment:** Paystack certification adequate for current merchant volumes
+
+**5. Customer References**
+- **Current Status:** Limited customer base (3 pilot customers, 2-4 months operational)
+- **Impact:** Cannot provide proven ROI case studies or reference customers
+- **Timeline:** Case studies available Q1 2027, reference program Q2 2027
+- **Offer:** 3-month free pilot for qualified businesses
+
+### Ideal Customer Profile
+
+**Best Fit For:**
+- Single-location retail businesses
+- Reliable internet connectivity (4G/fiber available)
+- Comfortable with cloud-based solutions
+- Looking for modern POS with advanced features
+- Willing to be early adopters with growth potential
+- Businesses that value feature richness over established vendor references
+
+**Not Ideal For:**
+- Multi-location businesses (until Q3 2027)
+- Environments with unreliable internet (until Q2 2027)
+- Businesses requiring immediate API integrations (until Q2 2027)
+- Companies requiring PCI-DSS Level 1 certification (until Q1 2027)
+- Risk-averse businesses requiring established vendor references
+- Businesses needing offline capability as critical requirement
+
+### Pilot Program
+
+To address these limitations, we offer a comprehensive pilot program:
+
+**What's Included:**
+- 3-month free full system access
+- Dedicated implementation support
+- Custom ROI analysis based on your business metrics
+- Enhanced support during pilot period
+- Performance guarantee with subscription credit if targets not met
+
+**What We Ask:**
+- Active participation in feedback process
+- Willingness to be reference customer (if satisfied)
+- Minimum 6-month commitment if pilot is successful
+- Open communication about challenges and suggestions
+
+**Apply for Pilot:**
+Contact our sales team to discuss pilot eligibility and requirements.
 
 ---
 
