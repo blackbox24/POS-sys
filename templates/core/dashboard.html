@@ -1,146 +1,209 @@
 {% extends 'apps/adminbase.html' %}
 {% load static humanize %}
 
-{% block title %}Dashboard {% endblock %}
+{% block title %}Dashboard{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{% static 'core/css/dashboard.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="content-wrapper">
+<div class="content-wrapper clario-dashboard">
   <div class="container-xxl flex-grow-1 container-p-y">
-    <!-- Query/Filter Form -->
-
-    <div class="card mb-4">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-                <h5 class="mb-0">Reports Filter</h5>
-                <div class="btn-group">
-                    <a href="?period=today" class="btn btn-sm {% if current_period == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Today</a>
-                    <a href="?period=week" class="btn btn-sm {% if current_period == 'week' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Week</a>
-                    <a href="?period=month" class="btn btn-sm {% if current_period == 'month' %}btn-primary{% else %}btn-outline-secondary{% endif %}">This Month</a>
-                </div>
-                <form method="get" class="d-flex gap-2">
-                    <input type="date" name="start" class="form-control form-control-sm" value="{{ custom_start|default:'' }}" required>
-                    <span>to</span>
-                    <input type="date" name="end" class="form-control form-control-sm" value="{{ custom_end|default:'' }}" required>
-                    <button type="submit" name="period" value="custom" class="btn btn-sm btn-primary">Apply</button>
-                </form>
-            </div>
-            <p class="text-muted mt-3 mb-0">Showing data for: <strong>{{ period_label }}</strong></p>
-        </div>
-    </div>
-
-    <!-- Summary Cards -->
-    <div class="row">
-        {% for kpi in kpi_data %}
-        <div class="col-lg-3 col-md-6 col-12 mb-4">
-            {% if kpi.link %}<a href="{% url kpi.link %}" class="text-decoration-none">{% endif %}
-            <div class="card {% if kpi.link %}card-hover shadow-sm border-danger border-opacity-25{% endif %}">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <span class="badge {{ kpi.badge_class }} mb-2">{{ kpi.title }}</span>
-                            <h4 class="mb-0 text-nowrap" style="font-size: 1.25rem;">{{ kpi.value }}</h4>
-                            {% if kpi.link %}
-                                <small class="text-danger d-block mt-1"><i class="bx bx-chevron-right"></i> Review now</small>
-                            {% endif %}
-                        </div>
-                        <div class="avatar">
-                            <span class="avatar-initial rounded {{ kpi.icon_bg }}">
-                                <i class="bx {{ kpi.icon }} fs-3"></i>
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            {% if kpi.link %}</a>{% endif %}
-        </div>
-        {% endfor %}
-    </div>
-
-    <!-- Charts Row -->
-    <div class="row">
-      <div class="col-12 mb-4">
-        <div class="card">
-          <div class="card-header"><h5 class="mb-0">Transactions Per Period</h5></div>
-          <div class="card-body">
-            <canvas id="transactionChart" height="100"></canvas>
-          </div>
-        </div>
+    <header class="dashboard-heading">
+      <div>
+        <p class="dashboard-eyebrow">STORE OVERVIEW</p>
+        <h1>Dashboard</h1>
+        <p class="dashboard-intro">A clear view of sales, activity, and stock for {{ request.user.store.name }}.</p>
       </div>
-    </div>
-
-    <!-- Profit & Loss Section -->
-    <div class="row">
-        <div class="col-12 mb-4">
-            <div class="card">
-                <div class="card-header"><h5 class="mb-0">Profit & Loss (Summary)</h5></div>
-                <div class="card-body">
-                    <div class="row text-center">
-                        <div class="col-md-4"><h6>Revenue</h6><h4 class="text-nowrap" style="font-size: 1.25rem;">GHS {{ total_revenue }}</h4></div>
-                        <div class="col-md-4"><h6>Cost of Goods</h6><h4 class="text-nowrap" style="font-size: 1.25rem;">GHS {{ total_cogs }}</h4></div>
-                        <div class="col-md-4"><h6>Gross Profit</h6><h4 class="text-success text-nowrap" style="font-size: 1.25rem;">GHS {{ gross_profit }}</h4></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Recent Transactions -->
-    <div class="row">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-header">
-            <h5 class="mb-0">Recent Transactions</h5>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>TXN ID</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Recorded By</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for txn in recent_transactions %}
-                <tr>
-                  <td>{{ txn.created_at|date:"Y-m-d H:i" }}</td>
-                  <td>#{{ txn.id }}</td>
-                  <td>GHS {{ txn.total_amount }}</td>
-                  <td><span class="badge bg-label-primary">{{ txn.get_payment_method_display }}</span></td>
-                  <td>{{ txn.cashier.get_full_name }}</td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="5" class="text-center">No transactions recorded</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div class="dashboard-period-badge">
+        <i class="bx bx-calendar" aria-hidden="true"></i>
+        <span>{{ period_label }}</span>
       </div>
-    </div>
+    </header>
 
+    <section class="card dashboard-filter" aria-labelledby="dashboard-filter-title">
+      <div class="dashboard-filter-heading">
+        <div>
+          <p class="dashboard-eyebrow">REPORTING PERIOD</p>
+          <h2 id="dashboard-filter-title">Choose a date range</h2>
+        </div>
+        <p class="dashboard-filter-summary">Showing <strong>{{ period_label }}</strong></p>
+      </div>
+      <div class="dashboard-filter-controls">
+        <nav class="dashboard-period-links" aria-label="Quick date filters">
+          <a href="?period=today" class="{% if current_period == 'today' %}is-active{% endif %}"{% if current_period == 'today' %} aria-current="date"{% endif %}>Today</a>
+          <a href="?period=week" class="{% if current_period == 'week' %}is-active{% endif %}"{% if current_period == 'week' %} aria-current="date"{% endif %}>Last 7 days</a>
+          <a href="?period=month" class="{% if current_period == 'month' %}is-active{% endif %}"{% if current_period == 'month' %} aria-current="date"{% endif %}>This month</a>
+        </nav>
+        <form method="get" class="dashboard-date-form">
+          <input type="hidden" name="period" value="custom">
+          <label>
+            <span>From</span>
+            <input type="date" name="start" class="form-control" value="{{ custom_start|default:'' }}" required>
+          </label>
+          <label>
+            <span>To</span>
+            <input type="date" name="end" class="form-control" value="{{ custom_end|default:'' }}" required>
+          </label>
+          <button type="submit" class="btn btn-primary">
+            <i class="bx bx-filter-alt" aria-hidden="true"></i>
+            <span>Apply dates</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <section class="row g-3 g-xl-4 dashboard-kpis" aria-label="Key business metrics">
+      {% for kpi in kpi_data %}
+      <div class="col-12 col-sm-6 col-xl-3">
+        {% if kpi.link %}<a href="{% url kpi.link %}" class="dashboard-kpi-link" aria-label="{{ kpi.title }}: {{ kpi.value }}. Review inventory.">{% endif %}
+        <article class="card dashboard-kpi">
+          <div class="dashboard-kpi-top">
+            <span class="dashboard-kpi-icon {{ kpi.icon_bg }}"><i class="bx {{ kpi.icon }}" aria-hidden="true"></i></span>
+            {% if kpi.link %}<span class="dashboard-kpi-action">Review <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></span>{% endif %}
+          </div>
+          <p class="dashboard-kpi-title">{{ kpi.title }}</p>
+          <p class="dashboard-kpi-value">{{ kpi.value }}</p>
+          <p class="dashboard-kpi-caption">{% if kpi.link %}Items to check{% else %}{{ period_label }}{% endif %}</p>
+        </article>
+        {% if kpi.link %}</a>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="row g-3 g-xl-4 dashboard-insights" aria-label="Sales and financial summary">
+      <div class="col-12 col-xl-8">
+        <article class="card dashboard-panel h-100">
+          <div class="dashboard-panel-heading">
+            <div>
+              <p class="dashboard-eyebrow">SALES ACTIVITY</p>
+              <h2>Transactions over time</h2>
+            </div>
+            <span class="dashboard-panel-icon"><i class="bx bx-line-chart" aria-hidden="true"></i></span>
+          </div>
+          <div class="dashboard-chart">
+            {% if has_chart_data %}
+            <canvas id="transactionChart" role="img" aria-label="Transactions per day"></canvas>
+            {{ chart_labels|json_script:"transaction-chart-labels" }}
+            {{ chart_data|json_script:"transaction-chart-data" }}
+            {% else %}
+            <div class="dashboard-empty-chart">
+              <span class="dashboard-empty-icon"><i class="bx bx-bar-chart-alt-2" aria-hidden="true"></i></span>
+              <p class="dashboard-empty-title">No transactions for this period</p>
+              <p>Try a different date range to see your activity.</p>
+            </div>
+            {% endif %}
+          </div>
+        </article>
+      </div>
+      <div class="col-12 col-xl-4">
+        <article class="card dashboard-panel dashboard-profit h-100">
+          <div class="dashboard-panel-heading">
+            <div>
+              <p class="dashboard-eyebrow">FINANCIAL SUMMARY</p>
+              <h2>Profit &amp; loss</h2>
+            </div>
+            <span class="dashboard-panel-icon"><i class="bx bx-wallet" aria-hidden="true"></i></span>
+          </div>
+          <div class="dashboard-financial-list">
+            <div class="dashboard-financial-row">
+              <span>Revenue</span>
+              <strong>GHS {{ total_revenue }}</strong>
+            </div>
+            <div class="dashboard-financial-row">
+              <span>Cost of goods</span>
+              <strong>GHS {{ total_cogs }}</strong>
+            </div>
+            <div class="dashboard-financial-row dashboard-gross-profit">
+              <span>Gross profit</span>
+              <strong>GHS {{ gross_profit }}</strong>
+            </div>
+          </div>
+          <p class="dashboard-financial-note">For {{ period_label|lower }}</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card dashboard-panel dashboard-recent" aria-labelledby="recent-transactions-title">
+      <div class="dashboard-panel-heading">
+        <div>
+          <p class="dashboard-eyebrow">RECENT ACTIVITY</p>
+          <h2 id="recent-transactions-title">Recent transactions</h2>
+        </div>
+        <span class="dashboard-latest-label">Latest 5</span>
+      </div>
+      <div class="table-responsive dashboard-table-responsive">
+        <table class="table dashboard-table mb-0">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Transaction</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Payment method</th>
+              <th scope="col">Recorded by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for txn in recent_transactions %}
+            <tr>
+              <td data-label="Date">{{ txn.created_at|date:"M j, Y - H:i" }}</td>
+              <td data-label="Transaction"><span class="dashboard-transaction-id">#{{ txn.id }}</span></td>
+              <td data-label="Amount"><strong>GHS {{ txn.total_amount|floatformat:2 }}</strong></td>
+              <td data-label="Payment method"><span class="dashboard-payment-method">{{ txn.get_payment_method_display }}</span></td>
+              <td data-label="Recorded by">{{ txn.cashier.get_full_name|default:txn.cashier.email|default:"Staff member" }}</td>
+            </tr>
+            {% empty %}
+            <tr class="dashboard-empty-row">
+              <td colspan="5">
+                <span class="dashboard-empty-icon"><i class="bx bx-receipt" aria-hidden="true"></i></span>
+                <strong>No transactions yet</strong>
+                <span>Completed sales will appear here.</span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+{% if has_chart_data %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    const ctx = document.getElementById('transactionChart').getContext('2d');
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: {{ chart_labels|safe }},
-            datasets: [{
-                label: 'Transactions',
-                data: {{ chart_data|safe }},
-                borderColor: 'rgb(75, 192, 192)',
-                tension: 0.1
-            }]
-        },
-        options: { responsive: true }
-    });
+  const labels = JSON.parse(document.getElementById("transaction-chart-labels").textContent);
+  const data = JSON.parse(document.getElementById("transaction-chart-data").textContent);
+  const chartCanvas = document.getElementById("transactionChart");
+
+  new Chart(chartCanvas, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Transactions",
+        data,
+        borderColor: "#287a3f",
+        backgroundColor: "rgba(40, 122, 63, 0.1)",
+        pointBackgroundColor: "#287a3f",
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        tension: 0.32,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, ticks: { precision: 0 } }
+      }
+    }
+  });
 </script>
+{% endif %}
 {% endblock %}

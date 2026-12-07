@@ -1,4 +1,3 @@
-import json
 from datetime import datetime, timedelta
 
 from django.contrib.auth.decorators import login_required
@@ -38,7 +37,7 @@ def dashboard(request) -> HttpResponse:
         period_label = "Today"
     elif period == "week":
         start = now - timedelta(days=7)
-        period_label = "This Week"
+        period_label = "Last 7 days"
     elif period == "custom" and start_date and end_date:
         start = datetime.strptime(start_date, "%Y-%m-%d")
         end = datetime.strptime(end_date, "%Y-%m-%d")
@@ -89,8 +88,9 @@ def dashboard(request) -> HttpResponse:
         "total_revenue": f"{total_sales:,.2f}",
         "total_cogs": f"{cogs:,.2f}",
         "gross_profit": f"{gross_profit:,.2f}",
-        "chart_labels": json.dumps(labels),
-        "chart_data": json.dumps(data),
+        "has_chart_data": bool(data),
+        "chart_labels": labels,
+        "chart_data": data,
     }
     return render(request, template_name, context)
 
