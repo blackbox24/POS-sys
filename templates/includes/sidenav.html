@@ -1,8 +1,8 @@
 {% load static %}
-<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme" style="box-shadow: 2px 0 10px rgba(0,0,0,0.05); border-right: 1px solid #e2e8f0;">
-    <div class="app-brand demo" style="padding: 1.5rem 1rem; height: auto;">
+<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
+    <div class="app-brand demo" style="padding: 1rem; height: auto;">
         <a href="{% url 'core:dashboard' %}" class="app-brand-link">
-            <img src="{% static 'images/logo.png' %}" alt="Logo" style="height: 70px; width: auto; object-fit: contain;">
+            {% include "includes/clario_brand.html" %}
         </a>
 
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
@@ -10,7 +10,7 @@
         </a>
     </div>
 
-    <div class="menu-divider mt-0" style="border-color: #e2e8f0;"></div>
+    <div class="menu-divider mt-0"></div>
 
     <ul class="menu-inner py-2">
         <!-- Dashboard -->

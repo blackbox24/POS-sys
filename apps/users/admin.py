@@ -161,7 +161,7 @@ class CustomUserAdmin(BaseUserAdmin):
 
             # Context for the welcome template
             context = {
-                "site_name": "POS System",
+                "site_name": "Clario",
                 "username": obj.display_name,
                 "email": obj.email,
                 "temporary_password": password,
@@ -174,7 +174,7 @@ class CustomUserAdmin(BaseUserAdmin):
             text_content = render_to_string("account/welcome_user.txt", context)
 
             # Send HTML email
-            subject = "Welcome to POS System - Your Account Credentials"
+            subject = "Welcome to Clario - Your Account Credentials"
             email = EmailMultiAlternatives(subject, text_content, settings.DEFAULT_FROM_EMAIL, [obj.email])
             email.attach_alternative(html_content, "text/html")
             email.send()

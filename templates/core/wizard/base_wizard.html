@@ -4,26 +4,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registration | POS-SYS</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <title>Get started | Clario Business Suite</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'brand/clario-mark.svg' %}">
+    {% include "includes/clario_theme.html" %}
     <style>
         :root {
-            --primary: #0066ff;
-            --primary-hover: #0052cc;
-            --primary-light: #e6f0ff;
-            --bg-main: #f8fafc;
-            --text-main: #0f172a;
-            --text-muted: #475569;
-            --border-color: #e2e8f0;
+            --primary: var(--clario-primary);
+            --primary-hover: var(--clario-primary-hover);
+            --primary-light: var(--clario-primary-soft);
+            --bg-main: var(--clario-canvas);
+            --text-main: var(--clario-ink);
+            --text-muted: var(--clario-muted);
+            --border-color: var(--clario-border);
         }
-        * { box-sizing: border-box; font-family: 'Outfit', sans-serif; margin: 0; padding: 0; }
+        * { box-sizing: border-box; font-family: var(--clario-font); margin: 0; padding: 0; }
         body { background-color: var(--bg-main); color: var(--text-main); display: flex; flex-direction: column; min-height: 100vh; }
         
-        .header { background: white; padding: 1rem 2rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
-        .logo-img { height: 40px; }
+        .header { background: white; padding: 0.7rem 5%; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
         
         .wizard-container { flex: 1; display: flex; justify-content: center; align-items: center; padding: 2rem; }
-        .wizard-card { background: white; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); width: 100%; max-width: 600px; padding: 2.5rem; }
+        .wizard-card { background: white; border: 1px solid var(--border-color); border-radius: 16px; box-shadow: 0 12px 35px rgba(34,54,38,0.08); width: 100%; max-width: 600px; padding: 2.5rem; }
         
         .wizard-progress { display: flex; justify-content: space-between; margin-bottom: 2.5rem; position: relative; }
         .wizard-progress::before { content: ''; position: absolute; top: 15px; left: 0; width: 100%; height: 2px; background: var(--border-color); z-index: 1; }
@@ -40,7 +40,7 @@
         .form-group { margin-bottom: 1.5rem; }
         .form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
         .form-control { width: 100%; padding: 0.8rem 1rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 1rem; transition: border-color 0.2s; }
-        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(40,122,63,0.12); }
         
         .btn-primary { background: var(--primary); color: white; border: none; padding: 0.8rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; font-size: 1rem; transition: background 0.2s; }
         .btn-primary:hover { background: var(--primary-hover); }
@@ -91,8 +91,8 @@
 </head>
 <body>
     <header class="header">
-        <a href="{% url 'core:index' %}">
-            <img src="{% static 'images/logo.png' %}" alt="POS-SYS Logo" class="logo-img">
+        <a href="{% url 'core:index' %}" aria-label="Clario home">
+            {% include "includes/clario_brand.html" %}
         </a>
         <a href="{% url 'account_login' %}" style="text-decoration: none; font-weight: 600; color: var(--primary);">Log In</a>
     </header>

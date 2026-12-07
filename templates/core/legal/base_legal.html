@@ -4,21 +4,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block page_title %}Legal{% endblock %} | POS-SYS</title>
-    <link rel="icon" href="{% static 'images/favicon/favicon.ico' %}" type="image/x-icon">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <title>{% block page_title %}Legal{% endblock %} | Clario Business Suite</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'brand/clario-mark.svg' %}">
+    {% include "includes/clario_theme.html" %}
     <style>
         :root {
-            --primary: #0066ff;
-            --primary-light: #e6f0ff;
-            --bg-main: #f8fafc;
-            --text-main: #0f172a;
-            --text-muted: #475569;
-            --border-color: #e2e8f0;
+            --primary: var(--clario-primary);
+            --primary-light: var(--clario-primary-soft);
+            --bg-main: var(--clario-canvas);
+            --text-main: var(--clario-ink);
+            --text-muted: var(--clario-muted);
+            --border-color: var(--clario-border);
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; }
-        body { background: var(--bg-main); color: var(--text-main); -webkit-font-smoothing: antialiased; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--clario-font); }
+        body { background: var(--bg-main); color: var(--text-main); font-size: 16px; -webkit-font-smoothing: antialiased; }
 
         /* ── Navbar ── */
         .site-header {
@@ -29,7 +28,6 @@
             padding: 1rem 5%;
             display: flex; justify-content: space-between; align-items: center;
         }
-        .logo-img { height: 50px; object-fit: contain; }
         .header-links { display: flex; gap: 1.5rem; align-items: center; }
         .header-links a { text-decoration: none; color: var(--text-muted); font-weight: 600; transition: color 0.2s; }
         .header-links a:hover { color: var(--primary); }
@@ -123,14 +121,19 @@
             .legal-layout { grid-template-columns: 1fr; }
             .toc { display: none; }
             .legal-hero h1 { font-size: 1.75rem; }
+            .site-header { padding: 0.7rem 4%; gap: 0.75rem; }
+            .header-links { gap: 0.55rem; }
+            .header-links > a:first-child { display: none; }
+            .btn-back { padding: 0.5rem 0.8rem; font-size: 0.8rem; white-space: nowrap; }
+            .legal-layout { padding: 2rem 5%; }
         }
     </style>
 </head>
 <body>
 
 <header class="site-header">
-    <a href="{% url 'core:index' %}">
-        <img src="{% static 'images/logo.png' %}" alt="POS-SYS Logo" class="logo-img">
+    <a href="{% url 'core:index' %}" aria-label="Clario home">
+        {% include "includes/clario_brand.html" %}
     </a>
     <div class="header-links">
         <a href="{% url 'core:index' %}#contact">Contact</a>
@@ -158,7 +161,7 @@
 </div>
 
 <footer class="legal-footer">
-    <p>&copy; 2026 POS-SYS Inc. All rights reserved. &nbsp;|&nbsp;
+    <p>&copy; 2026 POS-SYS Inc. · Clario Business Suite &nbsp;|&nbsp;
         <a href="{% url 'core:privacy_policy' %}">Privacy Policy</a> &nbsp;|&nbsp;
         <a href="{% url 'core:terms_of_service' %}">Terms of Service</a>
     </p>
