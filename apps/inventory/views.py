@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, cast
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Count, F, Q
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -21,13 +21,19 @@ if TYPE_CHECKING:
 @permission_required("inventory.view_product", raise_exception=True)
 def inventory_list_view(request) -> HttpResponse:
     products = Product.objects.filter(store=request.user.store)
-    low_stock_count = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).count()
+    product_counts = products.aggregate(
+        total=Count("pk"),
+        low_stock=Count("pk", filter=Q(stock_quantity__lte=F("reorder_level"))),
+        out_of_stock=Count("pk", filter=Q(stock_quantity=0)),
+    )
     template_name = "inventory/list.html"
     context = {
         "section": "inventory",
         "subsection": "product",
         "products": products,
-        "low_stock_count": low_stock_count,
+        "total_product_count": product_counts["total"],
+        "low_stock_count": product_counts["low_stock"],
+        "out_of_stock_count": product_counts["out_of_stock"],
     }
     return render(request, template_name, context)
 
@@ -173,7 +179,9 @@ def purchase_detail_view(request, pk: int) -> HttpResponse:
 @login_required
 @permission_required("inventory.view_product", raise_exception=True)
 def low_stock_list_view(request) -> HttpResponse:
-    products = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).order_by("stock_quantity")
+    store = request.user.store
+    store_products = Product.objects.filter(store=store)
+    products = store_products.filter(stock_quantity__lte=F("reorder_level")).order_by("stock_quantity")
     low_stock_count = products.count()
     out_of_stock_count = products.filter(stock_quantity=0).count()
     template_name = "inventory/list.html"
@@ -184,5 +192,6 @@ def low_stock_list_view(request) -> HttpResponse:
         "is_low_stock": True,
         "low_stock_count": low_stock_count,
         "out_of_stock_count": out_of_stock_count,
+        "total_product_count": store_products.count(),
     }
     return render(request, template_name, context)

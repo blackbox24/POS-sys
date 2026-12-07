@@ -36,6 +36,112 @@ class InventoryTests(TestCase):
         response = self.client.get(reverse("inventory:list"))
         self.assertEqual(response.status_code, 403)
 
+    def test_regular_inventory_shows_empty_state_when_no_products_exist(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("inventory:list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_product_count"], 0)
+        self.assertEqual(response.context["low_stock_count"], 0)
+        self.assertEqual(response.context["out_of_stock_count"], 0)
+        self.assertContains(response, "No products added yet")
+        self.assertContains(response, "Add first product")
+        self.assertNotContains(response, 'id="productTable"')
+
+    def test_regular_inventory_shows_scoped_stock_counts(self):
+        Product.objects.create(
+            name="Healthy product",
+            store=self.store,
+            stock_quantity=12,
+            reorder_level=5,
+        )
+        Product.objects.create(
+            name="Low product",
+            store=self.store,
+            stock_quantity=2,
+            reorder_level=5,
+        )
+        Product.objects.create(
+            name="Out product",
+            store=self.store,
+            stock_quantity=0,
+            reorder_level=5,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("inventory:list"))
+
+        self.assertEqual(response.context["total_product_count"], 3)
+        self.assertEqual(response.context["low_stock_count"], 2)
+        self.assertEqual(response.context["out_of_stock_count"], 1)
+        self.assertContains(response, 'id="productTable"')
+        self.assertContains(response, "Healthy product")
+        self.assertContains(response, "Low product")
+        self.assertContains(response, "Out product")
+
+    def test_low_stock_page_shows_empty_inventory_guidance(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("inventory:list_low_stock"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["low_stock_count"], 0)
+        self.assertEqual(response.context["total_product_count"], 0)
+        self.assertContains(response, "No products in inventory yet")
+        self.assertContains(response, "Add first product")
+        self.assertNotContains(response, "Critical Stock")
+        self.assertNotContains(response, 'id="productTable"')
+
+    def test_low_stock_page_confirms_when_inventory_is_healthy(self):
+        Product.objects.create(
+            name="Healthy product",
+            store=self.store,
+            stock_quantity=12,
+            reorder_level=5,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("inventory:list_low_stock"))
+
+        self.assertEqual(response.context["low_stock_count"], 0)
+        self.assertEqual(response.context["total_product_count"], 1)
+        self.assertContains(response, "You're all caught up")
+        self.assertContains(response, "Your only product is above its reorder point.")
+        self.assertContains(response, "No products need restocking")
+
+    def test_low_stock_page_distinguishes_healthy_and_restock_products(self):
+        healthy_product = Product.objects.create(
+            name="Healthy product",
+            store=self.store,
+            stock_quantity=12,
+            reorder_level=5,
+        )
+        out_product = Product.objects.create(
+            name="Out product",
+            store=self.store,
+            stock_quantity=0,
+            reorder_level=5,
+        )
+        low_product = Product.objects.create(
+            name="Low product",
+            store=self.store,
+            stock_quantity=2,
+            reorder_level=5,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("inventory:list_low_stock"))
+
+        self.assertEqual(response.context["total_product_count"], 3)
+        self.assertEqual(response.context["low_stock_count"], 2)
+        self.assertEqual(response.context["out_of_stock_count"], 1)
+        self.assertContains(response, "1 product out of stock")
+        self.assertContains(response, out_product.name)
+        self.assertContains(response, low_product.name)
+        self.assertNotContains(response, healthy_product.name)
+        self.assertContains(response, 'id="productTable"')
+
     def test_add_product_view_subscription_constraint(self):
         # Remove subscription for this specific test case
         Subscription.objects.all().delete()
