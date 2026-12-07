@@ -1,0 +1,57 @@
+{% extends "core/wizard/base_wizard.html" %}
+
+{% block content %}
+<div class="wizard-progress">
+    <div class="step completed"><div class="step-circle">✓</div><div class="step-label">Store</div></div>
+    <div class="step active"><div class="step-circle">2</div><div class="step-label">Profile</div></div>
+    <div class="step"><div class="step-circle">3</div><div class="step-label">Plan</div></div>
+    <div class="step"><div class="step-circle">4</div><div class="step-label">Complete</div></div>
+</div>
+
+<h1>Admin Profile</h1>
+<p class="subtitle">Set up the primary administrator account.</p>
+
+<form method="POST">
+    {% csrf_token %}
+    <div class="name-row">
+        <div class="form-group">
+            <label class="form-label">First Name</label>
+            <input type="text" name="first_name" class="form-control" placeholder="John" value="{{ data.first_name|default:'' }}" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Last Name</label>
+            <input type="text" name="last_name" class="form-control" placeholder="Doe" value="{{ data.last_name|default:'' }}" required>
+        </div>
+    </div>
+    
+    <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" name="email" class="form-control" placeholder="john@example.com" value="{{ data.email|default:'' }}" required>
+    </div>
+    
+    <div class="form-group">
+        <label class="form-label" for="admin-password">Password</label>
+        <div class="password-input-wrap">
+            <input type="password" id="admin-password" name="password" class="form-control" placeholder="Enter your password" autocomplete="new-password" required>
+            <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" aria-controls="admin-password">
+                <svg data-eye-hidden aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3l18 18"></path>
+                    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
+                    <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.9"></path>
+                    <path d="M6.6 6.6C3.6 8.5 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4.1-.8"></path>
+                </svg>
+                <svg data-eye-visible aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden>
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+            </button>
+        </div>
+        <small style="color: var(--text-muted); margin-top: 0.5rem; display: block;">You will use this to log into the portal.</small>
+    </div>
+    
+    <div class="actions">
+        <a href="{% url 'core:wizard_store' %}" class="btn-secondary">Back</a>
+        <button type="submit" class="btn-primary">Next Step</button>
+    </div>
+</form>
+{% endblock %}

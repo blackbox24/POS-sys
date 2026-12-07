@@ -7,6 +7,7 @@
 __pycache__
 statics/
 static/
+!apps/core/static/
 .ruff_cache/
 .pytest_cache/
 .mypy_cache/

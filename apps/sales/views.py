@@ -1,4 +1,5 @@
 import decimal
+import io
 
 import pandas as pd
 from django.contrib import messages
@@ -10,7 +11,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils import timezone  # Import timezone utilities
-from weasyprint import HTML
+from weasyprint import HTML  # type: ignore
 
 from apps.sales.forms import SaleForm, SaleItemFormSet
 from apps.sales.models import Customer, Sale, SaleItem
@@ -18,6 +19,8 @@ from utils.decorators import check_feature, check_subscription
 
 
 @login_required
+@check_subscription
+@check_feature("pdf_invoices")
 @permission_required("sales.view_sale", raise_exception=True)
 def generate_invoice_pdf(request, sale_id, template_type="a4"):
     sale = get_object_or_404(Sale, pk=sale_id, store=request.user.store)
@@ -34,6 +37,8 @@ def generate_invoice_pdf(request, sale_id, template_type="a4"):
 
 
 @login_required
+@check_subscription
+@check_feature("pdf_invoices")
 @permission_required("sales.view_sale", raise_exception=True)
 def send_invoice_email(request, sale_id):
     sale = get_object_or_404(Sale, pk=sale_id, store=request.user.store)
@@ -125,9 +130,12 @@ def export_sales_view(request) -> HttpResponse:
         )
     df = pd.DataFrame(data)
 
-    response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    buffer = io.BytesIO()
+    df.to_excel(buffer, index=False)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer.read(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response["Content-Disposition"] = 'attachment; filename="sales_data.xlsx"'
-    df.to_excel(response, index=False)
     return response
 
 
@@ -152,6 +160,13 @@ def add_sale_view(request) -> HttpResponse:
                 sale.store = request.user.store
                 sale.cashier = request.user
                 sale.customer = customer
+
+                if sale.payment_method == "credit":
+                    subscription = request.user.store.subscription.filter(status="active", current_period_end__gte=timezone.now()).first()
+                    if not subscription or not subscription.effective_tier.features.get("credit_sales", False):
+                        messages.error(request, "Credit sales require a Professional or Enterprise plan. Please upgrade.")
+                        return render(request, "sales/add.html", {"section": "sales", "subsection": "sale", "form": form, "formset": formset})
+
                 sale.total_amount = 0
                 sale.save()
 
@@ -219,6 +234,8 @@ def customer_list_view(request) -> HttpResponse:
 
 
 @login_required
+@check_subscription
+@check_feature("credit_sales")
 @permission_required("sales.change_sale", raise_exception=True)
 def settle_credit_view(request, pk: int) -> HttpResponse:
     sale = get_object_or_404(Sale, pk=pk, store=request.user.store)

@@ -63,3 +63,29 @@ class BillingTests(TestCase):
 
         response = self.client.get(reverse("billings:payment_history"))
         self.assertEqual(response.status_code, 200)
+
+    def test_switch_tier_creates_subscription_when_none_exists(self):
+        perm = Permission.objects.get(codename="change_subscription")
+        self.user.user_permissions.add(perm)
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse("billings:switch_tier", args=[self.tier.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("billings:subscription"))
+
+        subscription = Subscription.objects.get(store=self.store)
+        self.assertEqual(subscription.tier, self.tier)
+        self.assertEqual(subscription.status, "active")
+        self.assertTrue(subscription.is_active)
+
+    def test_switch_tier_without_store_does_not_crash(self):
+        self.user.store = None
+        self.user.save(update_fields=["store"])
+        perm = Permission.objects.get(codename="change_subscription")
+        self.user.user_permissions.add(perm)
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse("billings:switch_tier", args=[self.tier.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("billings:subscription"))
+        self.assertFalse(Subscription.objects.exists())

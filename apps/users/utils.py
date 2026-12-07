@@ -1,6 +1,22 @@
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+
+from .models import CustomUser as User
+
+
+def _sync_user_group(user: User):
+    role_group_mapping = {
+        "admin": "admin",
+        "manager": "manager",
+        "cashier": "cashier",
+    }
+    group_name = role_group_mapping.get(user.role.lower())
+    if group_name:
+        group, _ = Group.objects.get_or_create(name=group_name)
+        user.groups.clear()
+        user.groups.add(group)
 
 
 def send_welcome_email(user, password):

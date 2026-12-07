@@ -1,0 +1,23 @@
+{% extends "core/wizard/base_wizard.html" %}
+
+{% block content %}
+<div style="text-align: center; padding: 2rem 0;">
+    <div style="font-size: 4rem; margin-bottom: 1rem;">👋</div>
+    <h1>Welcome to Clario</h1>
+    <p class="subtitle" style="font-size: 1.1rem; max-width: 400px; margin: 0 auto 2.5rem;">
+        Set up sales, inventory, and financial management for your business in a few quick steps.
+    </p>
+    
+    <div style="text-align: left; background: var(--bg-main); padding: 1.5rem; border-radius: 12px; margin-bottom: 2.5rem;">
+        <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--text-main);">What to expect:</h3>
+        <ul style="list-style: none; color: var(--text-muted); font-size: 0.95rem;">
+            <li style="margin-bottom: 0.5rem;">🏬 Provide your store details</li>
+            <li style="margin-bottom: 0.5rem;">👤 Create your administrator account</li>
+            <li style="margin-bottom: 0.5rem;">💳 Select a plan that fits your needs</li>
+            <li>✅ Get payment instructions to activate</li>
+        </ul>
+    </div>
+    
+    <a href="{% url 'core:wizard_store' %}" class="btn-primary" style="text-decoration: none; display: block; width: 100%;">Get Started</a>
+</div>
+{% endblock %}

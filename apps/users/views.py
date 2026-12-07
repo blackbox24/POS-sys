@@ -2,7 +2,6 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.contrib.auth.models import Group
 from django.http import HttpRequest
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -18,7 +17,7 @@ from utils.decorators import check_subscription
 from .forms import ProfileForm, StoreForm, UserForm
 from .models import CustomUser as User
 from .models import Profile
-from .utils import send_password_reset_email, send_welcome_email
+from .utils import _sync_user_group, send_password_reset_email, send_welcome_email
 
 logger = logging.getLogger(__name__)
 
@@ -81,19 +80,6 @@ def index(request) -> HttpResponse:
     return render(request, template_name, context)
 
 
-def _sync_user_group(user: User):
-    role_group_mapping = {
-        "admin": "admin",
-        "manager": "manager",
-        "cashier": "cashier",
-    }
-    group_name = role_group_mapping.get(user.role.lower())
-    if group_name:
-        group, _ = Group.objects.get_or_create(name=group_name)
-        user.groups.clear()
-        user.groups.add(group)
-
-
 @login_required
 @permission_required("users.add_customuser", raise_exception=True)
 @check_subscription
@@ -101,9 +87,9 @@ def add_user_view(request) -> HttpResponse:
     # Quantitative Check: Limit number of users
     subscription = Subscription.objects.filter(store=request.user.store, status="active", current_period_end__gte=timezone.now()).first()
 
-    limit = subscription.tier.features.get("users", 3) if subscription else 3
-    if request.user.store.customuser_set.count() >= limit:
-        messages.error(request, f"Your plan limits you to {limit} users. Please upgrade.")
+    limit = subscription.effective_tier.features.get("users", 1) if subscription else 1
+    if limit != "unlimited" and request.user.store.customuser_set.count() >= limit:
+        messages.error(request, f"Your {subscription.effective_tier.display_name if subscription else 'current'} plan limits you to {limit} users. Please upgrade.")
         return redirect("users:index")
 
     if request.method == "POST":

@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING, cast
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
@@ -11,13 +13,22 @@ from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
 from apps.inventory.models import Product, Purchase
 from utils.decorators import check_subscription
 
+if TYPE_CHECKING:
+    from django import forms
+
 
 @login_required
 @permission_required("inventory.view_product", raise_exception=True)
 def inventory_list_view(request) -> HttpResponse:
     products = Product.objects.filter(store=request.user.store)
+    low_stock_count = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).count()
     template_name = "inventory/list.html"
-    context = {"section": "inventory", "subsection": "product", "products": products}
+    context = {
+        "section": "inventory",
+        "subsection": "product",
+        "products": products,
+        "low_stock_count": low_stock_count,
+    }
     return render(request, template_name, context)
 
 
@@ -25,6 +36,16 @@ def inventory_list_view(request) -> HttpResponse:
 @permission_required("inventory.add_product", raise_exception=True)
 @check_subscription
 def add_product_view(request) -> HttpResponse:
+    from apps.billings.models import Subscription
+
+    # Quantitative Check: Limit number of products
+    subscription = Subscription.objects.filter(store=request.user.store, status="active", current_period_end__gte=timezone.now()).first()
+    max_products = subscription.effective_tier.features.get("max_products", 1000) if subscription else 1000
+
+    if max_products != "unlimited" and request.user.store.products.count() >= max_products:
+        messages.error(request, f"Your {subscription.effective_tier.display_name if subscription else 'current'} plan is limited to {max_products} products. Please upgrade to add more.")
+        return redirect("inventory:list")
+
     if request.method == "POST":
         form = ProductForm(request.POST)
         if form.is_valid():
@@ -123,7 +144,7 @@ def add_purchase_view(request) -> HttpResponse:
     else:
         form = PurchaseForm(has_advanced_finance=has_advanced_finance)
         if has_advanced_finance:
-            form.fields["budget"].queryset = Budget.objects.filter(department__store=request.user.store)
+            cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
         formset = PurchaseItemFormSet()
 
     template_name = "inventory/add_purchase.html"
@@ -152,7 +173,16 @@ def purchase_detail_view(request, pk: int) -> HttpResponse:
 @login_required
 @permission_required("inventory.view_product", raise_exception=True)
 def low_stock_list_view(request) -> HttpResponse:
-    products = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level"))
+    products = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).order_by("stock_quantity")
+    low_stock_count = products.count()
+    out_of_stock_count = products.filter(stock_quantity=0).count()
     template_name = "inventory/list.html"
-    context = {"section": "inventory", "subsection": "product", "products": products, "is_low_stock": True}
+    context = {
+        "section": "inventory",
+        "subsection": "low_stock",
+        "products": products,
+        "is_low_stock": True,
+        "low_stock_count": low_stock_count,
+        "out_of_stock_count": out_of_stock_count,
+    }
     return render(request, template_name, context)

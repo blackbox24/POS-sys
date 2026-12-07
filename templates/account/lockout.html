@@ -1,5 +1,4 @@
 {% extends "apps/adminbase.html" %}
-{% load static %}
 {% load tz %}
 
 {% block title %}Account Locked{% endblock %}
@@ -9,11 +8,11 @@
     <div class="bg-white p-8 rounded-lg shadow-lg max-w-md w-full text-center">
 
         <!-- Lock Icon -->
-        <span class="app-brand-logo demo">
-                    <span class="text-primary">
-                      <img  src="{% static 'img/favicon/favicon.svg' %}" height="20px" width="170px" alt="" />
-                    </span>
-                  </span>
+        <div class="d-flex justify-content-center mb-4">
+            <a href="{% url 'core:index' %}" aria-label="Clario home">
+                {% include "includes/clario_brand.html" %}
+            </a>
+        </div>
 
         <!-- Header -->
         <h1 class="text-2xl font-bold text-gray-800 mb-4">Account Locked</h1>
@@ -41,9 +40,7 @@
             <p class="text-sm text-gray-500 mb-4">Contact support if this is an error.</p>
         {% endif %}
         <a href="{% if is_locked %}{% url 'core:index' %}{% else %}{% url 'account_login' %}{% endif %}"
-           class="inline-block bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700
-                  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50
-                  transition duration-200">
+           class="btn btn-primary px-6 py-2">
             {% if is_locked %}Back to Home{% else %}Log In Now{% endif %}
         </a>
     </div>

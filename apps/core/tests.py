@@ -1,7 +1,50 @@
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.billings.models import ManualPaymentDetails, Payment, TierConfig
 from apps.users.models import CustomUser, Store
+
+
+class WizardPaymentInstructionsTests(TestCase):
+    def setUp(self):
+        self.store = Store.objects.create(name="Test Store", address="123 St", phone="12345678901")
+        self.user = CustomUser.objects.create_user(email="test@test.com", password="password", store=self.store)
+        self.tier = TierConfig.objects.create(tier_name="basic", display_name="Basic")
+        self.payment = Payment.objects.create(
+            store=self.store,
+            tier=self.tier,
+            amount="100.00",
+            method="manual",
+            status="pending",
+        )
+        self.client.force_login(self.user)
+        self.url = reverse("core:wizard_instructions", args=[self.payment.pk])
+
+    def test_payment_details_are_loaded_from_admin_managed_configuration(self):
+        ManualPaymentDetails.objects.create(
+            method_name="Mobile Money",
+            provider_name="Example Network",
+            recipient_name="Clario Payments",
+            recipient_account="0240000000",
+            instructions="Use your store name as the reference.",
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mobile Money")
+        self.assertContains(response, "Example Network")
+        self.assertContains(response, "0240000000")
+        self.assertContains(response, "Use your store name as the reference.")
+        self.assertNotContains(response, "Example Bank")
+
+    def test_missing_payment_details_are_not_replaced_with_sample_values(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Payment instructions are not configured")
+        self.assertNotContains(response, "0123456789")
+        self.assertNotContains(response, 'name="proof"')
 
 
 class CoreDashboardTests(TestCase):

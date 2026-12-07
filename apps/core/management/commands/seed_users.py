@@ -1,11 +1,13 @@
 # management/commands/setup_initial_data.py
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
-
-# from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
+from apps.billings.models import Subscription, TierConfig
 from apps.inventory.models import Category
 from apps.users.models import Store
 
@@ -137,6 +139,9 @@ class Command(BaseCommand):
                     self.create_stores(store_data)
                 self.create_users(groups)
 
+            # 5. Give seeded stores a usable plan so POS/inventory are not gated
+            self.create_subscriptions()
+
         self.stdout.write(self.style.SUCCESS("Initial setup completed successfully!"))
 
     def create_stores(self, store_data):
@@ -176,7 +181,7 @@ class Command(BaseCommand):
                     for group_name in group_list:
                         if group_name in groups:
                             groups[group_name].permissions.add(perm)
-                            self.stdout.write(self.style.SUCCESS(f"✓ {codename} → {group_name}"))
+                            self.stdout.write(self.style.SUCCESS(f"OK {codename} -> {group_name}"))
                 except Permission.DoesNotExist:
                     self.stdout.write(self.style.ERROR(f"Permission {app_label}.{codename} does not exist!"))
 
@@ -217,12 +222,59 @@ class Command(BaseCommand):
         ]
 
         for data in users_data:
-            if User.objects.filter(email=data["email"]).exists():
-                self.stdout.write(self.style.WARNING(f"User {data['email']} exists"))
-                continue
             store = Store.objects.get(name=data["store"]) if data.get("store") is not None else None
+            role = data["group"] if data["group"] in {"admin", "manager", "cashier"} else "admin"
+            existing = User.objects.filter(email=data["email"]).first()
+            if existing:
+                if existing.role != role:
+                    existing.role = role
+                    existing.save(update_fields=["role"])
+                    self.stdout.write(self.style.SUCCESS(f"Synced role for {data['email']} -> {role}"))
+                else:
+                    self.stdout.write(self.style.WARNING(f"User {data['email']} exists"))
+                continue
             user = User.objects.create_user(  # pyright: ignore[reportAttributeAccessIssue]
-                email=data["email"], password=data["password"], is_staff=data.get("staff", True), is_superuser=data.get("super", False), store=store
+                email=data["email"],
+                password=data["password"],
+                is_staff=data.get("staff", False),
+                is_superuser=data.get("super", False),
+                store=store,
+                role=role,
             )
             user.groups.add(groups[data["group"]])
-            self.stdout.write(self.style.SUCCESS(f"Created {data['email']} → {data['group']}"))
+            self.stdout.write(self.style.SUCCESS(f"Created {data['email']} -> {data['group']}"))
+
+    def create_subscriptions(self) -> None:
+        store_tiers = {"store_1": "enterprise", "store_2": "professional"}
+        now = timezone.now()
+        period_end = now + timedelta(days=30)
+
+        for store_name, tier_name in store_tiers.items():
+            store = Store.objects.filter(name=store_name).first()
+            if not store:
+                continue
+
+            tier = TierConfig.objects.filter(tier_name=tier_name).first()
+            if not tier:
+                self.stdout.write(self.style.ERROR(f"Tier '{tier_name}' is missing. Run: python manage.py seed_tier"))
+                continue
+
+            subscription = Subscription.objects.filter(store=store).first()
+            if subscription is None:
+                Subscription.objects.create(
+                    store=store,
+                    tier=tier,
+                    status="active",
+                    current_period_start=now,
+                    current_period_end=period_end,
+                )
+                self.stdout.write(self.style.SUCCESS(f"Activated {tier.display_name} for {store.name}"))
+                continue
+
+            if not subscription.is_active:
+                subscription.tier = tier
+                subscription.scheduled_tier = None
+                subscription.activate(days=30)
+                self.stdout.write(self.style.SUCCESS(f"Reactivated {tier.display_name} for {store.name}"))
+            else:
+                self.stdout.write(self.style.WARNING(f"{store.name} already has an active {subscription.tier.display_name} plan"))

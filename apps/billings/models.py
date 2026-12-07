@@ -64,6 +64,31 @@ class TierConfig(models.Model):
         return self.display_name
 
 
+class ManualPaymentDetails(models.Model):
+    method_name = models.CharField(
+        max_length=60,
+        help_text="Payment method shown to customers, such as Bank transfer or Mobile Money.",
+    )
+    provider_name = models.CharField(
+        max_length=120,
+        help_text="Bank or mobile money provider.",
+    )
+    recipient_name = models.CharField(max_length=150)
+    recipient_account = models.CharField(
+        max_length=80,
+        help_text="Bank account number or mobile money number.",
+    )
+    instructions = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Manual payment details"
+        verbose_name_plural = "Manual payment details"
+
+    def __str__(self):
+        return f"{self.method_name} - {self.provider_name}"
+
+
 class Payment(models.Model):
     """
     Records every payment attempt (Paystack, USSD, or Manual).

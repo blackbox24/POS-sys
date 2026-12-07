@@ -46,7 +46,7 @@ THIRD_PARTY_APPS = [
 ]
 
 SITE_ID = 1
-SITE_NAME = config("SITE_NAME", cast=str, default="cloudpos")
+SITE_NAME = config("SITE_NAME", cast=str, default="Clario")
 # Custom apps
 CUSTOM_APPS = [
     # Add your custom apps here
@@ -95,6 +95,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "utils.context_processors.low_stock_processor",
+                "utils.context_processors.subscription_tier_processor",
             ],
         },
     },
@@ -183,7 +184,6 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = config("STATIC_ROOT", default=os.path.join(BASE_DIR, "static"))
-STATICFILES_DIRS = [BASE_DIR / "statics"]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = config("MEDIA_ROOT", default=os.path.join(BASE_DIR, "media"))
@@ -204,13 +204,6 @@ CACHES = {
         "TIMEOUT": 300,  # Expire keys after 5 minutes (None = never expire)
     },
 }
-
-CELERY_BROKER_URL = config("REDIS_URL", default=f"redis://{REDIS_HOST}:{REDIS_PORT}/0")
-CELERY_RESULT_BACKEND = config("REDIS_URL", default=f"redis://{REDIS_HOST}:{REDIS_PORT}/0")
-CELERY_ACCEPT_CONTENT = ["json"]
-CELERY_TASK_SERIALIZER = "json"
-CELERY_RESULT_SERIALIZER = "json"
-CELERY_TIMEZONE = "UTC"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

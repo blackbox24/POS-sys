@@ -1,0 +1,162 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+    :root {
+        color-scheme: light;
+        --clario-primary: #287a3f;
+        --clario-primary-hover: #216735;
+        --clario-primary-soft: #eaf4ec;
+        --clario-accent: #d6f06c;
+        --clario-ink: #202a24;
+        --clario-muted: #637067;
+        --clario-border: #e1e8e1;
+        --clario-canvas: #f5f7f5;
+        --clario-surface: #fff;
+        --clario-font: "Inter", "Segoe UI", Arial, sans-serif;
+        --bs-primary: var(--clario-primary);
+        --bs-primary-rgb: 40, 122, 63;
+        --bs-success: var(--clario-primary);
+        --bs-success-rgb: 40, 122, 63;
+        --bs-link-color: var(--clario-primary);
+        --bs-link-hover-color: var(--clario-primary-hover);
+        --bs-body-color: var(--clario-ink);
+        --bs-body-bg: var(--clario-canvas);
+        --bs-body-font-family: var(--clario-font);
+        --bs-border-color: var(--clario-border);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+        background: var(--clario-canvas);
+        color: var(--clario-ink);
+        font-family: var(--clario-font);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+    }
+    body, button, input, select, textarea { font-family: var(--clario-font); }
+    h1, h2, h3, h4, h5, h6 { color: var(--clario-ink); font-weight: 700; letter-spacing: -0.025em; }
+    a { color: var(--clario-primary); }
+    a:hover { color: var(--clario-primary-hover); }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+        outline: 3px solid rgba(40, 122, 63, 0.28);
+        outline-offset: 2px;
+    }
+
+    .clario-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        color: var(--clario-ink) !important;
+        font-family: var(--clario-font);
+        font-size: 1.15rem;
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 1;
+        text-decoration: none !important;
+        white-space: nowrap;
+    }
+    .clario-brand-mark { display: block; width: 40px; height: 40px; flex: 0 0 auto; }
+    .clario-brand-name { color: inherit; }
+
+    .btn {
+        min-height: 42px;
+        border-radius: 9px;
+        font-weight: 600;
+        transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .btn-primary, .bg-primary {
+        background-color: var(--clario-primary) !important;
+        border-color: var(--clario-primary) !important;
+    }
+    .btn-primary:hover, .btn-primary:focus, .bg-primary:hover {
+        background-color: var(--clario-primary-hover) !important;
+        border-color: var(--clario-primary-hover) !important;
+    }
+    .btn-outline-primary {
+        color: var(--clario-primary) !important;
+        border-color: var(--clario-primary) !important;
+    }
+    .btn-outline-primary:hover { background: var(--clario-primary-soft) !important; color: var(--clario-primary-hover) !important; }
+    .text-primary { color: var(--clario-primary) !important; }
+    .text-success { color: var(--clario-primary) !important; }
+    .bg-label-primary { background: var(--clario-primary-soft) !important; color: var(--clario-primary) !important; }
+
+    .card {
+        border: 1px solid var(--clario-border);
+        border-radius: 14px;
+        background: var(--clario-surface);
+        box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045);
+    }
+    .card-header {
+        border-bottom-color: var(--clario-border);
+        background: transparent;
+        color: var(--clario-ink);
+    }
+    .card-hover { transition: transform 0.22s ease, box-shadow 0.22s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(34, 54, 38, 0.1); }
+
+    .form-control, .form-select, .input-group-text {
+        min-height: 44px;
+        border-color: var(--clario-border);
+        border-radius: 8px;
+        color: var(--clario-ink);
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: var(--clario-primary);
+        box-shadow: 0 0 0 3px rgba(40, 122, 63, 0.12);
+    }
+    .form-check-input:checked { background-color: var(--clario-primary); border-color: var(--clario-primary); }
+
+    .table { --bs-table-color: var(--clario-ink); --bs-table-border-color: var(--clario-border); }
+    .table thead th {
+        background: #f7f9f7;
+        color: var(--clario-muted);
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.045em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+    .table-responsive { border-radius: 10px; -webkit-overflow-scrolling: touch; }
+
+    .layout-wrapper, .layout-page, .content-wrapper { background: var(--clario-canvas); }
+    .layout-page { min-width: 0; }
+    .guest-page { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 1.25rem; }
+    #layout-navbar {
+        border: 1px solid var(--clario-border);
+        border-radius: 12px;
+        box-shadow: 0 4px 14px rgba(34, 54, 38, 0.045);
+    }
+    #layout-menu {
+        background: var(--clario-surface);
+        border-color: var(--clario-border) !important;
+    }
+    #layout-menu .menu-item .menu-link {
+        min-height: 42px;
+        color: var(--clario-muted);
+        transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    #layout-menu .menu-item .menu-link:hover,
+    #layout-menu .menu-item.active > .menu-link {
+        background: var(--clario-primary-soft) !important;
+        color: var(--clario-primary) !important;
+    }
+    #layout-menu .menu-item.active .menu-icon { color: var(--clario-primary) !important; }
+    #layout-menu .menu-header-text { color: #849087; font-weight: 700; }
+
+    @media (max-width: 767.98px) {
+        .content-wrapper .container-xxl.container-p-y { padding: 1rem 0.9rem 1.5rem !important; }
+        .layout-navbar.container-xxl { width: auto; margin: 0 0.75rem; }
+        .card-body { padding: 1rem; }
+        .table-responsive { margin-inline: -0.25rem; }
+        .guest-page { padding: 0.9rem; }
+    }
+    @media (max-width: 380px) {
+        .clario-brand { gap: 0.5rem; font-size: 1.05rem; }
+        .clario-brand-mark { width: 36px; height: 36px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+</style>

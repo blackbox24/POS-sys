@@ -1,0 +1,169 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get started | Clario Business Suite</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'brand/clario-mark.svg' %}">
+    {% include "includes/clario_theme.html" %}
+    <style>
+        :root {
+            --primary: var(--clario-primary);
+            --primary-hover: var(--clario-primary-hover);
+            --primary-light: var(--clario-primary-soft);
+            --bg-main: var(--clario-canvas);
+            --text-main: var(--clario-ink);
+            --text-muted: var(--clario-muted);
+            --border-color: var(--clario-border);
+        }
+        * { box-sizing: border-box; font-family: var(--clario-font); margin: 0; padding: 0; }
+        body { background-color: var(--bg-main); color: var(--text-main); display: flex; flex-direction: column; min-height: 100vh; }
+        
+        .header { background: white; padding: 0.7rem 5%; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        
+        .wizard-container { flex: 1; display: flex; justify-content: center; align-items: center; padding: 2rem; }
+        .wizard-card { background: white; border: 1px solid var(--border-color); border-radius: 16px; box-shadow: 0 12px 35px rgba(34,54,38,0.08); width: 100%; max-width: 600px; padding: 2.5rem; }
+        
+        .wizard-progress { display: flex; justify-content: space-between; margin-bottom: 2.5rem; position: relative; }
+        .wizard-progress::before { content: ''; position: absolute; top: 15px; left: 0; width: 100%; height: 2px; background: var(--border-color); z-index: 1; }
+        .step { position: relative; z-index: 2; text-align: center; background: white; padding: 0 10px; }
+        .step-circle { width: 32px; height: 32px; border-radius: 50%; background: var(--border-color); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; margin: 0 auto 0.5rem; }
+        .step.active .step-circle { background: var(--primary); }
+        .step.completed .step-circle { background: #10b981; }
+        .step-label { font-size: 0.875rem; color: var(--text-muted); font-weight: 600; }
+        .step.active .step-label { color: var(--primary); }
+        
+        h1 { font-size: 1.75rem; margin-bottom: 0.5rem; text-align: center; }
+        p.subtitle { text-align: center; color: var(--text-muted); margin-bottom: 2rem; }
+        
+        .form-group { margin-bottom: 1.5rem; }
+        .form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+        .form-control { width: 100%; padding: 0.8rem 1rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 1rem; transition: border-color 0.2s; }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(40,122,63,0.12); }
+        .password-input-wrap { position: relative; }
+        .password-input-wrap .form-control { padding-right: 3.25rem; }
+        .password-toggle {
+            position: absolute;
+            top: 50%;
+            right: 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.5rem;
+            height: 2.5rem;
+            padding: 0;
+            transform: translateY(-50%);
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .password-toggle:hover { background: var(--primary-light); color: var(--primary); }
+        .password-toggle:focus-visible { outline: 3px solid rgba(40,122,63,0.3); outline-offset: 2px; }
+        .password-toggle svg { width: 1.25rem; height: 1.25rem; }
+        .password-toggle svg:not([hidden]) { display: block; }
+        .password-toggle svg[hidden] { display: none; }
+        
+        .btn-primary { background: var(--primary); color: white; border: none; padding: 0.8rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; font-size: 1rem; transition: background 0.2s; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: white; color: var(--text-main); border: 1px solid var(--border-color); padding: 0.8rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
+        .btn-secondary:hover { background: var(--bg-main); }
+        
+        .actions { display: flex; gap: 1rem; margin-top: 2rem; }
+        .actions > * { flex: 1; }
+        
+        .messages { margin-bottom: 1.5rem; }
+        .alert { padding: 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+        .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
+        
+        /* Plan Cards */
+        .plan-grid { display: grid; gap: 1rem; margin-bottom: 2rem; }
+        .plan-card { border: 2px solid var(--border-color); border-radius: 12px; padding: 1.5rem; cursor: pointer; transition: all 0.2s; position: relative; }
+        .plan-card:hover { border-color: var(--primary-light); }
+        .plan-card.selected { border-color: var(--primary); background: var(--primary-light); }
+        .plan-price { font-size: 1.5rem; font-weight: 800; margin: 0.5rem 0; }
+        .plan-card input[type="radio"] { position: absolute; opacity: 0; }
+
+        /* Name row helper */
+        .name-row { display: flex; gap: 1rem; }
+        .name-row .form-group { flex: 1; }
+
+        /* ── Responsive ── */
+        @media (max-width: 600px) {
+            .wizard-container { padding: 1rem; align-items: flex-start; padding-top: 1.5rem; }
+            .wizard-card { padding: 1.5rem 1.2rem; border-radius: 12px; }
+            h1 { font-size: 1.4rem; }
+            /* Stack name fields vertically */
+            .name-row { flex-direction: column; gap: 0; }
+            /* Shrink step labels on small screens */
+            .step-label { font-size: 0.7rem; }
+            .step-circle { width: 26px; height: 26px; font-size: 0.8rem; }
+            .wizard-progress { gap: 0; }
+            .actions { flex-direction: column-reverse; }
+        }
+
+        @media (max-width: 380px) {
+            /* On very small screens hide step labels entirely */
+            .step-label { display: none; }
+            .wizard-progress::before { top: 13px; }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header class="header">
+        <a href="{% url 'core:index' %}" aria-label="Clario home">
+            {% include "includes/clario_brand.html" %}
+        </a>
+        <a href="{% url 'account_login' %}" style="text-decoration: none; font-weight: 600; color: var(--primary);">Log In</a>
+    </header>
+    
+    <main class="wizard-container">
+        <div class="wizard-card">
+            {% if messages %}
+            <div class="messages">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+    
+    <script>
+        // Select plan card logic
+        document.querySelectorAll('.plan-card').forEach(card => {
+            card.addEventListener('click', function() {
+                document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected'));
+                this.classList.add('selected');
+                this.querySelector('input[type="radio"]').checked = true;
+            });
+        });
+
+        document.querySelectorAll('.password-toggle').forEach(button => {
+            const input = button.closest('.password-input-wrap').querySelector('input');
+            const hiddenIcon = button.querySelector('[data-eye-hidden]');
+            const visibleIcon = button.querySelector('[data-eye-visible]');
+
+            button.addEventListener('click', () => {
+                const showPassword = input.type === 'password';
+                input.type = showPassword ? 'text' : 'password';
+                button.setAttribute('aria-pressed', String(showPassword));
+                button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+                if (showPassword) {
+                    hiddenIcon.setAttribute('hidden', '');
+                    visibleIcon.removeAttribute('hidden');
+                } else {
+                    hiddenIcon.removeAttribute('hidden');
+                    visibleIcon.setAttribute('hidden', '');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
