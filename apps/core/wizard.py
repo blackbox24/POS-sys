@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.billings.models import ManualPaymentDetails, Payment, Subscription, TierConfig
@@ -86,16 +87,9 @@ def wizard_plan(request):
         _sync_user_group(user)
         Profile.objects.create(user=user)
 
-        # Create Pending Subscription
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        now = timezone.now()
-        Subscription.objects.create(store=store, tier=tier, status="trialing", current_period_start=now, current_period_end=now + timedelta(days=30))
-
-        # Create Payment (Debit)
+        # Create the pending payment and subscription; the paid period starts on confirmation.
         payment = Payment.objects.create(store=store, tier=tier, amount=tier.price_monthly, method="manual", status="pending", currency=tier.currency)
+        Subscription.objects.create(store=store, tier=tier, status="pending_payment")
 
         # Clean session
         del request.session["wizard_data"]
@@ -108,13 +102,18 @@ def wizard_plan(request):
     return render(request, "core/wizard/step4_plan.html", {"tiers": tiers})
 
 
-def wizard_instructions(request, payment_id):
+@login_required
+def wizard_instructions(request, payment_id, setup_flow=True):
     payment = get_object_or_404(Payment, id=payment_id, store=request.user.store)
 
     if request.method == "POST" and "proof" in request.FILES:
+        if payment.status != "pending":
+            messages.error(request, "This payment is no longer awaiting proof of payment.")
+            return redirect(request.path)
+
         payment.proof_of_payment = request.FILES["proof"]
         payment.status = "manual_review"
-        payment.save()
+        payment.save(update_fields=["proof_of_payment", "status"])
         messages.success(request, "Proof of payment uploaded successfully. Our team will review it shortly.")
         return redirect("core:dashboard")
 
@@ -124,5 +123,7 @@ def wizard_instructions(request, payment_id):
         {
             "payment": payment,
             "manual_payment_details": ManualPaymentDetails.objects.first(),
+            "setup_flow": setup_flow,
+            "billing_payment_flow": not setup_flow,
         },
     )

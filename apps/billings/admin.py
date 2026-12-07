@@ -1,7 +1,5 @@
-from datetime import timedelta
-
 from django.contrib import admin, messages
-from django.utils import timezone
+from django.db import transaction
 from django.utils.html import format_html
 
 from .models import ManualPaymentDetails, Payment, Subscription, TierConfig
@@ -60,7 +58,7 @@ class PaymentAdmin(admin.ModelAdmin):
     )
     list_filter = ("status", "method", "currency", "created_at")
     search_fields = ("user__email", "paystack_reference", "admin_note")
-    readonly_fields = ("created_at", "paid_at", "paystack_reference")
+    readonly_fields = ("status", "created_at", "paid_at", "paystack_reference")
     autocomplete_fields = ("tier",)
     actions = ("approve_manual_payments", "reject_manual_payments")
 
@@ -94,19 +92,13 @@ class PaymentAdmin(admin.ModelAdmin):
     def approve_manual_payments(self, request, queryset):
         count = 0
         for payment in queryset.filter(status="manual_review"):
-            payment.mark_as_success()
-
-            Subscription.objects.update_or_create(
-                store=payment.store,
-                defaults={
-                    "tier": payment.tier,
-                    "status": "active",
-                    "current_period_start": timezone.now(),
-                    "current_period_end": timezone.now() + timedelta(days=30),
-                    "activated_by_payment": payment,
-                },
-            )
-            # Keep user.tier in sync
+            with transaction.atomic():
+                payment.mark_as_success()
+                subscription, _ = Subscription.objects.get_or_create(
+                    store=payment.store,
+                    defaults={"tier": payment.tier, "status": "pending_payment"},
+                )
+                subscription.activate(payment=payment)
             count += 1
 
         self.message_user(
@@ -138,7 +130,14 @@ class SubscriptionAdmin(admin.ModelAdmin):
     )
     list_filter = ("status", "tier")
     # search_fields = ("store__",)
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = (
+        "status",
+        "current_period_start",
+        "current_period_end",
+        "activated_by_payment",
+        "created_at",
+        "updated_at",
+    )
     autocomplete_fields = ("tier", "activated_by_payment")
 
     @admin.display(description="Currently Active", boolean=True)

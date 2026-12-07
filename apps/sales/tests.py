@@ -16,18 +16,8 @@ class SalesTests(TestCase):
         self.user = CustomUser.objects.create_user(email="test@test.com", password="password", store=self.store)
 
         # Create subscription with PDF invoices feature enabled
-        self.tier = TierConfig.objects.create(
-            tier_name="professional",
-            display_name="Professional",
-            features={"pdf_invoices": True}
-        )
-        Subscription.objects.create(
-            store=self.store,
-            tier=self.tier,
-            status="active",
-            current_period_start="2026-01-01",
-            current_period_end="2026-12-31"
-        )
+        self.tier = TierConfig.objects.create(tier_name="professional", display_name="Professional", features={"pdf_invoices": True})
+        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start="2026-01-01", current_period_end="2026-12-31")
 
         # Assign necessary permissions to user for viewing sales
         perm_view = Permission.objects.get(codename="view_sale")

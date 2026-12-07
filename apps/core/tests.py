@@ -47,6 +47,38 @@ class WizardPaymentInstructionsTests(TestCase):
         self.assertNotContains(response, "0123456789")
         self.assertNotContains(response, 'name="proof"')
 
+    def test_billing_payment_instructions_do_not_claim_setup_is_complete(self):
+        response = self.client.get(reverse("core:payment_instructions", args=[self.payment.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Complete your payment")
+        self.assertNotContains(response, "Account created")
+        self.assertContains(response, "Go to dashboard")
+
+    def test_plan_signup_has_no_subscription_period_before_payment(self):
+        session = self.client.session
+        session["wizard_data"] = {
+            "store": {"name": "New Store", "address": "123 St", "phone": "12345678902"},
+            "user": {
+                "first_name": "New",
+                "last_name": "Owner",
+                "email": "new-owner@test.com",
+                "password": "safe-test-password",
+            },
+        }
+        session.save()
+
+        response = self.client.post(reverse("core:wizard_plan"), {"tier_id": self.tier.pk})
+
+        self.assertEqual(response.status_code, 302)
+        store = Store.objects.get(name="New Store")
+        subscription = store.subscription.get()
+        payment = store.payments.get()
+        self.assertEqual(subscription.status, "pending_payment")
+        self.assertIsNone(subscription.current_period_start)
+        self.assertIsNone(subscription.current_period_end)
+        self.assertEqual(payment.status, "pending")
+
 
 class CoreDashboardTests(TestCase):
     def setUp(self):

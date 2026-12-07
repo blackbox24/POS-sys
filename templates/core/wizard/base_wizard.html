@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Get started | Clario Business Suite</title>
+    <title>{% block title %}Get started | Clario Business Suite{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="{% static 'brand/clario-mark.svg' %}">
     {% include "includes/clario_theme.html" %}
     <style>
@@ -118,7 +118,11 @@
         <a href="{% url 'core:index' %}" aria-label="Clario home">
             {% include "includes/clario_brand.html" %}
         </a>
+        {% if billing_payment_flow %}
+        <a href="{% url 'core:dashboard' %}" style="text-decoration: none; font-weight: 600; color: var(--primary);">Go to dashboard</a>
+        {% else %}
         <a href="{% url 'account_login' %}" style="text-decoration: none; font-weight: 600; color: var(--primary);">Log In</a>
+        {% endif %}
     </header>
     
     <main class="wizard-container">

@@ -1,4 +1,5 @@
 from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import Client, TestCase
@@ -20,15 +21,9 @@ class UserManagementTests(TestCase):
         self.tier = TierConfig.objects.create(
             tier_name="basic",
             display_name="Basic",
-            features={"users": 5}  # Allow 5 users for testing
+            features={"users": 5},  # Allow 5 users for testing
         )
-        Subscription.objects.create(
-            store=self.store,
-            tier=self.tier,
-            status="active",
-            current_period_start=timezone.now(),
-            current_period_end=timezone.now() + timedelta(days=365)
-        )
+        Subscription.objects.create(store=self.store, tier=self.tier, status="active", current_period_start=timezone.now(), current_period_end=timezone.now() + timedelta(days=365))
 
         # Add permissions
         add_perm = Permission.objects.get(codename="add_customuser")

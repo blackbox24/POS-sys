@@ -448,30 +448,30 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_BROWSER_XSS_FILTER = True
-X_FRAME_OPTIONS = 'DENY'
+X_FRAME_OPTIONS = "DENY"
 
 # Database security
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('POSTGRES_DB'),
-        'USER': os.environ.get('POSTGRES_USER'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD'),
-        'HOST': os.environ.get('POSTGRES_HOST'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-        'CONN_MAX_AGE': 600,
-        'OPTIONS': {
-            'sslmode': 'require',
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("POSTGRES_DB"),
+        "USER": os.environ.get("POSTGRES_USER"),
+        "PASSWORD": os.environ.get("POSTGRES_PASSWORD"),
+        "HOST": os.environ.get("POSTGRES_HOST"),
+        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+        "CONN_MAX_AGE": 600,
+        "OPTIONS": {
+            "sslmode": "require",
         },
     }
 }
 
 # Email security
-EMAIL_HOST = os.environ.get('EMAIL_HOST')
-EMAIL_PORT = os.environ.get('EMAIL_PORT', '587')
+EMAIL_HOST = os.environ.get("EMAIL_HOST")
+EMAIL_PORT = os.environ.get("EMAIL_PORT", "587")
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD')
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
 ```
 
 ### 2. Server Security
@@ -589,7 +589,7 @@ import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 
 sentry_sdk.init(
-    dsn=os.environ.get('SENTRY_DSN'),
+    dsn=os.environ.get("SENTRY_DSN"),
     integrations=[DjangoIntegration()],
     traces_sample_rate=0.1,
     profiles_sample_rate=0.1,
@@ -600,11 +600,11 @@ sentry_sdk.init(
 
 ```python
 # config/settings/production.py
-INSTALLED_APPS += ['django_prometheus']
+INSTALLED_APPS += ["django_prometheus"]
 
 # urls.py
 urlpatterns += [
-    path('', include('django_prometheus.urls')),
+    path("", include("django_prometheus.urls")),
 ]
 ```
 
@@ -630,40 +630,40 @@ apt install iotop
 ```python
 # config/settings/production.py
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'verbose': {
-            'format': '{levelname} {asctime} {module} {message}',
-            'style': '{',
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "{levelname} {asctime} {module} {message}",
+            "style": "{",
         },
-        'simple': {
-            'format': '{levelname} {message}',
-            'style': '{',
-        },
-    },
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
-        },
-        'file': {
-            'class': 'logging.handlers.RotatingFileHandler',
-            'filename': '/var/log/pos-sys/app.log',
-            'maxBytes': 1024 * 1024 * 10,  # 10MB
-            'backupCount': 5,
-            'formatter': 'verbose',
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
         },
     },
-    'root': {
-        'handlers': ['console', 'file'],
-        'level': 'INFO',
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+        "file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": "/var/log/pos-sys/app.log",
+            "maxBytes": 1024 * 1024 * 10,  # 10MB
+            "backupCount": 5,
+            "formatter": "verbose",
+        },
     },
-    'loggers': {
-        'django': {
-            'handlers': ['console', 'file'],
-            'level': 'INFO',
-            'propagate': True,
+    "root": {
+        "handlers": ["console", "file"],
+        "level": "INFO",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console", "file"],
+            "level": "INFO",
+            "propagate": True,
         },
     },
 }
@@ -899,30 +899,31 @@ dependencies = [
 from django.http import JsonResponse
 from django.db import connections
 
+
 def health_check(request):
     health_status = {
-        'status': 'healthy',
-        'database': 'connected',
-        'redis': 'connected',
+        "status": "healthy",
+        "database": "connected",
+        "redis": "connected",
     }
-    
+
     # Check database
     try:
-        db_conn = connections['default']
+        db_conn = connections["default"]
         db_conn.cursor()
     except Exception as e:
-        health_status['database'] = f'error: {str(e)}'
-        health_status['status'] = 'unhealthy'
-    
+        health_status["database"] = f"error: {str(e)}"
+        health_status["status"] = "unhealthy"
+
     # Check Redis
     try:
-        redis_client = redis.Redis.from_url(os.environ.get('REDIS_URL'))
+        redis_client = redis.Redis.from_url(os.environ.get("REDIS_URL"))
         redis_client.ping()
     except Exception as e:
-        health_status['redis'] = f'error: {str(e)}'
-        health_status['status'] = 'unhealthy'
-    
-    status_code = 200 if health_status['status'] == 'healthy' else 503
+        health_status["redis"] = f"error: {str(e)}"
+        health_status["status"] = "unhealthy"
+
+    status_code = 200 if health_status["status"] == "healthy" else 503
     return JsonResponse(health_status, status=status_code)
 ```
 

@@ -1,78 +1,608 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
 {% block title %}Subscription{% endblock %}
 
+{% block styles %}
+<style>
+    .billing-page {
+        max-width: 1280px;
+        margin-inline: auto;
+    }
+
+    .billing-page-heading {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .billing-eyebrow,
+    .billing-label {
+        margin: 0;
+        color: var(--clario-muted);
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+    }
+
+    .billing-page-heading h1 {
+        margin: 0.25rem 0 0.35rem;
+        font-size: clamp(1.55rem, 3vw, 2rem);
+    }
+
+    .billing-page-heading p:last-child {
+        margin: 0;
+        color: var(--clario-muted);
+    }
+
+    .subscription-overview {
+        position: relative;
+        overflow: hidden;
+        margin-bottom: 2rem;
+        padding: clamp(1.1rem, 3vw, 1.75rem);
+        border-radius: 16px;
+        box-shadow: 0 8px 26px rgba(34, 54, 38, 0.07);
+    }
+
+    .subscription-overview::before {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 5px;
+        background: var(--clario-primary);
+        content: "";
+    }
+
+    .overview-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .overview-plan {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        min-width: 0;
+    }
+
+    .overview-symbol {
+        display: grid;
+        width: 3.25rem;
+        height: 3.25rem;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 14px;
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+    }
+
+    .overview-symbol svg {
+        width: 1.55rem;
+        height: 1.55rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+    }
+
+    .overview-plan h2 {
+        margin: 0.2rem 0 0.45rem;
+        font-size: clamp(1.15rem, 2vw, 1.4rem);
+        overflow-wrap: anywhere;
+    }
+
+    .billing-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.32rem 0.65rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+
+    .billing-status::before {
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+    }
+
+    .billing-status--active {
+        border-color: #cce8d3;
+        background: #edf8ef;
+        color: #236a38;
+    }
+
+    .billing-status--pending {
+        border-color: #f0dfb6;
+        background: #fff8e8;
+        color: #805c16;
+    }
+
+    .billing-status--inactive {
+        border-color: #e5e8e5;
+        background: #f3f5f3;
+        color: #647067;
+    }
+
+    .overview-facts {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 1.25rem 2rem;
+    }
+
+    .overview-fact {
+        display: grid;
+        gap: 0.25rem;
+    }
+
+    .overview-fact strong {
+        color: var(--clario-ink);
+        font-size: 0.98rem;
+    }
+
+    .billing-notice {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-top: 1.35rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 12px;
+        background: #f7f9f7;
+    }
+
+    .billing-notice--pending {
+        border-color: #f0dfb6;
+        background: #fffaf0;
+    }
+
+    .billing-notice--success {
+        border-color: #d3e9d8;
+        background: #f2f8f3;
+    }
+
+    .billing-notice-copy {
+        display: grid;
+        gap: 0.2rem;
+    }
+
+    .billing-notice-copy strong {
+        font-size: 0.92rem;
+    }
+
+    .billing-notice-copy span {
+        color: var(--clario-muted);
+        font-size: 0.84rem;
+        line-height: 1.5;
+    }
+
+    .billing-notice .btn {
+        flex: 0 0 auto;
+    }
+
+    .plans-section {
+        margin-top: 0.5rem;
+    }
+
+    .plans-heading {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .plans-heading h2 {
+        margin: 0;
+        font-size: 1.25rem;
+    }
+
+    .plans-heading p {
+        margin: 0.3rem 0 0;
+        color: var(--clario-muted);
+        font-size: 0.9rem;
+    }
+
+    .plan-count {
+        flex: 0 0 auto;
+        color: var(--clario-muted);
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    .plan-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+        gap: 1rem;
+    }
+
+    .plan-option {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        padding: 1.25rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 14px;
+        background: var(--clario-surface);
+        box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .plan-option:hover {
+        transform: translateY(-2px);
+        border-color: #b8d5bf;
+        box-shadow: 0 10px 24px rgba(34, 54, 38, 0.08);
+    }
+
+    .plan-option--selected {
+        border-color: var(--clario-primary);
+        box-shadow: 0 0 0 2px rgba(40, 122, 63, 0.1);
+    }
+
+    .plan-option-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .plan-option h3 {
+        margin: 0;
+        font-size: 1.05rem;
+    }
+
+    .plan-tag {
+        display: inline-flex;
+        margin-top: 0.5rem;
+        padding: 0.22rem 0.55rem;
+        border-radius: 999px;
+        background: #f0f3f0;
+        color: #58665c;
+        font-size: 0.7rem;
+        font-weight: 700;
+    }
+
+    .plan-tag--selected {
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+    }
+
+    .plan-price {
+        margin: 1.1rem 0 0.65rem;
+        color: var(--clario-ink);
+        font-size: 1.45rem;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 1.2;
+    }
+
+    .plan-price small {
+        color: var(--clario-muted);
+        font-size: 0.78rem;
+        font-weight: 500;
+        letter-spacing: 0;
+    }
+
+    .plan-description {
+        flex: 1 1 auto;
+        margin: 0 0 1.2rem;
+        color: var(--clario-muted);
+        font-size: 0.87rem;
+        line-height: 1.55;
+    }
+
+    .plan-option .btn {
+        width: 100%;
+    }
+
+    .plan-choice-note {
+        display: flex;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.5rem 0.65rem;
+        border-radius: 9px;
+        background: #f5f7f5;
+        color: var(--clario-muted);
+        font-size: 0.78rem;
+        font-weight: 650;
+        text-align: center;
+    }
+
+    .plan-choice-note--selected {
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+    }
+
+    .billing-empty {
+        padding: 1.5rem;
+        border: 1px dashed var(--clario-border);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.65);
+        color: var(--clario-muted);
+        text-align: center;
+    }
+
+    .billing-empty strong {
+        display: block;
+        margin-bottom: 0.25rem;
+        color: var(--clario-ink);
+    }
+
+    @media (max-width: 767.98px) {
+        .billing-page-heading {
+            align-items: flex-start;
+            margin-bottom: 1.15rem;
+        }
+
+        .overview-grid {
+            grid-template-columns: 1fr;
+            gap: 1.1rem;
+        }
+
+        .overview-facts {
+            justify-content: flex-start;
+            gap: 1rem 1.75rem;
+            padding-left: 4.25rem;
+        }
+
+        .billing-notice {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .billing-notice .btn {
+            width: 100%;
+        }
+
+        .plans-heading {
+            align-items: flex-start;
+        }
+
+        .plan-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 420px) {
+        .overview-plan {
+            align-items: flex-start;
+            gap: 0.75rem;
+        }
+
+        .overview-symbol {
+            width: 2.8rem;
+            height: 2.8rem;
+            border-radius: 11px;
+        }
+
+        .overview-facts {
+            padding-left: 3.55rem;
+        }
+
+        .plans-heading {
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .plan-option {
+            padding: 1rem;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .plan-option { transition: none; }
+        .plan-option:hover { transform: none; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card mb-6">
-        <div class="card-header">
-            <h5 class="card-title">Current Subscription</h5>
+<main class="container-xxl flex-grow-1 container-p-y billing-page">
+    <header class="billing-page-heading">
+        <div>
+            <p class="billing-eyebrow">Account billing</p>
+            <h1>Subscription &amp; plans</h1>
+            <p>Manage your plan and check your payment status.</p>
         </div>
-        <div class="card-body">
-            {% if subscription %}
-                <p><strong>Plan:</strong> {{ subscription.tier.display_name }}</p>
-                <p><strong>Status:</strong> <span class="badge {% if subscription.is_active %}bg-label-success{% else %}bg-label-danger{% endif %}">{{ subscription.get_status_display }}</span></p>
-                <p><strong>Valid Until:</strong> {{ subscription.current_period_end|date:"Y-m-d" }}</p>
-            {% else %}
-                <p>No active subscription.</p>
-            {% endif %}
-        </div>
-    </div>
+    </header>
 
-    <div class="card">
-        <div class="card-header">
-            <h5 class="card-title">Available Plans</h5>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                {% for tier in tiers %}
-                <div class="col-md-4 mb-4">
-                    <div class="card border {% if subscription and tier == subscription.effective_tier %}border-primary{% endif %}">
-                        <div class="card-body text-center">
-                            <h5 class="card-title">{{ tier.display_name }}</h5>
-                            <p class="card-text">{{ tier.description }}</p>
-                            <h4 class="text-primary">{{ tier.currency }} {{ tier.price_monthly }}/mo</h4>
-                            
-                            {% if subscription and tier == subscription.effective_tier %}
-                                <button class="btn btn-primary mt-3" disabled>Current Plan</button>
-                            {% else %}
-                                <button type="button" class="btn btn-outline-primary mt-3" data-bs-toggle="modal" data-bs-target="#confirmSwitchModal-{{ tier.pk }}">
-                                    {% if subscription %}Switch Plan{% else %}Choose Plan{% endif %}
-                                </button>
-                            {% endif %}
-                        </div>
-                    </div>
+    <section class="card subscription-overview" aria-labelledby="subscription-summary-title">
+        <div class="overview-grid">
+            <div class="overview-plan">
+                <span class="overview-symbol" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                        <path d="M3 10h18M7 15h3"></path>
+                    </svg>
+                </span>
+                <div>
+                    <p class="billing-label">Current plan</p>
+                    <h2 id="subscription-summary-title">
+                        {% if subscription %}{{ subscription.tier.display_name }}
+                        {% elif pending_payment %}{{ pending_payment.tier.display_name }}
+                        {% else %}No plan selected{% endif %}
+                    </h2>
+                    {% if subscription %}
+                        <span class="billing-status {% if subscription.is_active %}billing-status--active{% elif subscription.status == 'pending_payment' %}billing-status--pending{% else %}billing-status--inactive{% endif %}">
+                            {{ subscription.get_status_display }}
+                        </span>
+                    {% elif pending_payment %}
+                        <span class="billing-status billing-status--pending">Payment pending</span>
+                    {% else %}
+                        <span class="billing-status billing-status--inactive">Choose a plan to get started</span>
+                    {% endif %}
                 </div>
+            </div>
 
-                <!-- Modal for each tier -->
-                <div class="modal fade" id="confirmSwitchModal-{{ tier.pk }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog">
-                        <form method="post" action="{% url 'billings:switch_tier' tier.pk %}">
-                            {% csrf_token %}
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <h5 class="modal-title">{% if subscription %}Switch to {{ tier.display_name }}{% else %}Choose {{ tier.display_name }}{% endif %}</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                </div>
-                                <div class="modal-body">
-                                    {% if subscription %}
-                                        <p>Your current plan cycle ends on <strong>{{ subscription.current_period_end|date:"Y-m-d" }}</strong>.</p>
-                                        <p>If you switch now, your plan will update at the end of this period. You may be restricted from certain features if downgrading.</p>
-                                    {% else %}
-                                        <p>Your store does not have a plan yet. Confirming will activate <strong>{{ tier.display_name }}</strong> immediately for 30 days.</p>
-                                    {% endif %}
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                    <button type="submit" class="btn btn-primary">{% if subscription %}Confirm Switch{% else %}Activate Plan{% endif %}</button>
-                                </div>
-                            </div>
-                        </form>
+            <div class="overview-facts">
+                {% if subscription and subscription.current_period_end %}
+                    <div class="overview-fact">
+                        <span class="billing-label">Valid until</span>
+                        <strong>{{ subscription.current_period_end|date:"M j, Y" }}</strong>
                     </div>
-                </div>
-                {% endfor %}
+                {% elif subscription and subscription.status == "pending_payment" %}
+                    <div class="overview-fact">
+                        <span class="billing-label">Plan validity</span>
+                        <strong>Starts after confirmation</strong>
+                    </div>
+                {% endif %}
+                {% if pending_payment %}
+                    <div class="overview-fact">
+                        <span class="billing-label">Amount due</span>
+                        <strong>{{ pending_payment.currency }} {{ pending_payment.amount }}</strong>
+                    </div>
+                {% endif %}
+                {% if subscription and subscription.scheduled_tier %}
+                    <div class="overview-fact">
+                        <span class="billing-label">Next plan</span>
+                        <strong>{{ subscription.scheduled_tier.display_name }}</strong>
+                    </div>
+                {% endif %}
             </div>
         </div>
-    </div>
-</div>
+
+        {% if pending_payment %}
+            {% if pending_payment.status == "pending" %}
+                <div class="billing-notice billing-notice--pending" role="status">
+                    <div class="billing-notice-copy">
+                        <strong>Payment needed to activate your plan</strong>
+                        <span>Your plan validity starts when the payment is confirmed. Use your store name as the payment reference.</span>
+                    </div>
+                    <a class="btn btn-primary" href="{% url 'core:payment_instructions' pending_payment.pk %}">Continue to payment</a>
+                </div>
+            {% else %}
+                <div class="billing-notice billing-notice--pending" role="status">
+                    <div class="billing-notice-copy">
+                        <strong>Payment is under review</strong>
+                        <span>Your subscription will activate after the payment is approved. We’ll start the validity period at confirmation.</span>
+                    </div>
+                </div>
+            {% endif %}
+        {% elif subscription and subscription.status == "pending_payment" %}
+            <div class="billing-notice billing-notice--pending" role="status">
+                <div class="billing-notice-copy">
+                    <strong>Payment is required to activate this plan</strong>
+                    <span>Choose a plan below to continue. No validity dates are set until payment is confirmed.</span>
+                </div>
+            </div>
+        {% elif subscription and subscription.is_active %}
+            <div class="billing-notice billing-notice--success">
+                <div class="billing-notice-copy">
+                    <strong>Your plan is active</strong>
+                    <span>Your subscription is valid through {{ subscription.current_period_end|date:"M j, Y" }}.</span>
+                </div>
+            </div>
+        {% elif subscription %}
+            <div class="billing-notice billing-notice--pending">
+                <div class="billing-notice-copy">
+                    <strong>Your subscription needs attention</strong>
+                    <span>Select a plan below to create a payment and reactivate your subscription.</span>
+                </div>
+            </div>
+        {% else %}
+            <div class="billing-notice">
+                <div class="billing-notice-copy">
+                    <strong>Start with the plan that fits your store</strong>
+                    <span>You’ll review payment instructions before any subscription period begins.</span>
+                </div>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="plans-section" aria-labelledby="plans-heading">
+        <div class="plans-heading">
+            <div>
+                <h2 id="plans-heading">Available plans</h2>
+                <p>Compare your options and choose what works for your business.</p>
+            </div>
+            <span class="plan-count">{{ tiers|length }} plan{{ tiers|length|pluralize }}</span>
+        </div>
+
+        {% if tiers %}
+            <div class="plan-grid">
+                {% for tier in tiers %}
+                    <article class="plan-option{% if pending_payment and tier == pending_payment.tier or subscription and subscription.is_active and tier == subscription.effective_tier %} plan-option--selected{% endif %}">
+                        <div class="plan-option-header">
+                            <div>
+                                <h3>{{ tier.display_name }}</h3>
+                                {% if pending_payment and tier == pending_payment.tier %}
+                                    <span class="plan-tag plan-tag--selected">Selected plan</span>
+                                {% elif subscription and subscription.is_active and tier == subscription.effective_tier %}
+                                    <span class="plan-tag plan-tag--selected">Current plan</span>
+                                {% elif subscription and subscription.scheduled_tier and tier == subscription.scheduled_tier %}
+                                    <span class="plan-tag">Scheduled next</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <p class="plan-price">{{ tier.currency }} {{ tier.price_monthly }}<small> / month</small></p>
+                        <p class="plan-description">{{ tier.description|default:"A flexible plan for your business." }}</p>
+
+                        {% if pending_payment %}
+                            {% if tier == pending_payment.tier %}
+                                <span class="plan-choice-note plan-choice-note--selected">
+                                    {% if pending_payment.status == "pending" %}Continue from the payment panel above{% else %}Payment is being reviewed{% endif %}
+                                </span>
+                            {% else %}
+                                <span class="plan-choice-note">Resolve the pending payment to change plans</span>
+                            {% endif %}
+                        {% elif subscription and subscription.is_active and tier == subscription.effective_tier %}
+                            <button class="btn btn-outline-primary" type="button" disabled>Current plan</button>
+                        {% else %}
+                            <button class="btn {% if subscription and subscription.is_active %}btn-outline-primary{% else %}btn-primary{% endif %}" type="button" data-bs-toggle="modal" data-bs-target="#confirmSwitchModal-{{ tier.pk }}">
+                                {% if subscription and subscription.is_active %}Switch plan{% else %}Choose this plan{% endif %}
+                            </button>
+
+                            <div class="modal fade" id="confirmSwitchModal-{{ tier.pk }}" tabindex="-1" aria-labelledby="confirmSwitchTitle-{{ tier.pk }}" aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <form method="post" action="{% url 'billings:switch_tier' tier.pk %}">
+                                        {% csrf_token %}
+                                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h2 class="modal-title fs-5" id="confirmSwitchTitle-{{ tier.pk }}">
+                                    {% if subscription and subscription.is_active %}Switch to {{ tier.display_name }}{% else %}Choose {{ tier.display_name }}{% endif %}
+                                </h2>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                {% if subscription and subscription.is_active %}
+                                    <p>Your current plan cycle ends on <strong>{{ subscription.current_period_end|date:"M j, Y" }}</strong>.</p>
+                                    <p class="mb-0">Your plan change will take effect at the end of this period. Downgrades may affect available features.</p>
+                                {% else %}
+                                    <p class="mb-0">You’ll receive payment instructions for <strong>{{ tier.display_name }}</strong>. Its validity period starts only after payment is confirmed.</p>
+                                {% endif %}
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-primary">
+                                    {% if subscription and subscription.is_active %}Confirm switch{% else %}Continue to payment{% endif %}
+                                </button>
+                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="billing-empty">
+                <strong>No plans are available right now</strong>
+                Please contact your administrator for help with your subscription.
+            </div>
+        {% endif %}
+    </section>
+</main>
 {% endblock %}

@@ -1,13 +1,10 @@
 # management/commands/setup_initial_data.py
-from datetime import timedelta
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.utils import timezone
 
-from apps.billings.models import Subscription, TierConfig
+from apps.billings.models import Payment, Subscription, TierConfig
 from apps.inventory.models import Category
 from apps.users.models import Store
 
@@ -246,8 +243,6 @@ class Command(BaseCommand):
 
     def create_subscriptions(self) -> None:
         store_tiers = {"store_1": "enterprise", "store_2": "professional"}
-        now = timezone.now()
-        period_end = now + timedelta(days=30)
 
         for store_name, tier_name in store_tiers.items():
             store = Store.objects.filter(name=store_name).first()
@@ -261,20 +256,31 @@ class Command(BaseCommand):
 
             subscription = Subscription.objects.filter(store=store).first()
             if subscription is None:
-                Subscription.objects.create(
+                payment = Payment.objects.create(
                     store=store,
                     tier=tier,
-                    status="active",
-                    current_period_start=now,
-                    current_period_end=period_end,
+                    amount=tier.price_monthly,
+                    method="manual",
+                    status="pending",
+                    currency=tier.currency,
                 )
+                payment.mark_as_success()
+                subscription = Subscription.objects.create(store=store, tier=tier, status="pending_payment")
+                subscription.activate(payment=payment, days=30)
                 self.stdout.write(self.style.SUCCESS(f"Activated {tier.display_name} for {store.name}"))
                 continue
 
             if not subscription.is_active:
-                subscription.tier = tier
-                subscription.scheduled_tier = None
-                subscription.activate(days=30)
+                payment = Payment.objects.create(
+                    store=store,
+                    tier=tier,
+                    amount=tier.price_monthly,
+                    method="manual",
+                    status="pending",
+                    currency=tier.currency,
+                )
+                payment.mark_as_success()
+                subscription.activate(payment=payment, days=30)
                 self.stdout.write(self.style.SUCCESS(f"Reactivated {tier.display_name} for {store.name}"))
             else:
                 self.stdout.write(self.style.WARNING(f"{store.name} already has an active {subscription.tier.display_name} plan"))
