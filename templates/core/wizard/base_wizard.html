@@ -41,6 +41,30 @@
         .form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
         .form-control { width: 100%; padding: 0.8rem 1rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 1rem; transition: border-color 0.2s; }
         .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(40,122,63,0.12); }
+        .password-input-wrap { position: relative; }
+        .password-input-wrap .form-control { padding-right: 3.25rem; }
+        .password-toggle {
+            position: absolute;
+            top: 50%;
+            right: 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.5rem;
+            height: 2.5rem;
+            padding: 0;
+            transform: translateY(-50%);
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .password-toggle:hover { background: var(--primary-light); color: var(--primary); }
+        .password-toggle:focus-visible { outline: 3px solid rgba(40,122,63,0.3); outline-offset: 2px; }
+        .password-toggle svg { width: 1.25rem; height: 1.25rem; }
+        .password-toggle svg:not([hidden]) { display: block; }
+        .password-toggle svg[hidden] { display: none; }
         
         .btn-primary { background: var(--primary); color: white; border: none; padding: 0.8rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; font-size: 1rem; transition: background 0.2s; }
         .btn-primary:hover { background: var(--primary-hover); }
@@ -118,6 +142,26 @@
                 document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected'));
                 this.classList.add('selected');
                 this.querySelector('input[type="radio"]').checked = true;
+            });
+        });
+
+        document.querySelectorAll('.password-toggle').forEach(button => {
+            const input = button.closest('.password-input-wrap').querySelector('input');
+            const hiddenIcon = button.querySelector('[data-eye-hidden]');
+            const visibleIcon = button.querySelector('[data-eye-visible]');
+
+            button.addEventListener('click', () => {
+                const showPassword = input.type === 'password';
+                input.type = showPassword ? 'text' : 'password';
+                button.setAttribute('aria-pressed', String(showPassword));
+                button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+                if (showPassword) {
+                    hiddenIcon.setAttribute('hidden', '');
+                    visibleIcon.removeAttribute('hidden');
+                } else {
+                    hiddenIcon.removeAttribute('hidden');
+                    visibleIcon.setAttribute('hidden', '');
+                }
             });
         });
     </script>
