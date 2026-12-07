@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.billings.models import Payment, Subscription, TierConfig
+from apps.billings.models import ManualPaymentDetails, Payment, Subscription, TierConfig
 from apps.users.models import CustomUser, Profile, Store
 from apps.users.utils import _sync_user_group
 
@@ -118,4 +118,11 @@ def wizard_instructions(request, payment_id):
         messages.success(request, "Proof of payment uploaded successfully. Our team will review it shortly.")
         return redirect("core:dashboard")
 
-    return render(request, "core/wizard/step5_instructions.html", {"payment": payment})
+    return render(
+        request,
+        "core/wizard/step5_instructions.html",
+        {
+            "payment": payment,
+            "manual_payment_details": ManualPaymentDetails.objects.first(),
+        },
+    )

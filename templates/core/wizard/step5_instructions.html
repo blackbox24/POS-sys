@@ -1,57 +1,247 @@
 {% extends "core/wizard/base_wizard.html" %}
 
+{% block extra_css %}
+<style>
+    .payment-success {
+        margin-bottom: 1.75rem;
+        text-align: center;
+    }
+
+    .payment-success-mark {
+        display: grid;
+        width: 3rem;
+        height: 3rem;
+        margin: 0 auto 0.9rem;
+        place-items: center;
+        border-radius: 50%;
+        background: var(--primary-light);
+        color: var(--primary);
+        font-size: 1.4rem;
+        font-weight: 800;
+    }
+
+    .payment-success h1 { margin-bottom: 0.45rem; }
+    .payment-success .subtitle { margin-bottom: 0; }
+
+    .payment-summary {
+        margin-bottom: 1.75rem;
+        padding: 1.25rem;
+        border: 1px solid rgba(40, 122, 63, 0.18);
+        border-radius: 14px;
+        background: #f2f8f2;
+    }
+
+    .payment-summary-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1.1rem;
+    }
+
+    .payment-summary-header h2,
+    .payment-method h2 {
+        margin: 0;
+        font-size: 1.08rem;
+        font-weight: 750;
+    }
+
+    .payment-pending {
+        flex: 0 0 auto;
+        padding: 0.35rem 0.65rem;
+        border-radius: 999px;
+        background: #fff3d8;
+        color: #77520d;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+
+    .payment-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .payment-summary-item { display: grid; gap: 0.3rem; }
+    .payment-summary-label { color: var(--text-muted); font-size: 0.82rem; }
+    .payment-summary-value { font-weight: 700; }
+    .payment-amount { color: var(--primary); font-size: 1.3rem; }
+
+    .payment-method { margin-bottom: 1.75rem; }
+    .payment-method > p {
+        margin: 0.45rem 0 1rem;
+        color: var(--text-muted);
+        font-size: 0.92rem;
+        line-height: 1.55;
+    }
+
+    .manual-payment-details {
+        margin: 0;
+        padding: 0.15rem 1rem;
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        background: var(--bg-main);
+    }
+
+    .manual-payment-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.8rem 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .manual-payment-row:last-child { border-bottom: 0; }
+    .manual-payment-row dt { color: var(--text-muted); font-size: 0.86rem; }
+    .manual-payment-row dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+    .manual-payment-row.reference dd { color: var(--primary); }
+
+    .payment-warning,
+    .manual-payment-note {
+        margin: 0.85rem 0 0;
+        padding: 0.8rem 0.9rem;
+        border: 1px solid #f1d8a8;
+        border-radius: 10px;
+        background: #fff9ec;
+        color: #694b14;
+        font-size: 0.84rem;
+        line-height: 1.5;
+    }
+
+    .manual-payment-note {
+        border-color: var(--border-color);
+        background: var(--bg-main);
+        color: var(--text-muted);
+    }
+
+    .proof-section {
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .proof-section > p {
+        margin: 0.4rem 0 0.9rem;
+        color: var(--text-muted);
+        font-size: 0.88rem;
+        line-height: 1.5;
+    }
+
+    .proof-input { padding: 0.55rem; background: #fff; }
+    .proof-input::file-selector-button {
+        margin-right: 0.75rem;
+        padding: 0.55rem 0.8rem;
+        border: 0;
+        border-radius: 7px;
+        background: var(--primary-light);
+        color: var(--primary);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .payment-actions { margin-top: 1.5rem; }
+    .payment-actions .btn-primary,
+    .payment-actions .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+    }
+
+    @media (max-width: 480px) {
+        .payment-summary { padding: 1rem; }
+        .payment-summary-grid { gap: 0.65rem; }
+        .payment-summary-header { align-items: flex-start; }
+        .payment-pending { font-size: 0.68rem; }
+        .manual-payment-details { padding-inline: 0.8rem; }
+        .manual-payment-row { gap: 0.6rem; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="wizard-progress">
+<div class="wizard-progress" aria-label="Setup progress">
     <div class="step completed"><div class="step-circle">✓</div><div class="step-label">Store</div></div>
     <div class="step completed"><div class="step-circle">✓</div><div class="step-label">Profile</div></div>
     <div class="step completed"><div class="step-circle">✓</div><div class="step-label">Plan</div></div>
-    <div class="step active"><div class="step-circle">4</div><div class="step-label">Complete</div></div>
+    <div class="step active" aria-current="step"><div class="step-circle">4</div><div class="step-label">Payment</div></div>
 </div>
 
-<div style="text-align: center; margin-bottom: 2rem;">
-    <div style="font-size: 3rem; color: #10b981; margin-bottom: 1rem;">🎉</div>
-    <h1>Account Created!</h1>
-    <p class="subtitle" style="margin-bottom: 0;">Your account is ready. Complete your payment to activate your subscription.</p>
+<div class="payment-success">
+    <span class="payment-success-mark" aria-hidden="true">✓</span>
+    <h1>Account created</h1>
+    <p class="subtitle">Make the payment below to activate your selected plan.</p>
 </div>
 
-<div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem;">
-    <h3 style="font-size: 1.1rem; margin-bottom: 1rem;">Payment Details</h3>
-    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-color);">
-        <span style="color: var(--text-muted);">Plan Selected</span>
-        <span style="font-weight: 600;">{{ payment.tier.display_name }}</span>
+<section class="payment-summary" aria-labelledby="payment-summary-title">
+    <div class="payment-summary-header">
+        <h2 id="payment-summary-title">Payment summary</h2>
+        <span class="payment-pending">Payment pending</span>
     </div>
-    <div style="display: flex; justify-content: space-between;">
-        <span style="color: var(--text-muted);">Amount Due</span>
-        <span style="font-weight: 800; color: var(--primary);">{{ payment.currency }} {{ payment.amount }}</span>
+    <div class="payment-summary-grid">
+        <div class="payment-summary-item">
+            <span class="payment-summary-label">Selected plan</span>
+            <span class="payment-summary-value">{{ payment.tier.display_name }}</span>
+        </div>
+        <div class="payment-summary-item">
+            <span class="payment-summary-label">Total due</span>
+            <span class="payment-summary-value payment-amount">{{ payment.currency }} {{ payment.amount }}</span>
+        </div>
     </div>
-</div>
+</section>
 
-<div style="margin-bottom: 2rem;">
-    <h3 style="font-size: 1.1rem; margin-bottom: 1rem;">How to Pay</h3>
-    <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1rem;">
-        Please transfer the total amount to the following bank account or mobile money number:
+{% if manual_payment_details %}
+<section class="payment-method" aria-labelledby="payment-method-title">
+    <h2 id="payment-method-title">{{ manual_payment_details.method_name }}</h2>
+    <p>
+        Send the total due using the details below and use your store name as the payment reference.
     </p>
-    <div style="background: #e6f0ff; color: #0052cc; padding: 1rem; border-radius: 8px; font-family: monospace; font-size: 1.1rem;">
-        <strong>Bank:</strong> Example Bank<br>
-        <strong>Account Name:</strong> POS-SYS Ltd<br>
-        <strong>Account No:</strong> 0123456789<br>
-        <strong>Reference:</strong> {{ payment.store.name }}
-    </div>
-</div>
+    <dl class="manual-payment-details">
+        <div class="manual-payment-row">
+            <dt>Provider</dt>
+            <dd>{{ manual_payment_details.provider_name }}</dd>
+        </div>
+        <div class="manual-payment-row">
+            <dt>Recipient name</dt>
+            <dd>{{ manual_payment_details.recipient_name }}</dd>
+        </div>
+        <div class="manual-payment-row">
+            <dt>Account / phone number</dt>
+            <dd>{{ manual_payment_details.recipient_account }}</dd>
+        </div>
+        <div class="manual-payment-row reference">
+            <dt>Payment reference</dt>
+            <dd>{{ payment.store.name }}</dd>
+        </div>
+    </dl>
+    {% if manual_payment_details.instructions %}
+    <p class="manual-payment-note">{{ manual_payment_details.instructions|linebreaksbr }}</p>
+    {% endif %}
+</section>
 
 <form method="POST" enctype="multipart/form-data">
     {% csrf_token %}
-    <div class="form-group">
-        <label class="form-label">Upload Proof of Payment (Optional)</label>
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
-            Uploading a receipt speeds up the review process. If you skip this, our admin will verify the payment manually.
+    <div class="proof-section">
+        <label class="form-label" for="payment-proof">Proof of payment</label>
+        <p id="payment-proof-help">
+            Upload a receipt image or PDF to submit it for review. If you do not have it now, skip to the dashboard and our team can verify the payment manually.
         </p>
-        <input type="file" name="proof" class="form-control" accept="image/*,.pdf">
+        <input id="payment-proof" type="file" name="proof" class="form-control proof-input" accept="image/*,.pdf" aria-describedby="payment-proof-help" required>
     </div>
-    
-    <div class="actions">
-        <a href="{% url 'core:dashboard' %}" class="btn-secondary">Skip & Go to Dashboard</a>
-        <button type="submit" class="btn-primary">Submit Proof</button>
+
+    <div class="actions payment-actions">
+        <a href="{% url 'core:dashboard' %}" class="btn-secondary">Skip for now</a>
+        <button type="submit" class="btn-primary">Submit proof</button>
     </div>
 </form>
+{% else %}
+<div class="payment-warning" role="alert">
+    <strong>Payment instructions are not configured.</strong>
+    Please contact your administrator before sending a payment.
+</div>
+<div class="actions payment-actions">
+    <a href="{% url 'core:dashboard' %}" class="btn-secondary">Go to dashboard</a>
+</div>
+{% endif %}
 {% endblock %}

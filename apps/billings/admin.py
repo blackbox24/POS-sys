@@ -4,7 +4,22 @@ from django.contrib import admin, messages
 from django.utils import timezone
 from django.utils.html import format_html
 
-from .models import Payment, Subscription, TierConfig
+from .models import ManualPaymentDetails, Payment, Subscription, TierConfig
+
+
+@admin.register(ManualPaymentDetails)
+class ManualPaymentDetailsAdmin(admin.ModelAdmin):
+    list_display = ("method_name", "provider_name", "recipient_name", "updated_at")
+    readonly_fields = ("updated_at",)
+    fieldsets = (
+        ("Payment method", {"fields": ("method_name", "provider_name")}),
+        ("Recipient details", {"fields": ("recipient_name", "recipient_account")}),
+        ("Additional instructions", {"fields": ("instructions",)}),
+        ("Timestamps", {"fields": ("updated_at",), "classes": ("collapse",)}),
+    )
+
+    def has_add_permission(self, request):
+        return super().has_add_permission(request) and not ManualPaymentDetails.objects.exists()
 
 
 @admin.register(TierConfig)
