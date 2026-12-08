@@ -43,13 +43,14 @@
     {% include "includes/clario_theme.html" %}
     {% block styles %}{% endblock %}
 </head>
-<body class="clario-app">
+<body class="clario-app{% if request.user.is_authenticated %} clario-app--workspace{% endif %}">
     {% if request.user.is_authenticated %}
         <div class="layout-wrapper layout-content-navbar">
             <div class="layout-container">
                 {% include "includes/sidenav.html" %}
                 <div class="layout-page">
                     {% include "includes/topnav.html" %}
+                    <div class="app-main-scroll" id="app-main-scroll">
     {% else %}
         <main class="guest-page">
     {% endif %}
@@ -59,6 +60,7 @@
     {% block content %}{% endblock %}
 
     {% if request.user.is_authenticated %}
+                    </div>
                 </div>
             </div>
         </div>

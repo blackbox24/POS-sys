@@ -96,7 +96,19 @@
         body,
         .layout-wrapper,
         .layout-container,
-        .layout-page { background: #fff !important; color: #111 !important; font-size: 10pt; }
+        .layout-page,
+        .app-main-scroll { background: #fff !important; color: #111 !important; font-size: 10pt; }
+        body.clario-app--workspace { height: auto !important; overflow: visible !important; }
+        .layout-wrapper,
+        .layout-container,
+        .layout-page,
+        .app-main-scroll {
+            display: block !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            position: static !important;
+        }
         .clario-app .layout-wrapper,
         .clario-app .layout-container,
         .clario-app .layout-page { background-color: #fff !important; }
