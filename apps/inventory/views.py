@@ -141,7 +141,7 @@ def add_purchase_view(request) -> HttpResponse:
                         budget=purchase.budget,
                         amount=total_cost,
                         expense_date=timezone.now().date(),
-                        category=Expense.Category.SUPPLIES,
+                        category=Expense.Category.INVENTORY,
                         description=f"Purchase #{purchase.pk} - {purchase.supplier_name}",
                     )
 

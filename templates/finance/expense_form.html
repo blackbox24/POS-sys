@@ -1,17 +1,130 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
 {% block title %}{{ title }}{% endblock %}
 
+{% block styles %}
+<style>
+    .expense-form-page { --expense-ink: #202a24; --expense-muted: #637067; --expense-line: #e1e8e1; --expense-green: #287a3f; }
+    .expense-form-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .expense-form-eyebrow { margin: 0 0 0.25rem; color: var(--expense-green); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+    .expense-form-title { margin: 0; color: var(--expense-ink); font-size: clamp(1.45rem, 3vw, 2rem); }
+    .expense-form-subtitle { margin: 0.3rem 0 0; color: var(--expense-muted); font-size: 0.86rem; }
+    .expense-form-card { max-width: 980px; overflow: hidden; border: 1px solid var(--expense-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045); }
+    .expense-form-section { padding: 1.1rem; border-bottom: 1px solid #edf1ed; }
+    .expense-form-section:last-of-type { border-bottom: 0; }
+    .expense-form-section h2 { margin: 0; color: var(--expense-ink); font-size: 0.98rem; }
+    .expense-form-section > p { margin: 0.25rem 0 0.95rem; color: var(--expense-muted); font-size: 0.76rem; }
+    .expense-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+    .expense-field { min-width: 0; }
+    .expense-field--full { grid-column: 1 / -1; }
+    .expense-field label, .expense-capitalization-label { display: block; margin-bottom: 0.35rem; color: #435047; font-size: 0.78rem; font-weight: 700; }
+    .expense-field .form-control, .expense-field .form-select { min-height: 44px; }
+    .expense-field textarea.form-control { min-height: 96px; }
+    .expense-field .form-text, .expense-field-help { margin-top: 0.28rem; color: var(--expense-muted); font-size: 0.7rem; line-height: 1.45; }
+    .expense-field-error { margin: 0.25rem 0 0; color: #b54735; font-size: 0.72rem; }
+    .expense-capitalization {
+        padding: 0.9rem;
+        border: 1px solid var(--expense-line);
+        border-radius: 10px;
+        background: #f8faf8;
+    }
+    .expense-capitalization-label { display: flex !important; align-items: flex-start; gap: 0.6rem; margin: 0; cursor: pointer; }
+    .expense-capitalization-label .form-check-input { flex: 0 0 auto; margin: 0.2rem 0 0; }
+    .expense-capitalization-copy { display: grid; gap: 0.2rem; }
+    .expense-capitalization-copy strong { font-size: 0.8rem; }
+    .expense-capitalization-copy small { color: var(--expense-muted); font-size: 0.7rem; font-weight: 400; line-height: 1.45; }
+    .expense-form-errors { margin: 1rem 1.1rem 0; padding: 0.75rem 0.9rem; border-radius: 9px; background: #fff1ef; color: #a4352b; font-size: 0.78rem; }
+    .expense-form-actions { display: flex; justify-content: flex-end; gap: 0.6rem; padding: 1rem 1.1rem; background: #fbfcfb; }
+    @media (max-width: 600px) {
+        .expense-form-header { flex-direction: column; }
+        .expense-field-grid { grid-template-columns: 1fr; }
+        .expense-field--full { grid-column: auto; }
+        .expense-form-actions { position: sticky; bottom: 0; z-index: 2; justify-content: stretch; border-top: 1px solid var(--expense-line); }
+        .expense-form-actions .btn { flex: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .expense-form-page *, .expense-form-page *::before, .expense-form-page *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <h4 class="fw-bold py-3 mb-4">{{ title }}</h4>
-    <div class="card p-4">
-        <form method="post">
+<main class="container-xxl flex-grow-1 container-p-y expense-form-page">
+    <header class="expense-form-header">
+        <div>
+            <p class="expense-form-eyebrow">Finance / Expenses</p>
+            <h1 class="expense-form-title">{{ title }}</h1>
+            <p class="expense-form-subtitle">
+                {% if is_edit %}Update the entry details and keep its budget and asset treatment accurate.{% else %}Record when it happened, who or what it relates to, and how it should be classified.{% endif %}
+            </p>
+        </div>
+        <a href="{% url 'finance:expenses' %}" class="btn btn-outline-secondary"><i class="bx bx-arrow-back" aria-hidden="true"></i> Back to expenses</a>
+    </header>
+
+    <div class="expense-form-card">
+        {% if form.non_field_errors %}
+        <div class="expense-form-errors" role="alert">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" id="expenseForm" data-confirm-asset-removal="{% if expense and expense.is_capitalized and expense.asset_id %}true{% else %}false{% endif %}" novalidate>
             {% csrf_token %}
-            {{ form.as_p }}
-            <button type="submit" class="btn btn-primary">Save</button>
-            <a href="{% if 'Expense' in title %}{% url 'finance:expenses' %}{% else %}{% url 'finance:projects' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+            <section class="expense-form-section" aria-labelledby="expense-details-heading">
+                <h2 id="expense-details-heading">Expense details</h2>
+                <p>Use the actual transaction date and provide a clear business purpose for future review.</p>
+                <div class="expense-field-grid">
+                    {% for field in form %}
+                    {% if field.name != "is_capitalized" %}
+                    <div class="expense-field{% if field.name == 'description' %} expense-field--full{% endif %}">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<p class="expense-field-error">{{ error }}</p>{% endfor %}
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="expense-form-section" aria-labelledby="expense-treatment-heading">
+                <h2 id="expense-treatment-heading">Accounting treatment</h2>
+                <p>Choose whether this amount stays as an expense entry or is converted into an asset record.</p>
+                <div class="expense-capitalization">
+                    <label class="expense-capitalization-label" for="{{ form.is_capitalized.id_for_label }}">
+                        {{ form.is_capitalized }}
+                        <span class="expense-capitalization-copy">
+                            <strong>Capitalize as a long-term asset</strong>
+                            <small>{{ form.is_capitalized.help_text }}</small>
+                        </span>
+                    </label>
+                    {% if expense and expense.is_capitalized and expense.asset %}
+                    <p class="form-text mb-0 mt-2">Linked asset: {{ expense.asset.name }}. Clearing the checkbox will remove this asset from the register.</p>
+                    {% endif %}
+                    {% for error in form.is_capitalized.errors %}<p class="expense-field-error">{{ error }}</p>{% endfor %}
+                </div>
+            </section>
+
+            <div class="expense-form-actions">
+                <a href="{% url 'finance:expenses' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bx bx-check" aria-hidden="true"></i> {% if is_edit %}Save changes{% else %}Save expense{% endif %}
+                </button>
+            </div>
         </form>
     </div>
-</div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const expenseForm = document.getElementById("expenseForm");
+    const capitalizationCheckbox = document.getElementById("{{ form.is_capitalized.id_for_label }}");
+    if (expenseForm && capitalizationCheckbox && expenseForm.dataset.confirmAssetRemoval === "true") {
+        expenseForm.addEventListener("submit", function (event) {
+            if (!capitalizationCheckbox.checked && !window.confirm("Uncapitalizing this entry will delete its linked asset record. Continue?")) {
+                event.preventDefault();
+            }
+        });
+    }
+</script>
 {% endblock %}

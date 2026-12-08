@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.billings.models import Subscription, TierConfig
+from apps.finance.models import Budget, Department, Expense
 from apps.inventory.models import Product, Purchase, PurchaseItem
 from apps.users.models import CustomUser, Store
 
@@ -313,6 +314,28 @@ class InventoryTests(TestCase):
         self.assertEqual(product.current_cost_price, 4.50)
         self.assertEqual(purchase.total_cost, 13.50)
         self.assertEqual(purchase.items.count(), 1)
+
+    def test_advanced_purchase_is_recorded_as_inventory_expense(self):
+        self.tier.features = {"advanced_finance": True}
+        self.tier.save(update_fields=["features"])
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=timezone.localdate().year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=1000,
+        )
+        product = Product.objects.create(name="Rice", store=self.store)
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("inventory:add_purchase"),
+            {**self.build_purchase_data([(product, 3, "4.50", False)]), "budget": str(budget.pk)},
+        )
+
+        self.assertRedirects(response, reverse("inventory:list_purchases"))
+        expense = Expense.objects.get(store=self.store)
+        self.assertEqual(expense.category, Expense.Category.INVENTORY)
 
     def test_deleted_purchase_item_keeps_formset_indexes_and_does_not_update_stock(self):
         first_product = Product.objects.create(name="First product", store=self.store)

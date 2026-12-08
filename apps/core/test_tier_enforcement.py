@@ -326,7 +326,7 @@ class TierEnforcementTestCase(TestCase):
             reverse("finance:add_expense"),
             {
                 "amount": "100.00",
-                "category": "SUPPLIES",
+                "category": "supplies",
                 "description": "Test expense",
                 "expense_date": timezone.now().date(),
             },
@@ -350,7 +350,7 @@ class TierEnforcementTestCase(TestCase):
         Expense.objects.create(
             store=self.enterprise_store,
             amount=100.00,
-            category="SUPPLIES",
+            category="supplies",
             description="Test expense",
             expense_date=timezone.now().date(),
             department=department,

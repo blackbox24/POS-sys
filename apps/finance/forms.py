@@ -5,13 +5,57 @@ from django import forms
 from .models import Asset, Budget, CapitalProject, Department, Expense, Vendor
 
 
+class ExpenseFilterForm(forms.Form):
+    date_from = forms.DateField(
+        required=False,
+        label="From",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
+    date_to = forms.DateField(
+        required=False,
+        label="To",
+        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+    )
+    category = forms.ChoiceField(
+        required=False,
+        label="Category",
+        choices=[("", "All categories"), *Expense.Category.choices],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    department = forms.ModelChoiceField(
+        queryset=Department.objects.none(),
+        required=False,
+        empty_label="All departments",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    capitalization = forms.ChoiceField(
+        required=False,
+        label="Accounting treatment",
+        choices=[("", "All entries"), ("expense", "Not capitalized"), ("asset", "Capitalized as asset")],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, store=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if store is not None:
+            self.fields["department"].queryset = Department.objects.filter(store=store).order_by("name")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        date_from = cleaned_data.get("date_from")
+        date_to = cleaned_data.get("date_to")
+        if date_from and date_to and date_from > date_to:
+            self.add_error("date_to", "The end date must be on or after the start date.")
+        return cleaned_data
+
+
 class ExpenseForm(forms.ModelForm):
     class Meta:
         model = Expense
-        fields = ["department", "budget", "vendor", "amount", "expense_date", "category", "description", "is_capitalized"]
+        fields = ["amount", "expense_date", "category", "description", "vendor", "department", "budget", "is_capitalized"]
         widgets = {
             "expense_date": forms.DateInput(attrs={"type": "date", "class": "form-control"}),
-            "amount": forms.NumberInput(attrs={"class": "form-control"}),
+            "amount": forms.NumberInput(attrs={"class": "form-control", "min": "0.01", "step": "0.01"}),
             "category": forms.Select(attrs={"class": "form-select"}),
             "department": forms.Select(attrs={"class": "form-select"}),
             "budget": forms.Select(attrs={"class": "form-select"}),
@@ -19,17 +63,37 @@ class ExpenseForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "is_capitalized": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
-        help_texts = {"department": "The department responsible for this expense.", "budget": "Which budget this expense should be deducted from.", "vendor": "The vendor associated with this expense (optional).", "amount": "Total cost of the expense.", "expense_date": "The date the expense occurred.", "category": "The classification of the expense.", "description": "A brief explanation of the expense.", "is_capitalized": "Check this to convert this expense into a long-term Asset."}
+        help_texts = {
+            "department": "The team or department responsible for this entry.",
+            "budget": "The selected budget is charged and must belong to the selected department.",
+            "vendor": "The supplier or payee, if known.",
+            "amount": "Enter a positive amount in Ghana cedis.",
+            "expense_date": "Use the date the expense occurred, not the date you are entering it.",
+            "category": "Choose the closest accounting category.",
+            "description": "Add enough detail to identify the purpose of this entry.",
+            "is_capitalized": "Use for an item treated as a long-term asset. You will be asked to complete the asset record after saving.",
+        }
 
     def clean(self):
         cleaned_data = super().clean()
         if not cleaned_data:
             return cleaned_data
+        department = cleaned_data.get("department")
         budget = cleaned_data.get("budget")
         amount = cleaned_data.get("amount")
 
-        if budget and amount and amount > budget.remaining_amount:
-            raise forms.ValidationError(f"Insufficient funds in {budget.department.name} {budget.get_budget_type_display()} budget. Remaining: GH₵ {budget.remaining_amount}")
+        if amount is not None and amount <= 0:
+            self.add_error("amount", "Enter an amount greater than zero.")
+
+        if budget and department and budget.department_id != department.pk:
+            self.add_error("budget", "Choose a budget that belongs to the selected department.")
+
+        if budget and amount:
+            available_amount = max(budget.remaining_amount, 0)
+            if self.instance.pk and self.instance.budget_id == budget.pk:
+                available_amount += self.instance.amount
+            if amount > available_amount:
+                self.add_error("budget", f"Insufficient funds in the selected budget. Remaining: GH₵ {available_amount:.2f}")
         return cleaned_data
 
 
