@@ -1,0 +1,237 @@
+{% extends 'apps/adminbase.html' %}
+{% block title %}Edit Profile{% endblock %}
+
+{% block styles %}
+<style>
+    .account-settings-page {
+        max-width: 1100px;
+        margin-inline: auto;
+        color: var(--clario-ink);
+    }
+
+    .account-settings-heading { margin-bottom: 1.25rem; }
+    .account-settings-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 1rem;
+        color: var(--clario-primary);
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .account-settings-back:hover { text-decoration: underline; }
+    .account-settings-eyebrow {
+        margin: 0;
+        color: var(--clario-muted);
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+    }
+
+    .account-settings-heading h1 {
+        margin: 0.25rem 0 0.35rem;
+        font-size: clamp(1.5rem, 3vw, 1.9rem);
+    }
+
+    .account-settings-heading p:last-child {
+        margin: 0;
+        color: var(--clario-muted);
+    }
+
+    .account-settings-tabs {
+        display: flex;
+        gap: 0.4rem;
+        margin-bottom: 1rem;
+        padding: 0.35rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 11px;
+        background: #edf1ed;
+    }
+
+    .account-settings-tab {
+        display: inline-flex;
+        min-height: 42px;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        padding: 0.55rem 0.8rem;
+        border-radius: 8px;
+        color: var(--clario-muted);
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .account-settings-tab:hover { background: #fff; color: var(--clario-primary); }
+    .account-settings-tab[aria-current="page"] {
+        background: var(--clario-surface);
+        color: var(--clario-primary);
+        box-shadow: 0 1px 3px rgba(34, 54, 38, 0.08);
+    }
+
+    .account-settings-card {
+        overflow: hidden;
+        border: 1px solid var(--clario-border);
+        border-radius: 15px;
+        background: var(--clario-surface);
+        box-shadow: 0 5px 20px rgba(34, 54, 38, 0.05);
+    }
+
+    .account-settings-card-header {
+        padding: 1.2rem clamp(1rem, 3vw, 1.5rem);
+        border-bottom: 1px solid var(--clario-border);
+    }
+
+    .account-settings-card-header h2 {
+        margin: 0;
+        font-size: 1.05rem;
+    }
+
+    .account-settings-card-header p {
+        margin: 0.3rem 0 0;
+        color: var(--clario-muted);
+        font-size: 0.86rem;
+    }
+
+    .account-settings-form { padding: clamp(1rem, 3vw, 1.5rem); }
+    .account-settings-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .account-settings-field { min-width: 0; }
+    .account-settings-field--wide { grid-column: 1 / -1; }
+    .account-settings-field label {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: var(--clario-ink);
+        font-size: 0.84rem;
+        font-weight: 650;
+    }
+
+    .account-settings-field .form-control,
+    .account-settings-field .form-select { width: 100%; }
+
+    .account-settings-field-error {
+        margin: 0.35rem 0 0;
+        color: #a3322b;
+        font-size: 0.78rem;
+    }
+
+    .account-settings-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        margin-top: 1.5rem;
+        padding-top: 1.1rem;
+        border-top: 1px solid var(--clario-border);
+    }
+
+    .account-settings-actions .btn { min-height: 46px; }
+
+    @media (max-width: 600px) {
+        .account-settings-form-grid { grid-template-columns: 1fr; gap: 0.9rem; }
+        .account-settings-field--wide { grid-column: auto; }
+        .account-settings-actions { flex-direction: column-reverse; }
+        .account-settings-actions .btn { width: 100%; }
+        .account-settings-tab { padding-inline: 0.45rem; font-size: 0.78rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .account-settings-tab { transition: none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="container-xxl flex-grow-1 container-p-y account-settings-page">
+    <header class="account-settings-heading">
+        <a class="account-settings-back" href="{% url 'users:profile_view' %}#profile-overview"><span aria-hidden="true">←</span> Profile overview</a>
+        <p class="account-settings-eyebrow">Personal settings</p>
+        <h1>Edit profile</h1>
+        <p>Update the contact information associated with your account.</p>
+    </header>
+
+    <nav class="account-settings-tabs" aria-label="Account settings">
+        <a class="account-settings-tab" href="{% url 'users:profile_view' %}#profile-overview">Profile overview</a>
+        <a class="account-settings-tab" href="{% url 'users:edit_profile' %}#profile-details" aria-current="page">Edit profile</a>
+        <a class="account-settings-tab" href="{% url 'account_change_password' %}#security-details">Sign-in &amp; security</a>
+    </nav>
+
+    <section class="account-settings-card" id="profile-details" aria-labelledby="profile-details-title">
+        <div class="account-settings-card-header">
+            <h2 id="profile-details-title">Your information</h2>
+            <p>This information helps identify your account and reach you when needed.</p>
+        </div>
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger m-3" role="alert">
+                {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+            </div>
+        {% endif %}
+
+        <form class="account-settings-form" method="post">
+            {% csrf_token %}
+            <div class="account-settings-form-grid">
+                <div class="account-settings-field">
+                    <label for="{{ form.first_name.id_for_label }}">First name</label>
+                    {{ form.first_name }}
+                    {% for error in form.first_name.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field">
+                    <label for="{{ form.last_name.id_for_label }}">Last name</label>
+                    {{ form.last_name }}
+                    {% for error in form.last_name.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field">
+                    <label for="{{ form.email.id_for_label }}">Email address</label>
+                    {{ form.email }}
+                    {% for error in form.email.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field">
+                    <label for="{{ form.phone_number.id_for_label }}">Phone number</label>
+                    {{ form.phone_number }}
+                    {% for error in form.phone_number.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field account-settings-field--wide">
+                    <label for="{{ form.address.id_for_label }}">Address</label>
+                    {{ form.address }}
+                    {% for error in form.address.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field">
+                    <label for="{{ form.country.id_for_label }}">Country</label>
+                    {{ form.country }}
+                    {% for error in form.country.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field">
+                    <label for="{{ form.state.id_for_label }}">State / region</label>
+                    {{ form.state }}
+                    {% for error in form.state.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field">
+                    <label for="{{ form.zip_code.id_for_label }}">Postal code</label>
+                    {{ form.zip_code }}
+                    {% for error in form.zip_code.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="account-settings-field">
+                    <label for="{{ form.dob.id_for_label }}">Date of birth</label>
+                    {{ form.dob }}
+                    {% for error in form.dob.errors %}<p class="account-settings-field-error">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <div class="account-settings-actions">
+                <a href="{% url 'users:profile_view' %}#profile-overview" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save profile</button>
+            </div>
+        </form>
+    </section>
+</main>
+{% endblock %}

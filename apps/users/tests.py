@@ -165,14 +165,35 @@ class ProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "test@test.com")
         self.assertContains(response, "1234567890")
+        self.assertContains(response, 'id="profile-overview"')
+        self.assertContains(response, 'href="/users/profile/edit/#profile-details"')
+        self.assertContains(response, 'href="/accounts/password/change/#security-details"')
+        self.assertNotContains(response, 'name="first_name"')
 
-    def test_profile_view_post_valid(self):
+    def test_password_change_page_targets_security_section(self):
+        response = self.client.get(reverse("account_change_password"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="security-details"')
+        self.assertContains(response, 'name="oldpassword"')
+        self.assertContains(response, 'name="password1"')
+        self.assertContains(response, 'name="password2"')
+        self.assertContains(response, 'href="/users/profile/#profile-overview"')
+        self.assertContains(response, 'aria-label="Show current password"')
+
+    def test_edit_profile_page_targets_form_and_saves_details(self):
+        response = self.client.get(reverse("users:edit_profile"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="profile-details"')
+        self.assertContains(response, 'name="first_name"')
+        self.assertContains(response, 'href="/users/profile/#profile-overview"')
+
         # Set initial values
         self.user.first_name = "Old"
         self.user.save()
 
         data = {"first_name": "New", "last_name": "Name", "email": "test@test.com", "phone_number": "0987654321", "address": "New Address", "country": "New Country", "state": "New State", "zip_code": "12345", "dob": "1990-01-01"}
-        response = self.client.post(reverse("users:profile_view"), data)
+        response = self.client.post(reverse("users:edit_profile"), data)
         self.assertRedirects(response, reverse("users:profile_view"))
 
         self.user.refresh_from_db()
@@ -181,3 +202,30 @@ class ProfileTests(TestCase):
         self.assertEqual(self.user.first_name, "New")
         self.assertEqual(self.user.phone_number, "0987654321")
         self.assertEqual(self.profile.address, "New Address")
+
+
+class StoreSettingsTests(TestCase):
+    def setUp(self):
+        self.store = Store.objects.create(name="Test Store", address="123 Street", phone="12345678901")
+        self.user = CustomUser.objects.create_user(email="store@test.com", password="password", store=self.store)
+        self.user.user_permissions.add(Permission.objects.get(codename="change_store"))
+        self.client.force_login(self.user)
+        self.url = reverse("users:edit_store")
+
+    def test_store_edit_screen_targets_form_and_saves_details(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="store-details"')
+        self.assertContains(response, "Store information")
+        self.assertContains(response, reverse("core:settings"))
+
+        response = self.client.post(
+            self.url,
+            {"name": "Updated Store", "address": "456 New Street", "phone": "12345678902"},
+        )
+
+        self.assertRedirects(response, reverse("core:settings"))
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.name, "Updated Store")
+        self.assertEqual(self.store.address, "456 New Street")

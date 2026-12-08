@@ -230,7 +230,7 @@
 
             {% if request.user.store and perms.users.change_store %}
             <div class="settings-card-footer">
-                <a href="{% url 'users:edit_store' %}" class="btn btn-primary">Edit store details</a>
+                <a href="{% url 'users:edit_store' %}#store-details" class="btn btn-primary">Edit store details</a>
             </div>
             {% elif request.user.store %}
             <p class="settings-permission-note">You can view store details, but don’t have permission to edit them.</p>
@@ -269,7 +269,7 @@
             </dl>
 
             <div class="settings-card-footer">
-                <a href="{% url 'users:profile_view' %}" class="btn btn-primary">Edit profile</a>
+                <a href="{% url 'users:edit_profile' %}#profile-details" class="btn btn-primary">Edit profile</a>
             </div>
         </section>
 
@@ -300,7 +300,7 @@
             </dl>
 
             <div class="settings-card-footer">
-                <a href="{% url 'account_change_password' %}" class="btn btn-outline-primary">Change password</a>
+                <a href="{% url 'account_change_password' %}#security-details" class="btn btn-outline-primary">Change password</a>
             </div>
         </section>
     </div>

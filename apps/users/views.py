@@ -1,12 +1,9 @@
-import logging
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Count, Q
 from django.http import HttpRequest
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.views.decorators.http import require_POST
@@ -19,8 +16,6 @@ from .forms import ProfileForm, StoreForm, UserForm
 from .models import CustomUser as User
 from .models import Profile
 from .utils import _sync_user_group, send_password_reset_email, send_welcome_email
-
-logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -41,24 +36,25 @@ def edit_store_view(request) -> HttpResponse:
 
 @login_required
 def profile_view(request: HttpRequest) -> HttpResponse:
-    template_name = "account/profile.html"
+    profile = Profile.objects.filter(user=request.user).first()
+    context = {
+        "section": "profile",
+        "profile_obj": profile,
+    }
+    return render(request, "account/profile.html", context)
+
+
+@login_required
+def edit_profile_view(request: HttpRequest) -> HttpResponse:
     user = request.user
-
-    # Always get or create a profile – never None
     profile, _ = Profile.objects.get_or_create(user=user)  # type: ignore
-
     if request.method == "POST":
         form = ProfileForm(request.POST, instance=user, profile=profile)
 
         if form.is_valid():
-            try:
-                # pass user object to save method
-                form.save(user=user, commit=True)
-                messages.success(request, "Hooray! Your profile has been updated.")
-            except Exception as e:
-                logger.exception(f"Error saving profile: {e}")
-                messages.error(request, "Something went wrong. Please try again.")
-            return redirect(reverse("users:profile_view"))
+            form.save(user=user, commit=True)
+            messages.success(request, "Your profile has been updated.")
+            return redirect("users:profile_view")
         else:
             messages.error(request, "Please correct the errors below.")
     else:
@@ -67,9 +63,9 @@ def profile_view(request: HttpRequest) -> HttpResponse:
     context = {
         "section": "profile",
         "form": form,
-        "profile_obj": profile,  # optional: to display current photo
+        "profile_obj": profile,
     }
-    return render(request, template_name, context)
+    return render(request, "account/edit_profile.html", context)
 
 
 @login_required

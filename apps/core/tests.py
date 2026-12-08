@@ -183,7 +183,8 @@ class SettingsPageTests(TestCase):
         self.assertContains(response, "123 Main Street")
         self.assertContains(response, "Your profile")
         self.assertContains(response, "Sign-in &amp; security")
-        self.assertContains(response, reverse("users:profile_view"))
+        self.assertContains(response, reverse("users:edit_profile"))
+        self.assertContains(response, "#profile-details")
         self.assertContains(response, reverse("account_change_password"))
         self.assertNotContains(response, reverse("users:edit_store"))
 
