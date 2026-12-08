@@ -1,3 +1,5 @@
+from typing import cast
+
 from django import forms
 
 from apps.inventory.models import Product
@@ -66,10 +68,10 @@ class SaleItemForm(forms.ModelForm):
     def __init__(self, *args, store=None, **kwargs):
         super().__init__(*args, **kwargs)
         if store is not None:
-            self.fields["product"].queryset = Product.objects.filter(store=store).order_by("name")
+            cast("forms.ModelChoiceField[Product]", self.fields["product"]).queryset = Product.objects.filter(store=store).order_by("name")
 
 
-SaleItemFormSet = forms.inlineformset_factory(  # type: ignore
+SaleItemFormSet = forms.inlineformset_factory(
     Sale,
     SaleItem,
     form=SaleItemForm,

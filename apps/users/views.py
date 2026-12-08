@@ -1,3 +1,5 @@
+from typing import cast
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Count, Q
@@ -36,7 +38,8 @@ def edit_store_view(request) -> HttpResponse:
 
 @login_required
 def profile_view(request: HttpRequest) -> HttpResponse:
-    profile = Profile.objects.filter(user=request.user).first()
+    user = cast("User", request.user)
+    profile = Profile.objects.filter(user=user).first()
     context = {
         "section": "profile",
         "profile_obj": profile,
@@ -46,8 +49,8 @@ def profile_view(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def edit_profile_view(request: HttpRequest) -> HttpResponse:
-    user = request.user
-    profile, _ = Profile.objects.get_or_create(user=user)  # type: ignore
+    user = cast("User", request.user)
+    profile, _ = Profile.objects.get_or_create(user=user)
     if request.method == "POST":
         form = ProfileForm(request.POST, instance=user, profile=profile)
 

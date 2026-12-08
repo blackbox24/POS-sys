@@ -1,4 +1,5 @@
 import datetime
+from typing import cast
 
 from django import forms
 
@@ -38,10 +39,12 @@ class ExpenseFilterForm(forms.Form):
     def __init__(self, *args, store=None, **kwargs):
         super().__init__(*args, **kwargs)
         if store is not None:
-            self.fields["department"].queryset = Department.objects.filter(store=store).order_by("name")
+            cast("forms.ModelChoiceField[Department]", self.fields["department"]).queryset = Department.objects.filter(store=store).order_by("name")
 
     def clean(self):
         cleaned_data = super().clean()
+        if cleaned_data is None:
+            return cleaned_data
         date_from = cleaned_data.get("date_from")
         date_to = cleaned_data.get("date_to")
         if date_from and date_to and date_from > date_to:
@@ -76,7 +79,7 @@ class ExpenseForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        if not cleaned_data:
+        if cleaned_data is None:
             return cleaned_data
         department = cleaned_data.get("department")
         budget = cleaned_data.get("budget")

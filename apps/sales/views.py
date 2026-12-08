@@ -164,23 +164,22 @@ def export_sales_view(request) -> HttpResponse:
 @permission_required("sales.add_sale", raise_exception=True)
 @check_subscription
 def add_sale_view(request) -> HttpResponse:
-    formset_kwargs = {"form_kwargs": {"store": request.user.store}}
     template_name = "sales/add.html"
     is_post = request.method == "POST"
     form = SaleForm(request.POST if is_post else None)
-    formset = SaleItemFormSet(request.POST if is_post else None, **formset_kwargs)
+    formset = SaleItemFormSet(request.POST if is_post else None, form_kwargs={"store": request.user.store})
     context = {
         "section": "sales",
         "subsection": "sale",
         "form": form,
         "formset": formset,
-        "has_products": formset.empty_form.fields["product"].queryset.exists(),
+        "has_products": Product.objects.filter(store=request.user.store).exists(),
     }
 
     if is_post:
         if form.is_valid() and formset.is_valid():
             items_to_sell = []
-            requested_quantities = {}
+            requested_quantities: dict[int, int] = {}
             for item_form in formset:
                 if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE"):
                     product = item_form.cleaned_data["product"]

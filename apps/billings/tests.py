@@ -165,6 +165,9 @@ class BillingTests(TestCase):
         self.assertEqual(payment.status, "success")
         self.assertIsNotNone(payment.paid_at)
         self.assertEqual(subscription.status, "active")
+        assert payment.paid_at is not None
+        assert subscription.current_period_start is not None
+        assert subscription.current_period_end is not None
         self.assertEqual(subscription.current_period_start, payment.paid_at)
         self.assertEqual(subscription.current_period_end - subscription.current_period_start, timedelta(days=30))
         self.assertEqual(subscription.activated_by_payment, payment)

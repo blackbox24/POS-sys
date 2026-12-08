@@ -2,6 +2,7 @@ import csv
 import datetime
 from decimal import Decimal
 from io import StringIO
+from typing import TYPE_CHECKING, cast
 
 from django.contrib.auth.models import Permission
 from django.test import TestCase
@@ -13,6 +14,11 @@ from apps.finance.forms import ExpenseFilterForm, ExpenseForm
 from apps.finance.models import Asset, Budget, CapitalProject, Department, Expense, Vendor
 from apps.sales.models import Sale
 from apps.users.models import CustomUser, Store
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from django import forms
 
 
 class FinanceTests(TestCase):
@@ -65,13 +71,13 @@ class FinanceTests(TestCase):
 
     def test_expense_categories_cover_common_business_costs(self):
         category_choices = dict(Expense.Category.choices)
-        filter_choices = dict(ExpenseFilterForm().fields["category"].choices)
+        filter_choices = cast("Iterable[tuple[str, str]]", cast("forms.ChoiceField", ExpenseFilterForm().fields["category"]).choices)
 
         self.assertEqual(category_choices[Expense.Category.INVENTORY], "Inventory / Stock Purchases")
         self.assertEqual(category_choices[Expense.Category.PAYROLL], "Salaries & Wages")
         self.assertEqual(category_choices[Expense.Category.PROFESSIONAL], "Professional Services")
         self.assertEqual(category_choices[Expense.Category.SUPPLIES], "Supplies & Consumables")
-        self.assertIn(Expense.Category.INVENTORY, filter_choices)
+        self.assertIn((Expense.Category.INVENTORY, "Inventory / Stock Purchases"), list(filter_choices))
 
 
 class FinanceDashboardTests(TestCase):
@@ -308,7 +314,7 @@ class ExpensePageTests(TestCase):
         expense = Expense.objects.get(store=self.store)
         self.assertTrue(expense.is_capitalized)
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"{reverse('finance:add_asset')}?expense_id={expense.pk}")
+        self.assertEqual(response["Location"], f"{reverse('finance:add_asset')}?expense_id={expense.pk}")
 
     def test_expense_form_rejects_references_from_another_store(self):
         self.grant_permissions("add_expense")

@@ -1,7 +1,7 @@
 import csv
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -20,6 +20,27 @@ from .models import Asset, Budget, CapitalProject, Department, Expense, Vendor
 
 if TYPE_CHECKING:
     from django import forms
+
+
+class BudgetDashboardRow(TypedDict):
+    budget: Budget
+    committed_amount: Decimal
+    usage_pct: Decimal
+    progress: float
+    is_over: bool
+    is_unbudgeted: bool
+    usage_label: str
+    over_amount: Decimal
+
+
+class ActivityEntry(TypedDict):
+    recorded_at: datetime
+    date: date
+    type: str
+    title: str
+    detail: str
+    amount: Decimal
+    status: str
 
 
 @login_required
@@ -54,7 +75,7 @@ def finance_dashboard(request) -> HttpResponse:
 
     budgets = list(Budget.objects.filter(department__store=store, fiscal_year=today.year).select_related("department").order_by("department__name", "budget_type"))
     overspending_alerts = []
-    budget_rows = []
+    budget_rows: list[BudgetDashboardRow] = []
     budget_chart_data: dict[str, list[float | str]] = {"labels": [], "allocated": [], "committed": []}
 
     for budget in budgets:
@@ -107,7 +128,7 @@ def finance_dashboard(request) -> HttpResponse:
     pending_projects = list(pending_projects_query.select_related("department").order_by("-created_at")[:5])
     pending_project_summary = pending_projects_query.aggregate(count=Count("pk"), total=Sum("estimated_cost"))
 
-    activity = []
+    activity: list[ActivityEntry] = []
     for sale in sales.select_related("customer").order_by("-created_at")[:8]:
         customer_name = sale.customer.name if sale.customer else "Walk-in customer"
         payment_method = dict(Sale.PAYMENT_METHOD_CHOICES).get(sale.payment_method, sale.payment_method)

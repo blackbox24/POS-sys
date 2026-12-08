@@ -1,3 +1,5 @@
+from typing import cast
+
 from django import forms
 
 from .models import Category, Product, Purchase, PurchaseItem
@@ -33,7 +35,7 @@ class ProductForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["category"].queryset = Category.objects.order_by("name")
+        cast("forms.ModelChoiceField[Category]", self.fields["category"]).queryset = Category.objects.order_by("name")
 
 
 class PurchaseForm(forms.ModelForm):
@@ -87,7 +89,7 @@ class PurchaseItemForm(forms.ModelForm):
         store = kwargs.pop("store", None)
         super().__init__(*args, **kwargs)
         product_queryset = Product.objects.none() if store is None else Product.objects.filter(store=store)
-        self.fields["product"].queryset = product_queryset.order_by("name")
+        cast("forms.ModelChoiceField[Product]", self.fields["product"]).queryset = product_queryset.order_by("name")
 
     def clean_quantity(self):
         quantity = self.cleaned_data["quantity"]
@@ -102,7 +104,7 @@ class PurchaseItemForm(forms.ModelForm):
         return cost_price
 
 
-PurchaseItemFormSet = forms.inlineformset_factory(  # type: ignore
+PurchaseItemFormSet = forms.inlineformset_factory(
     Purchase,
     PurchaseItem,
     form=PurchaseItemForm,
