@@ -34,6 +34,11 @@
     .product-field select { padding: 0.55rem 2rem 0.55rem 0.75rem; }
     .product-field input:focus, .product-field select:focus { border-color: var(--clario-primary); box-shadow: 0 0 0 3px rgba(40, 122, 63, 0.12); outline: 0; }
     .product-field input[readonly] { background: #f5f7f5; color: #68756c; }
+    .product-field .select2-container { width: 100% !important; }
+    .product-field .select2-container--default .select2-selection--single { min-height: 46px; border: 1px solid var(--clario-border); border-radius: 9px; background: #fff; }
+    .product-field .select2-container--default .select2-selection--single .select2-selection__rendered { min-height: 44px; padding-left: 0.75rem; color: var(--clario-ink); line-height: 44px; }
+    .product-field .select2-container--default .select2-selection--single .select2-selection__placeholder { color: var(--clario-muted); }
+    .product-field .select2-container--default .select2-selection--single .select2-selection__arrow { top: 0.35rem; right: 0.35rem; }
     .product-field__help { margin: 0.38rem 0 0; color: var(--clario-muted); font-size: 0.72rem; line-height: 1.45; }
     .product-field__errors { margin: 0.4rem 0 0; padding: 0; color: #a53d2b; font-size: 0.73rem; font-weight: 600; list-style: none; }
     .product-field--error input, .product-field--error select { border-color: #c94d3b; }
@@ -129,6 +134,7 @@
                                 {% if field.help_text %}
                                     {% if field.name != "sku" or form.instance.pk %}<p class="product-field__help">{{ field.help_text }}</p>{% endif %}
                                 {% endif %}
+                                {% if field.name == "category" %}<p class="product-field__help">Search the list or choose Other if none of the categories fit.</p>{% endif %}
                                 {% if field.errors %}
                                     <ul class="product-field__errors" id="{{ field.auto_id }}_errors" role="alert">
                                         {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
@@ -180,4 +186,17 @@
         </aside>
     </div>
 </main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const $productCategory = $(".product-category-select");
+    if ($productCategory.length && $.fn.select2) {
+        $productCategory.select2({
+            placeholder: "Search or select a category",
+            allowClear: true,
+            width: "100%"
+        });
+    }
+</script>
 {% endblock %}

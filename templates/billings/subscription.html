@@ -36,6 +36,10 @@
         color: var(--clario-muted);
     }
 
+    .billing-page-actions {
+        flex: 0 0 auto;
+    }
+
     .subscription-overview {
         position: relative;
         overflow: hidden;
@@ -342,7 +346,16 @@
     @media (max-width: 767.98px) {
         .billing-page-heading {
             align-items: flex-start;
+            flex-direction: column;
             margin-bottom: 1.15rem;
+        }
+
+        .billing-page-actions {
+            width: 100%;
+        }
+
+        .billing-page-actions .btn {
+            width: 100%;
         }
 
         .overview-grid {
@@ -414,6 +427,9 @@
             <p class="billing-eyebrow">Account billing</p>
             <h1>Subscription &amp; plans</h1>
             <p>Manage your plan and check your payment status.</p>
+        </div>
+        <div class="billing-page-actions">
+            <a class="btn btn-outline-primary" href="{% url 'billings:payment_history' %}">Payment history</a>
         </div>
     </header>
 

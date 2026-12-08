@@ -67,6 +67,40 @@ class BillingTests(TestCase):
 
         response = self.client.get(reverse("billings:payment_history"))
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No payments yet")
+        self.assertNotContains(response, 'id="paymentTable"')
+
+    def test_payment_history_shows_store_scoped_payment_summaries(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="view_payment"))
+        self.client.force_login(self.user)
+        Payment.objects.create(
+            store=self.store,
+            tier=self.tier,
+            amount="100.00",
+            method="manual",
+            status="success",
+        )
+        Payment.objects.create(
+            store=self.store,
+            tier=self.tier,
+            amount="100.00",
+            method="manual",
+            status="manual_review",
+        )
+        other_store = Store.objects.create(name="Other Store", address="456 St", phone="12345678902")
+        Payment.objects.create(
+            store=other_store,
+            tier=self.tier,
+            amount="200.00",
+            method="manual",
+            status="success",
+        )
+
+        response = self.client.get(reverse("billings:payment_history"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["payment_stats"], {"total": 2, "successful": 1, "needs_attention": 1})
+        self.assertEqual(list(response.context["payments"].values_list("store_id", flat=True)), [self.store.pk] * 2)
 
     def test_switch_tier_creates_pending_subscription_and_payment_when_none_exists(self):
         perm = Permission.objects.get(codename="change_subscription")

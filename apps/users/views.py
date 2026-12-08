@@ -2,6 +2,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.db.models import Count, Q
 from django.http import HttpRequest
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -74,9 +75,33 @@ def profile_view(request: HttpRequest) -> HttpResponse:
 @login_required
 @permission_required("users.view_customuser", raise_exception=True)
 def index(request) -> HttpResponse:
-    users = User.objects.filter(store=request.user.store).exclude(email=request.user.email)
+    users = User.objects.filter(store=request.user.store).exclude(pk=request.user.pk)
+    summary = users.aggregate(
+        total=Count("pk"),
+        active=Count("pk", filter=Q(is_active=True)),
+        inactive=Count("pk", filter=Q(is_active=False)),
+    )
     template_name = "users/index.html"
-    context = {"section": "users", "users": users}
+    context = {
+        "section": "users",
+        "users": users,
+        "member_count": summary["total"],
+        "active_member_count": summary["active"],
+        "inactive_member_count": summary["inactive"],
+    }
+    return render(request, template_name, context)
+
+
+@login_required
+@permission_required("users.view_customuser", raise_exception=True)
+def user_detail_view(request, pk: int) -> HttpResponse:
+    user_obj = get_object_or_404(User, pk=pk, store=request.user.store)
+    template_name = "users/user_detail.html"
+    context = {
+        "section": "users",
+        "user_obj": user_obj,
+        "is_self": user_obj.pk == request.user.pk,
+    }
     return render(request, template_name, context)
 
 
@@ -111,7 +136,14 @@ def add_user_view(request) -> HttpResponse:
         form = UserForm()
 
     template_name = "users/add_user.html"
-    context = {"section": "users", "form": form}
+    context = {
+        "section": "users",
+        "form": form,
+        "is_editing": False,
+        "page_title": "Add team member",
+        "page_description": "Create a staff account and choose the level of access it needs.",
+        "submit_label": "Create team member",
+    }
     return render(request, template_name, context)
 
 
@@ -127,14 +159,22 @@ def edit_user_view(request, pk: int) -> HttpResponse:
             user, _ = form.save()
             _sync_user_group(user)
             messages.success(request, f"User {user.email} updated successfully.")
-            return redirect("users:index")
+            return redirect("users:detail_user", pk=user.pk)
         else:
             messages.error(request, "Failed to update user. Please check the form fields.")
     else:
         form = UserForm(instance=user)
 
     template_name = "users/edit_user.html"
-    context = {"section": "users", "form": form, "user_obj": user}
+    context = {
+        "section": "users",
+        "form": form,
+        "user_obj": user,
+        "is_editing": True,
+        "page_title": "Edit team member",
+        "page_description": "Update this team member's contact details and access role.",
+        "submit_label": "Save changes",
+    }
     return render(request, template_name, context)
 
 
@@ -167,6 +207,8 @@ def reset_user_password_view(request, pk: int) -> HttpResponse:
     send_password_reset_email(user, new_password)
 
     messages.success(request, f"Password for {user.email} has been reset and emailed.")
+    if request.POST.get("return_to_detail") == "1":
+        return redirect("users:detail_user", pk=user.pk)
     return redirect("users:index")
 
 
@@ -180,4 +222,6 @@ def toggle_user_activity_view(request, pk: int) -> HttpResponse:
 
     status = "activated" if user.is_active else "deactivated"
     messages.success(request, f"User {user.email} has been {status}.")
+    if request.POST.get("return_to_detail") == "1":
+        return redirect("users:detail_user", pk=user.pk)
     return redirect("users:index")

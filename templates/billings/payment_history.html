@@ -1,53 +1,505 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
 {% block title %}Payment History{% endblock %}
 
+{% block styles %}
+<style>
+    .payment-history-page {
+        max-width: 1280px;
+        margin-inline: auto;
+        color: var(--clario-ink);
+    }
+
+    .payment-page-heading {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.35rem;
+    }
+
+    .payment-eyebrow,
+    .payment-metric-label {
+        margin: 0;
+        color: var(--clario-muted);
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+    }
+
+    .payment-page-heading h1 {
+        margin: 0.25rem 0 0.35rem;
+        font-size: clamp(1.55rem, 3vw, 2rem);
+    }
+
+    .payment-page-heading p:last-child {
+        margin: 0;
+        color: var(--clario-muted);
+    }
+
+    .payment-page-action {
+        flex: 0 0 auto;
+        min-height: 44px;
+    }
+
+    .payment-metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.9rem;
+        margin-bottom: 1.35rem;
+    }
+
+    .payment-metric {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 13px;
+        background: var(--clario-surface);
+        box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035);
+    }
+
+    .payment-metric-icon {
+        display: grid;
+        width: 2.55rem;
+        height: 2.55rem;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 11px;
+        background: #f0f3f0;
+        color: #526057;
+    }
+
+    .payment-metric-icon svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+    }
+
+    .payment-metric--success .payment-metric-icon {
+        background: #edf8ef;
+        color: #236a38;
+    }
+
+    .payment-metric--pending .payment-metric-icon {
+        background: #fff8e8;
+        color: #805c16;
+    }
+
+    .payment-metric-value {
+        display: block;
+        margin-top: 0.2rem;
+        font-size: 1.2rem;
+        font-weight: 800;
+        line-height: 1.15;
+    }
+
+    .payment-records {
+        overflow: hidden;
+        border: 1px solid var(--clario-border);
+        border-radius: 15px;
+        background: var(--clario-surface);
+        box-shadow: 0 5px 20px rgba(34, 54, 38, 0.045);
+    }
+
+    .payment-records-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 1.1rem 1.25rem;
+        border-bottom: 1px solid var(--clario-border);
+    }
+
+    .payment-records-heading h2 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 750;
+    }
+
+    .payment-records-count {
+        color: var(--clario-muted);
+        font-size: 0.82rem;
+    }
+
+    .payment-table-wrap {
+        padding: 0.25rem 1.25rem 1rem;
+    }
+
+    .payment-table {
+        width: 100% !important;
+        margin: 0;
+    }
+
+    .payment-table thead th {
+        padding: 0.85rem 0.75rem;
+        border-bottom: 1px solid var(--clario-border);
+        color: var(--clario-muted);
+        font-size: 0.7rem;
+        font-weight: 750;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+    }
+
+    .payment-table tbody td {
+        padding: 0.95rem 0.75rem;
+        border-bottom: 1px solid #edf0ed;
+        vertical-align: middle;
+    }
+
+    .payment-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .payment-date {
+        display: grid;
+        gap: 0.2rem;
+        white-space: nowrap;
+    }
+
+    .payment-date time {
+        font-weight: 650;
+    }
+
+    .payment-date span {
+        color: var(--clario-muted);
+        font-size: 0.78rem;
+    }
+
+    .payment-tier {
+        font-weight: 700;
+    }
+
+    .payment-amount {
+        white-space: nowrap;
+        font-weight: 750;
+    }
+
+    .payment-method {
+        color: var(--clario-muted);
+    }
+
+    .payment-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.32rem 0.62rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .payment-status::before {
+        width: 0.42rem;
+        height: 0.42rem;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+    }
+
+    .payment-status--success {
+        border-color: #cce8d3;
+        background: #edf8ef;
+        color: #236a38;
+    }
+
+    .payment-status--pending,
+    .payment-status--manual_review {
+        border-color: #f0dfb6;
+        background: #fff8e8;
+        color: #805c16;
+    }
+
+    .payment-status--failed {
+        border-color: #f0d4d1;
+        background: #fff2f0;
+        color: #9b3b32;
+    }
+
+    .payment-empty {
+        padding: 2.5rem 1.25rem;
+        text-align: center;
+    }
+
+    .payment-empty-icon {
+        display: grid;
+        width: 3rem;
+        height: 3rem;
+        margin: 0 auto 0.8rem;
+        place-items: center;
+        border-radius: 50%;
+        background: #f0f3f0;
+        color: var(--clario-muted);
+    }
+
+    .payment-empty-icon svg {
+        width: 1.4rem;
+        height: 1.4rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+    }
+
+    .payment-empty h2 {
+        margin: 0 0 0.35rem;
+        font-size: 1rem;
+    }
+
+    .payment-empty p {
+        margin: 0 0 1rem;
+        color: var(--clario-muted);
+    }
+
+    .payment-records .dt-container {
+        padding-top: 0.7rem;
+    }
+
+    .payment-records .dt-search input {
+        min-height: 40px;
+        margin-left: 0.45rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 8px;
+        padding: 0.45rem 0.7rem;
+    }
+
+    .payment-records .dt-length select {
+        min-height: 38px;
+        border: 1px solid var(--clario-border);
+        border-radius: 8px;
+        padding: 0.35rem 1.6rem 0.35rem 0.55rem;
+    }
+
+    @media (max-width: 767.98px) {
+        .payment-page-heading {
+            align-items: flex-start;
+            flex-direction: column;
+            margin-bottom: 1.1rem;
+        }
+
+        .payment-page-action {
+            width: 100%;
+        }
+
+        .payment-page-action .btn {
+            width: 100%;
+        }
+
+        .payment-metrics {
+            gap: 0.65rem;
+        }
+
+        .payment-metric {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 0.6rem;
+            padding: 0.8rem;
+        }
+
+        .payment-metric-icon {
+            width: 2.2rem;
+            height: 2.2rem;
+        }
+
+        .payment-metric-label {
+            font-size: 0.63rem;
+            letter-spacing: 0.05em;
+        }
+
+        .payment-metric-value {
+            font-size: 1.05rem;
+        }
+
+        .payment-records-heading {
+            padding: 1rem;
+        }
+
+        .payment-table-wrap {
+            padding: 0.25rem 0.8rem 0.8rem;
+        }
+
+        .payment-table,
+        .payment-table tbody {
+            display: block;
+        }
+
+        .payment-table thead {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+        }
+
+        .payment-table tbody tr {
+            display: block;
+            margin: 0.75rem 0;
+            padding: 0.55rem 0.75rem;
+            border: 1px solid var(--clario-border);
+            border-radius: 11px;
+            background: #fff;
+        }
+
+        .payment-table tbody td {
+            display: grid;
+            grid-template-columns: minmax(6.2rem, 0.7fr) minmax(0, 1fr);
+            gap: 0.75rem;
+            padding: 0.65rem 0.15rem;
+            border-bottom: 1px solid #edf0ed;
+            white-space: normal;
+        }
+
+        .payment-table tbody td::before {
+            color: var(--clario-muted);
+            content: attr(data-label);
+            font-size: 0.68rem;
+            font-weight: 750;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .payment-table tbody td:last-child {
+            border-bottom: 0;
+        }
+
+        .payment-date {
+            white-space: normal;
+        }
+
+        .payment-records .dt-search {
+            margin-top: 0.65rem;
+        }
+
+        .payment-records .dt-search input {
+            width: min(100%, 220px);
+            margin-left: 0;
+        }
+    }
+
+    @media (max-width: 380px) {
+        .payment-metrics {
+            grid-template-columns: 1fr;
+        }
+
+        .payment-metric {
+            align-items: center;
+            flex-direction: row;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header">
-            <h5 class="card-title">Payment History</h5>
+<main class="container-xxl flex-grow-1 container-p-y payment-history-page">
+    <header class="payment-page-heading">
+        <div>
+            <p class="payment-eyebrow">Account billing</p>
+            <h1>Payment history</h1>
+            <p>Review subscription payments and their latest status.</p>
         </div>
-        <div class="table-responsive text-nowrap" style="padding: 0.782rem 1.25rem">
-            <table class="table display" id="paymentTable">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Tier</th>
-                        <th>Amount</th>
-                        <th>Method</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody class="table-border-bottom-0">
-                    {% for payment in payments %}
-                    <tr>
-                        <td>{{ payment.created_at|date:"Y-m-d H:i" }}</td>
-                        <td>{{ payment.tier.display_name }}</td>
-                        <td>{{ payment.amount }} {{ payment.currency }}</td>
-                        <td>{{ payment.get_method_display }}</td>
-                        <td>
-                            {% if payment.status == 'success' %}
-                                <span class="badge bg-label-success">Success</span>
-                            {% elif payment.status == 'pending' %}
-                                <span class="badge bg-label-warning">Pending</span>
-                            {% else %}
-                                <span class="badge bg-label-danger">{{ payment.get_status_display }}</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="payment-page-action">
+            <a class="btn btn-outline-primary" href="{% url 'billings:subscription' %}">Manage subscription</a>
         </div>
-    </div>
-</div>
+    </header>
+
+    <section class="payment-metrics" aria-label="Payment summary">
+        <article class="payment-metric">
+            <span class="payment-metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M8 14h3"></path></svg>
+            </span>
+            <div>
+                <p class="payment-metric-label">All payments</p>
+                <strong class="payment-metric-value">{{ payment_stats.total }}</strong>
+            </div>
+        </article>
+        <article class="payment-metric payment-metric--success">
+            <span class="payment-metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"></path></svg>
+            </span>
+            <div>
+                <p class="payment-metric-label">Successful</p>
+                <strong class="payment-metric-value">{{ payment_stats.successful }}</strong>
+            </div>
+        </article>
+        <article class="payment-metric payment-metric--pending">
+            <span class="payment-metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+            </span>
+            <div>
+                <p class="payment-metric-label">Awaiting confirmation</p>
+                <strong class="payment-metric-value">{{ payment_stats.needs_attention }}</strong>
+            </div>
+        </article>
+    </section>
+
+    <section class="payment-records" aria-labelledby="payment-records-title">
+        <div class="payment-records-heading">
+            <h2 id="payment-records-title">Transactions</h2>
+            <span class="payment-records-count">{{ payment_stats.total }} record{{ payment_stats.total|pluralize }}</span>
+        </div>
+        {% if payments %}
+            <div class="payment-table-wrap">
+                <table class="table payment-table" id="paymentTable">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Plan</th>
+                            <th scope="col">Amount</th>
+                            <th scope="col">Method</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payment in payments %}
+                            <tr>
+                                <td data-label="Date">
+                                    <div class="payment-date">
+                                        <time datetime="{{ payment.created_at|date:'c' }}">{{ payment.created_at|date:"M j, Y" }}</time>
+                                        <span>{{ payment.created_at|date:"g:i A" }}</span>
+                                    </div>
+                                </td>
+                                <td data-label="Plan"><span class="payment-tier">{{ payment.tier.display_name }}</span></td>
+                                <td data-label="Amount"><span class="payment-amount">{{ payment.currency }} {{ payment.amount|floatformat:2 }}</span></td>
+                                <td data-label="Method"><span class="payment-method">{{ payment.get_method_display }}</span></td>
+                                <td data-label="Status">
+                                    <span class="payment-status payment-status--{{ payment.status }}">{{ payment.get_status_display }}</span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="payment-empty">
+                <span class="payment-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M8 14h3"></path></svg>
+                </span>
+                <h2>No payments yet</h2>
+                <p>Your subscription payments will appear here once they’re created.</p>
+                <a class="btn btn-primary" href="{% url 'billings:subscription' %}">View plans</a>
+            </div>
+        {% endif %}
+    </section>
+</main>
 {% endblock %}
 
 {% block scripts %}
+{% if payments %}
 <script>
     new DataTable("#paymentTable", {
-        order: [[0, 'desc']] // Order by Date column (0) descending
+        order: [[0, "desc"]],
+        language: { searchPlaceholder: "Search payments..." }
     });
 </script>
+{% endif %}
 {% endblock %}

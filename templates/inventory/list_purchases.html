@@ -1,44 +1,133 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Purchases{% endblock %}
+{% load humanize %}
+{% block title %}Purchase History{% endblock %}
 
 {% block content %}
+<style>
+    .purchase-history { max-width: 1240px; margin: 0 auto; }
+    .purchase-history__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.4rem; }
+    .purchase-history__header h1 { margin: 0 0 .4rem; color: #233044; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 700; }
+    .purchase-history__header p { margin: 0; color: #697586; }
+    .purchase-history__add { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; padding: 0 1rem; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+    .purchase-history__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .purchase-history__metric { padding: 1.1rem 1.25rem; border: 1px solid #e6eaf0; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .purchase-history__metric span { display: block; color: #778395; font-size: .82rem; }
+    .purchase-history__metric strong { display: block; margin-top: .35rem; color: #233044; font-size: 1.35rem; font-weight: 750; }
+    .purchase-history__panel { overflow: hidden; border: 1px solid #e6eaf0; border-radius: 13px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .purchase-history__panel-head { padding: 1.1rem 1.25rem; border-bottom: 1px solid #edf0f4; }
+    .purchase-history__panel-head h2 { margin: 0; color: #354357; font-size: 1rem; font-weight: 700; }
+    .purchase-history__table-wrap { padding: .5rem 1.1rem 1rem; }
+    #purchaseTable { margin: 0; vertical-align: middle; }
+    #purchaseTable thead th { padding: .9rem .75rem; border-bottom-color: #e7ebf1; color: #778395; font-size: .75rem; font-weight: 700; letter-spacing: .035em; text-transform: uppercase; }
+    #purchaseTable tbody td { padding: .95rem .75rem; border-bottom-color: #edf0f4; color: #526174; }
+    #purchaseTable tbody tr:last-child td { border-bottom: 0; }
+    .purchase-ref { color: #354357; font-weight: 700; }
+    .purchase-date { color: #526174; white-space: nowrap; }
+    .purchase-date small { display: block; margin-top: .18rem; color: #8792a0; }
+    .purchase-total { color: #233044; font-weight: 700; white-space: nowrap; }
+    .purchase-detail-link { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 .7rem; border: 1px solid #dce2e9; border-radius: 7px; color: #40536b; font-size: .82rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .purchase-detail-link:hover { border-color: #9cabc0; background: #f7f9fc; color: #233044; }
+    .purchase-history__empty { padding: 3rem 1.25rem; text-align: center; }
+    .purchase-history__empty-icon { width: 48px; height: 48px; display: grid; place-items: center; margin: 0 auto .9rem; border-radius: 14px; background: #f1f5fa; color: #61738b; font-size: 1.25rem; }
+    .purchase-history__empty h3 { margin: 0 0 .4rem; color: #354357; font-size: 1.05rem; font-weight: 700; }
+    .purchase-history__empty p { max-width: 460px; margin: 0 auto 1rem; color: #778395; }
+    .purchase-history__empty .btn { border-radius: 8px; font-weight: 600; }
+    .purchase-history .dt-container .dt-search, .purchase-history .dt-container .dt-length { margin: .5rem 0 1rem; }
+    .purchase-history .dt-container .dt-input { min-height: 38px; border: 1px solid #dce2e9; border-radius: 7px; padding: .4rem .65rem; }
+    .purchase-history .dt-container .dt-paging { padding-top: .75rem; }
+    @media (max-width: 640px) {
+        .purchase-history__header { display: block; }
+        .purchase-history__add { margin-top: .9rem; }
+        .purchase-history__metrics { gap: .65rem; }
+        .purchase-history__metric { padding: .9rem; }
+        .purchase-history__metric strong { font-size: 1.12rem; }
+        .purchase-history__panel-head { padding: 1rem; }
+        .purchase-history__table-wrap { padding: .75rem; }
+        #purchaseTable thead { display: none; }
+        #purchaseTable, #purchaseTable tbody, #purchaseTable tr, #purchaseTable td { display: block; width: 100%; }
+        #purchaseTable tbody tr { margin-bottom: .75rem; padding: .55rem .75rem; border: 1px solid #e7ebf1; border-radius: 10px; }
+        #purchaseTable tbody tr:last-child { margin-bottom: 0; }
+        #purchaseTable tbody td { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid #f0f2f5; text-align: right; }
+        #purchaseTable tbody td:last-child { border-bottom: 0; }
+        #purchaseTable tbody td::before { content: attr(data-label); color: #8792a0; font-size: .74rem; font-weight: 600; text-align: left; }
+        .purchase-date { white-space: normal; }
+        .purchase-date small { display: inline; margin-left: .25rem; }
+    }
+</style>
+
 <div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="card-title">Purchase History</h5>
-            <a href="{% url 'inventory:add_purchase' %}" class="btn btn-primary">Add Purchase</a>
-        </div>
-        <div class="table-responsive p-4">
-            <table class="table display" id="purchaseTable">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Supplier</th>
-                        <th>Total Cost</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for purchase in purchases %}
-                    <tr>
-                        <td>{{ purchase.created_at|date:"Y-m-d H:i" }}</td>
-                        <td>{{ purchase.supplier_name }}</td>
-                        <td>GH₵{{ purchase.total_cost }}</td>
-                        <td>
-                            <a href="{% url 'inventory:purchase_detail' purchase.pk %}" class="btn btn-sm btn-info">Details</a>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    <div class="purchase-history">
+        <header class="purchase-history__header">
+            <div>
+                <h1>Purchase history</h1>
+                <p>Review supplier purchases and the stock received by your business.</p>
+            </div>
+            {% if perms.inventory.add_purchase %}
+                <a href="{% url 'inventory:add_purchase' %}" class="btn btn-primary purchase-history__add">Record purchase</a>
+            {% endif %}
+        </header>
+
+        <section class="purchase-history__metrics" aria-label="Purchase summary">
+            <div class="purchase-history__metric">
+                <span>Purchases recorded</span>
+                <strong>{{ purchase_count|intcomma }}</strong>
+            </div>
+            <div class="purchase-history__metric">
+                <span>Total purchase value</span>
+                <strong>GHS {{ total_purchase_value|floatformat:2|intcomma }}</strong>
+            </div>
+        </section>
+
+        <section class="purchase-history__panel" aria-labelledby="purchase-history-heading">
+            <div class="purchase-history__panel-head">
+                <h2 id="purchase-history-heading">All purchases</h2>
+            </div>
+            {% if purchases %}
+                <div class="purchase-history__table-wrap table-responsive">
+                    <table class="table" id="purchaseTable">
+                        <thead>
+                            <tr>
+                                <th>Purchase</th>
+                                <th>Date</th>
+                                <th>Supplier</th>
+                                <th>Item lines</th>
+                                <th>Total</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for purchase in purchases %}
+                                <tr>
+                                    <td data-label="Purchase"><span class="purchase-ref">#{{ purchase.pk }}</span></td>
+                                    <td data-label="Date" data-order="{{ purchase.created_at|date:'U' }}">
+                                        <span class="purchase-date">{{ purchase.created_at|date:"M j, Y" }}<small>{{ purchase.created_at|date:"g:i A" }}</small></span>
+                                    </td>
+                                    <td data-label="Supplier">{{ purchase.supplier_name }}</td>
+                                    <td data-label="Item lines"><span class="badge bg-label-secondary">{{ purchase.item_count }} line{{ purchase.item_count|pluralize }}</span></td>
+                                    <td data-label="Total"><span class="purchase-total">GHS {{ purchase.total_cost|floatformat:2|intcomma }}</span></td>
+                                    <td data-label="Action"><a href="{% url 'inventory:purchase_detail' purchase.pk %}" class="purchase-detail-link">View details</a></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="purchase-history__empty">
+                    <div class="purchase-history__empty-icon" aria-hidden="true">&#8593;</div>
+                    <h3>No purchases recorded</h3>
+                    <p>Purchases you record will appear here with supplier details, received items, and totals.</p>
+                    {% if perms.inventory.add_purchase %}<a href="{% url 'inventory:add_purchase' %}" class="btn btn-primary">Record your first purchase</a>{% endif %}
+                </div>
+            {% endif %}
+        </section>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+{% if purchases %}
 <script>
-    new DataTable("#purchaseTable", { order: [[0, 'desc']] });
+    new DataTable("#purchaseTable", { order: [[1, "desc"]], columnDefs: [{ targets: [5], orderable: false }] });
 </script>
+{% endif %}
 {% endblock %}

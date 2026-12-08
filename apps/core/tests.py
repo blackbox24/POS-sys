@@ -1,3 +1,4 @@
+from django.contrib.auth.models import Permission
 from django.contrib.messages import constants
 from django.contrib.messages.storage.base import Message
 from django.template.loader import render_to_string
@@ -156,3 +157,43 @@ class CoreDashboardTests(TestCase):
 
         self.assertTrue(response.context["has_chart_data"])
         self.assertContains(response, 'id="transactionChart"')
+
+
+class SettingsPageTests(TestCase):
+    def setUp(self):
+        self.store = Store.objects.create(name="Settings Store", address="123 Main Street", phone="12345678901")
+        self.user = CustomUser.objects.create_user(
+            email="settings@test.com",
+            password="password",
+            first_name="Casey",
+            last_name="Owner",
+            store=self.store,
+        )
+        self.client.force_login(self.user)
+        self.url = reverse("core:settings")
+
+    def test_settings_shows_account_controls_and_viewable_store_details(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="view_store"))
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Store profile")
+        self.assertContains(response, "Settings Store")
+        self.assertContains(response, "123 Main Street")
+        self.assertContains(response, "Your profile")
+        self.assertContains(response, "Sign-in &amp; security")
+        self.assertContains(response, reverse("users:profile_view"))
+        self.assertContains(response, reverse("account_change_password"))
+        self.assertNotContains(response, reverse("users:edit_store"))
+
+    def test_store_edit_action_requires_change_permission(self):
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="view_store"),
+            Permission.objects.get(codename="change_store"),
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, reverse("users:edit_store"))
+        self.assertContains(response, "Edit store details")

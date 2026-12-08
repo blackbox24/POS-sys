@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -11,8 +12,18 @@ from .models import Payment, Subscription, TierConfig
 @permission_required("billings.view_payment", raise_exception=True)
 def payment_history_view(request) -> HttpResponse:
     payments = Payment.objects.filter(store=request.user.store).order_by("-created_at")
+    payment_stats = payments.aggregate(
+        total=Count("pk"),
+        successful=Count("pk", filter=Q(status="success")),
+        needs_attention=Count("pk", filter=Q(status__in=("pending", "manual_review"))),
+    )
     template_name = "billings/payment_history.html"
-    context = {"section": "billing", "subsection": "payment", "payments": payments}
+    context = {
+        "section": "billing",
+        "subsection": "payment",
+        "payments": payments,
+        "payment_stats": payment_stats,
+    }
 
     return render(request, template_name, context)
 

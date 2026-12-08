@@ -3,14 +3,14 @@ from typing import TYPE_CHECKING, cast
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Q, Sum
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from apps.finance.models import Budget, Expense
 from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
-from apps.inventory.models import Product, Purchase
+from apps.inventory.models import Product, Purchase, PurchaseItem
 from utils.decorators import check_subscription
 
 if TYPE_CHECKING:
@@ -106,7 +106,9 @@ def add_purchase_view(request) -> HttpResponse:
 
     if request.method == "POST":
         form = PurchaseForm(request.POST, has_advanced_finance=has_advanced_finance)
-        formset = PurchaseItemFormSet(request.POST)
+        if has_advanced_finance:
+            cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
+        formset = PurchaseItemFormSet(request.POST, form_kwargs={"store": request.user.store})
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
                 purchase = form.save(commit=False)
@@ -151,19 +153,34 @@ def add_purchase_view(request) -> HttpResponse:
         form = PurchaseForm(has_advanced_finance=has_advanced_finance)
         if has_advanced_finance:
             cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
-        formset = PurchaseItemFormSet()
+        formset = PurchaseItemFormSet(form_kwargs={"store": request.user.store})
 
     template_name = "inventory/add_purchase.html"
-    context = {"section": "inventory", "subsection": "purchases", "form": form, "formset": formset}
+    context = {
+        "section": "inventory",
+        "subsection": "purchases",
+        "form": form,
+        "formset": formset,
+        "has_products": Product.objects.filter(store=request.user.store).exists(),
+        "has_advanced_finance": has_advanced_finance,
+    }
     return render(request, template_name, context)
 
 
 @login_required
 @permission_required("inventory.view_purchase", raise_exception=True)
 def purchase_list_view(request) -> HttpResponse:
-    purchases = Purchase.objects.filter(store=request.user.store).order_by("-created_at")
+    store_purchases = Purchase.objects.filter(store=request.user.store)
+    purchases = store_purchases.annotate(item_count=Count("items", distinct=True)).order_by("-created_at")
+    summary = store_purchases.aggregate(purchase_count=Count("pk"), total_purchase_value=Sum("total_cost"))
     template_name = "inventory/list_purchases.html"
-    context = {"section": "inventory", "subsection": "purchases", "purchases": purchases}
+    context = {
+        "section": "inventory",
+        "subsection": "purchases",
+        "purchases": purchases,
+        "purchase_count": summary["purchase_count"],
+        "total_purchase_value": summary["total_purchase_value"] or 0,
+    }
     return render(request, template_name, context)
 
 
@@ -171,8 +188,17 @@ def purchase_list_view(request) -> HttpResponse:
 @permission_required("inventory.view_purchase", raise_exception=True)
 def purchase_detail_view(request, pk: int) -> HttpResponse:
     purchase = get_object_or_404(Purchase, pk=pk, store=request.user.store)
+    items = PurchaseItem.objects.filter(purchase=purchase).select_related("product")
+    item_summary = items.aggregate(item_count=Count("pk"), total_units=Sum("quantity"))
     template_name = "inventory/purchase_detail.html"
-    context = {"section": "inventory", "subsection": "purchases", "purchase": purchase}
+    context = {
+        "section": "inventory",
+        "subsection": "purchases",
+        "purchase": purchase,
+        "items": items,
+        "item_count": item_summary["item_count"],
+        "total_units": item_summary["total_units"] or 0,
+    }
     return render(request, template_name, context)
 
 

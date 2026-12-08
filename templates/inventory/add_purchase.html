@@ -1,81 +1,331 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Add Purchase{% endblock %}
+{% block title %}New Purchase{% endblock %}
 
 {% block content %}
+<style>
+    .purchase-page { max-width: 1240px; margin: 0 auto; }
+    .purchase-page__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.5rem; }
+    .purchase-page__header h1 { margin: 0 0 .4rem; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 700; color: #233044; }
+    .purchase-page__header p { margin: 0; color: #697586; }
+    .purchase-page__back { display: inline-flex; align-items: center; gap: .45rem; color: #526174; text-decoration: none; font-weight: 600; white-space: nowrap; }
+    .purchase-page__back:hover { color: #233044; }
+    .purchase-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1.25rem; align-items: start; }
+    .purchase-main { display: grid; gap: 1.25rem; min-width: 0; }
+    .purchase-panel, .purchase-guidance { border: 1px solid #e6eaf0; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .purchase-panel__header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.15rem 1.35rem; border-bottom: 1px solid #edf0f4; }
+    .purchase-panel__header h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: #233044; }
+    .purchase-panel__header p { margin: .25rem 0 0; color: #778395; font-size: .88rem; }
+    .purchase-panel__body { padding: 1.35rem; }
+    .purchase-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .purchase-field { min-width: 0; }
+    .purchase-field--wide { grid-column: 1 / -1; }
+    .purchase-field label { display: block; margin-bottom: .4rem; color: #354357; font-size: .9rem; font-weight: 600; }
+    .purchase-field label small { margin-left: .35rem; color: #7a8798; font-size: .76rem; font-weight: 500; }
+    .purchase-field .form-control, .purchase-field .form-select { min-height: 44px; border-color: #dce2e9; border-radius: 8px; }
+    .purchase-field .form-control:focus, .purchase-field .form-select:focus { border-color: #4263eb; box-shadow: 0 0 0 3px rgba(66, 99, 235, .12); }
+    .purchase-field.has-error .form-control, .purchase-field.has-error .form-select { border-color: #d64545; }
+    .purchase-field__help { display: block; margin-top: .35rem; color: #7a8798; font-size: .78rem; line-height: 1.4; }
+    .purchase-field .errorlist, .purchase-alert .errorlist { margin: .35rem 0 0; padding: 0; list-style: none; color: #b42318; font-size: .82rem; }
+    .purchase-alert { padding: .9rem 1rem; border: 1px solid #f1c7c5; border-radius: 9px; background: #fff6f5; color: #8e2924; }
+    .purchase-alert--info { border-color: #d7e5f7; background: #f5f9ff; color: #37577c; }
+    .purchase-alert p { margin: 0; }
+    .purchase-alert a { color: inherit; font-weight: 700; text-decoration: underline; }
+    .purchase-items { display: grid; gap: .85rem; }
+    .purchase-item-row { padding: 1rem; border: 1px solid #e5e9ef; border-radius: 11px; background: #fbfcfe; }
+    .purchase-item-row[hidden] { display: none; }
+    .purchase-item-row__header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .9rem; }
+    .purchase-item-row__number { color: #354357; font-size: .9rem; font-weight: 700; }
+    .purchase-item-row__remove { border: 0; padding: .35rem .55rem; background: transparent; color: #a63c3c; font-size: .82rem; font-weight: 600; }
+    .purchase-item-row__remove:hover:not(:disabled) { color: #7e2020; text-decoration: underline; }
+    .purchase-item-row__remove:disabled { color: #aab2bd; cursor: not-allowed; }
+    .purchase-item-row__fields { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(120px, .7fr) minmax(140px, .8fr); gap: .85rem; }
+    .purchase-item-row__fields .purchase-field > label { min-height: 3rem; }
+    .purchase-item-row__fields .select2-container { width: 100% !important; }
+    .purchase-item-row__fields .select2-container--default .select2-selection--single { height: 44px; border: 1px solid #dce2e9; border-radius: 8px; }
+    .purchase-item-row__fields .select2-container--default .select2-selection--single .select2-selection__rendered { padding-left: .75rem; color: #354357; line-height: 42px; }
+    .purchase-item-row__fields .select2-container--default .select2-selection--single .select2-selection__arrow { top: 8px; right: 6px; }
+    .purchase-field.has-error .select2-container--default .select2-selection--single { border-color: #d64545; }
+    .purchase-item-row__total { display: flex; justify-content: space-between; gap: .75rem; margin: .85rem 0 0; padding-top: .75rem; border-top: 1px solid #e8ecf1; color: #697586; font-size: .84rem; }
+    .purchase-item-row__total strong { color: #354357; font-weight: 700; }
+    .purchase-add-item { margin-top: .9rem; }
+    .purchase-add-item .btn { border-radius: 8px; font-weight: 600; }
+    .purchase-estimate { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 10px; background: #f4f7fb; }
+    .purchase-estimate__label { color: #526174; font-size: .85rem; }
+    .purchase-estimate__count { display: block; margin-top: .2rem; color: #7a8798; font-size: .78rem; }
+    .purchase-estimate__amount { color: #233044; font-size: 1.25rem; font-weight: 750; white-space: nowrap; }
+    .purchase-estimate__note { margin: .6rem 0 0; color: #7a8798; font-size: .78rem; }
+    .purchase-actions { display: flex; justify-content: flex-end; gap: .65rem; margin-top: 1.2rem; }
+    .purchase-actions .btn { min-height: 42px; padding-inline: 1.1rem; border-radius: 8px; font-weight: 600; }
+    .purchase-guidance { padding: 1.2rem; }
+    .purchase-guidance h2 { margin: 0 0 .85rem; color: #233044; font-size: 1rem; font-weight: 700; }
+    .purchase-guidance__item { display: flex; gap: .7rem; padding: .85rem 0; border-top: 1px solid #edf0f4; }
+    .purchase-guidance__item:first-of-type { border-top: 0; padding-top: 0; }
+    .purchase-guidance__icon { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: #f0f4fa; color: #46607d; font-size: .82rem; font-weight: 700; }
+    .purchase-guidance__item strong { display: block; margin: 0 0 .2rem; color: #354357; font-size: .84rem; }
+    .purchase-guidance__item span { display: block; color: #778395; font-size: .79rem; line-height: 1.45; }
+    @media (max-width: 920px) { .purchase-layout { grid-template-columns: 1fr; } .purchase-guidance { order: 2; } }
+    @media (max-width: 640px) {
+        .purchase-page__header { display: block; }
+        .purchase-page__back { margin-top: .9rem; }
+        .purchase-panel__header, .purchase-panel__body { padding: 1rem; }
+        .purchase-fields, .purchase-item-row__fields { grid-template-columns: 1fr; }
+        .purchase-item-row__fields .purchase-field > label { min-height: 0; }
+        .purchase-field--wide { grid-column: auto; }
+        .purchase-item-row { padding: .85rem; }
+        .purchase-estimate { align-items: flex-start; }
+        .purchase-estimate__amount { font-size: 1.1rem; }
+        .purchase-actions { display: grid; grid-template-columns: 1fr 1fr; }
+        .purchase-actions .btn { padding-inline: .5rem; }
+    }
+</style>
+
 <div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header">
-            <h5 class="card-title">Add New Purchase</h5>
-        </div>
-        <div class="card-body">
-            <form method="post" id="purchaseForm">
-                {% csrf_token %}
-                {{ form.as_p }}
-                
-                <h5 class="mt-4">Items</h5>
-                {{ formset.management_form }}
-                <div id="formset-container">
-                    {% for item_form in formset %}
-                        <div class="row mb-3 purchase-item-row align-items-center">
-                            <div class="col-md-4">{{ item_form.product }}{{ item_form.product.help_text }}</div>
-                            <div class="col-md-3">{{ item_form.quantity }}{{ item_form.quantity.help_text }}</div>
-                            <div class="col-md-3">
-                                {{ item_form.cost_price }}
-                                {{ item_form.cost_price.help_text }}
-                            </div>
-                            <div class="col-md-2">
-                                <button type="button" class="btn btn-danger btn-sm remove-item">Delete</button>
+    <div class="purchase-page">
+        <header class="purchase-page__header">
+            <div>
+                <h1>Record a purchase</h1>
+                <p>Enter supplier details and the products received. Stock updates when you save.</p>
+            </div>
+            <a class="purchase-page__back" href="{% url 'inventory:list_purchases' %}"><span aria-hidden="true">&larr;</span> Purchase history</a>
+        </header>
+
+        <form method="post" id="purchaseForm" novalidate>
+            {% csrf_token %}
+            {{ formset.management_form }}
+            {% if form.errors or formset.errors or formset.non_form_errors or formset.management_form.errors %}
+                <div class="purchase-alert mb-3" role="alert">
+                    <p><strong>Please review the highlighted fields.</strong></p>
+                    {{ form.non_field_errors }}
+                    {{ formset.non_form_errors }}
+                </div>
+            {% endif %}
+
+            <div class="purchase-layout">
+                <div class="purchase-main">
+                    <section class="purchase-panel" aria-labelledby="purchase-details-heading">
+                        <div class="purchase-panel__header">
+                            <div>
+                                <h2 id="purchase-details-heading">Purchase details</h2>
+                                <p>Identify who supplied this stock{% if has_advanced_finance %} and the budget to charge{% endif %}.</p>
                             </div>
                         </div>
-                    {% endfor %}
+                        <div class="purchase-panel__body">
+                            <div class="purchase-fields">
+                                {% for field in form %}
+                                    {% if field.is_hidden %}
+                                        {{ field }}
+                                    {% else %}
+                                        <div class="purchase-field{% if field.errors %} has-error{% endif %}{% if field.name == 'supplier_name' %} purchase-field--wide{% endif %}">
+                                            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<small>Required</small>{% else %}<small>Optional</small>{% endif %}</label>
+                                            {{ field }}
+                                            {% if field.help_text %}<span class="purchase-field__help">{{ field.help_text }}</span>{% endif %}
+                                            {{ field.errors }}
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="purchase-panel" aria-labelledby="purchase-items-heading">
+                        <div class="purchase-panel__header">
+                            <div>
+                                <h2 id="purchase-items-heading">Items received</h2>
+                                <p>Add each product, quantity, and per-unit cost.</p>
+                            </div>
+                            <span class="badge bg-label-secondary" id="purchase-item-count">1 item</span>
+                        </div>
+                        <div class="purchase-panel__body">
+                            {% if not has_products %}
+                                <div class="purchase-alert purchase-alert--info mb-3" role="status">
+                                    <p>No products are in your inventory yet. {% if perms.inventory.add_product %}<a href="{% url 'inventory:add' %}">Add a product</a> before recording this purchase.{% else %}Ask an administrator to add a product before recording this purchase.{% endif %}</p>
+                                </div>
+                            {% endif %}
+
+                            <div class="purchase-items" id="formset-container">
+                                {% for item_form in formset %}
+                                    <article class="purchase-item-row" data-purchase-item>
+                                        <div class="purchase-item-row__header">
+                                            <span class="purchase-item-row__number" data-item-number>Item {{ forloop.counter }}</span>
+                                            <button type="button" class="purchase-item-row__remove remove-item" aria-label="Remove item {{ forloop.counter }}" {% if forloop.first and forloop.last %}disabled{% endif %}>Remove</button>
+                                        </div>
+                                        <div class="purchase-item-row__fields">
+                                            {% for field in item_form.visible_fields %}
+                                                {% if field.name != "DELETE" %}
+                                                    <div class="purchase-field{% if field.errors %} has-error{% endif %}">
+                                                        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<small>Required</small>{% else %}<small>Optional</small>{% endif %}</label>
+                                                        {{ field }}
+                                                        {% if field.help_text %}<span class="purchase-field__help">{{ field.help_text }}</span>{% endif %}
+                                                        {{ field.errors }}
+                                                    </div>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        <p class="purchase-item-row__total"><span>Estimated line total</span><strong data-line-total>GHS 0.00</strong></p>
+                                        <div hidden>{{ item_form.DELETE }}</div>
+                                        {{ item_form.non_field_errors }}
+                                    </article>
+                                {% endfor %}
+                            </div>
+
+                            <div class="purchase-add-item">
+                                <button type="button" class="btn btn-outline-primary" id="add-item"><span aria-hidden="true">+</span> Add another item</button>
+                            </div>
+                            <div class="purchase-estimate" aria-live="polite">
+                                <div>
+                                    <span class="purchase-estimate__label">Estimated purchase total</span>
+                                    <span class="purchase-estimate__count" id="purchase-estimate-count">1 item</span>
+                                </div>
+                                <strong class="purchase-estimate__amount" id="purchase-estimate-total">GHS 0.00</strong>
+                            </div>
+                            <p class="purchase-estimate__note">Estimate only. The saved total is calculated from valid item quantities and unit costs.</p>
+                        </div>
+                    </section>
+
+                    <div class="purchase-actions">
+                        <a href="{% url 'inventory:list_purchases' %}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary" {% if not has_products %}disabled{% endif %}>Record purchase</button>
+                    </div>
                 </div>
-                
-                <button type="button" id="add-item" class="btn btn-secondary btn-sm mb-3">Add Item</button>
-                <br>
-                <button type="submit" class="btn btn-primary">Record Purchase</button>
-                <a href="{% url 'inventory:list_purchases' %}" class="btn btn-secondary">Cancel</a>
-            </form>
-        </div>
+
+                <aside class="purchase-guidance" aria-label="Purchase recording guidance">
+                    <h2>Before you save</h2>
+                    <div class="purchase-guidance__item">
+                        <span class="purchase-guidance__icon" aria-hidden="true">01</span>
+                        <div><strong>Check quantities</strong><span>Each item needs a product and a quantity of at least one.</span></div>
+                    </div>
+                    <div class="purchase-guidance__item">
+                        <span class="purchase-guidance__icon" aria-hidden="true">02</span>
+                        <div><strong>Enter unit cost</strong><span>Use the supplier's cost for one unit. The line total is calculated for you.</span></div>
+                    </div>
+                    <div class="purchase-guidance__item">
+                        <span class="purchase-guidance__icon" aria-hidden="true">03</span>
+                        <div><strong>Stock updates on save</strong><span>Received quantities are added to inventory and the product's latest cost is updated.</span></div>
+                    </div>
+                    {% if has_advanced_finance %}
+                        <div class="purchase-guidance__item">
+                            <span class="purchase-guidance__icon" aria-hidden="true">04</span>
+                            <div><strong>Budget tracking</strong><span>The selected budget is used for the purchase expense.</span></div>
+                        </div>
+                    {% endif %}
+                </aside>
+            </div>
+        </form>
     </div>
 </div>
 
-<script id="empty-form" type="text/template">
-    <div class="row mb-3 purchase-item-row align-items-center">
-        <div class="col-md-4">{{ formset.empty_form.product }}</div>
-        <div class="col-md-3">{{ formset.empty_form.quantity }}</div>
-        <div class="col-md-3">{{ formset.empty_form.cost_price }}</div>
-        <div class="col-md-2">
-            <button type="button" class="btn btn-danger btn-sm remove-item">Delete</button>
+<template id="empty-item-template">
+    <article class="purchase-item-row" data-purchase-item>
+        <div class="purchase-item-row__header">
+            <span class="purchase-item-row__number" data-item-number>New item</span>
+            <button type="button" class="purchase-item-row__remove remove-item" aria-label="Remove item">Remove</button>
         </div>
-    </div>
-</script>
+        <div class="purchase-item-row__fields">
+            <div class="purchase-field">
+                <label for="{{ formset.empty_form.product.id_for_label }}">Product<small>Required</small></label>
+                {{ formset.empty_form.product }}
+                {% if formset.empty_form.product.help_text %}<span class="purchase-field__help">{{ formset.empty_form.product.help_text }}</span>{% endif %}
+            </div>
+            <div class="purchase-field">
+                <label for="{{ formset.empty_form.quantity.id_for_label }}">Quantity received<small>Required</small></label>
+                {{ formset.empty_form.quantity }}
+                {% if formset.empty_form.quantity.help_text %}<span class="purchase-field__help">{{ formset.empty_form.quantity.help_text }}</span>{% endif %}
+            </div>
+            <div class="purchase-field">
+                <label for="{{ formset.empty_form.cost_price.id_for_label }}">Unit cost<small>Required</small></label>
+                {{ formset.empty_form.cost_price }}
+                {% if formset.empty_form.cost_price.help_text %}<span class="purchase-field__help">{{ formset.empty_form.cost_price.help_text }}</span>{% endif %}
+            </div>
+        </div>
+        <p class="purchase-item-row__total"><span>Estimated line total</span><strong data-line-total>GHS 0.00</strong></p>
+        <div hidden>{{ formset.empty_form.DELETE }}</div>
+    </article>
+</template>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const formsetContainer = document.getElementById('formset-container');
-        const addButton = document.getElementById('add-item');
-        const totalForms = document.getElementById('id_items-TOTAL_FORMS');
-        const emptyFormTemplate = document.getElementById('empty-form').innerHTML;
+    document.addEventListener("DOMContentLoaded", function () {
+        const container = document.getElementById("formset-container");
+        const totalForms = document.getElementById("id_items-TOTAL_FORMS");
+        const emptyTemplate = document.getElementById("empty-item-template");
+        const addButton = document.getElementById("add-item");
+        const itemCount = document.getElementById("purchase-item-count");
+        const estimateCount = document.getElementById("purchase-estimate-count");
+        const estimateTotal = document.getElementById("purchase-estimate-total");
 
-        addButton.addEventListener('click', function() {
-            const formCount = parseInt(totalForms.value);
-            const newFormHtml = emptyFormTemplate.replace(/__prefix__/g, formCount);
-            
-            const div = document.createElement('div');
-            div.innerHTML = newFormHtml;
-            formsetContainer.appendChild(div.firstElementChild);
-            
-            totalForms.value = formCount + 1;
+        if (!container || !totalForms || !emptyTemplate || !addButton) return;
+
+        function initializeProductSearch(scope) {
+            if (!window.jQuery || !window.jQuery.fn.select2) return;
+            window.jQuery(scope).find("select.purchase-product-select").each(function () {
+                const select = window.jQuery(this);
+                if (!select.hasClass("select2-hidden-accessible")) {
+                    select.select2({
+                        placeholder: "Search products",
+                        allowClear: true,
+                        minimumResultsForSearch: 0,
+                        width: "100%"
+                    });
+                }
+            });
+        }
+
+        const activeRows = () => Array.from(container.querySelectorAll("[data-purchase-item]:not([hidden])"));
+        const money = (amount) => `GHS ${amount.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+        function updateSummary() {
+            const rows = activeRows();
+            let total = 0;
+
+            rows.forEach((row, index) => {
+                row.querySelector("[data-item-number]").textContent = `Item ${index + 1}`;
+                row.querySelector(".remove-item").disabled = rows.length <= 1;
+                const quantity = Number(row.querySelector('input[name$="-quantity"]').value);
+                const cost = Number(row.querySelector('input[name$="-cost_price"]').value);
+                const lineTotal = Number.isFinite(quantity) && quantity > 0 && Number.isFinite(cost) && cost >= 0 ? quantity * cost : 0;
+                row.querySelector("[data-line-total]").textContent = money(lineTotal);
+                total += lineTotal;
+            });
+
+            const countLabel = `${rows.length} item${rows.length === 1 ? "" : "s"}`;
+            itemCount.textContent = countLabel;
+            estimateCount.textContent = countLabel;
+            estimateTotal.textContent = money(total);
+        }
+
+        addButton.addEventListener("click", function () {
+            const index = Number(totalForms.value);
+            const markup = emptyTemplate.innerHTML.replace(/__prefix__/g, String(index));
+            const rowTemplate = document.createElement("template");
+            rowTemplate.innerHTML = markup.trim();
+            const row = rowTemplate.content.firstElementChild;
+            container.appendChild(row);
+            initializeProductSearch(row);
+            totalForms.value = String(index + 1);
+            updateSummary();
+            const selection = row.querySelector(".select2-selection");
+            if (selection) selection.focus();
+            else row.querySelector("select").focus();
         });
 
-        formsetContainer.addEventListener('click', function(e) {
-            if (e.target.classList.contains('remove-item')) {
-                e.target.closest('.purchase-item-row').remove();
-                totalForms.value = parseInt(totalForms.value) - 1;
-                // Note: Re-indexing might be needed for robust formset handling if forms are removed from the middle
-            }
+        container.addEventListener("click", function (event) {
+            const removeButton = event.target.closest(".remove-item");
+            if (!removeButton) return;
+            const row = removeButton.closest("[data-purchase-item]");
+            if (activeRows().length <= 1) return;
+            const deleteField = row.querySelector('input[name$="-DELETE"]');
+            deleteField.checked = true;
+            row.hidden = true;
+            updateSummary();
         });
+
+        container.addEventListener("input", updateSummary);
+        container.addEventListener("change", updateSummary);
+        initializeProductSearch(container);
+        container.querySelectorAll("[data-purchase-item]").forEach((row) => {
+            const deleteField = row.querySelector('input[name$="-DELETE"]');
+            if (deleteField && deleteField.checked) row.hidden = true;
+        });
+        updateSummary();
     });
 </script>
 {% endblock %}

@@ -1,44 +1,137 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Purchase Details{% endblock %}
+{% load humanize %}
+{% block title %}Purchase #{{ purchase.pk }}{% endblock %}
 
 {% block content %}
+<style>
+    .purchase-detail { max-width: 1160px; margin: 0 auto; }
+    .purchase-detail__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem; }
+    .purchase-detail__back { display: inline-flex; align-items: center; gap: .45rem; color: #526174; font-size: .88rem; font-weight: 600; text-decoration: none; }
+    .purchase-detail__back:hover { color: #233044; }
+    .purchase-detail__actions { display: flex; gap: .55rem; }
+    .purchase-detail__actions .btn { min-height: 40px; display: inline-flex; align-items: center; border-radius: 8px; font-weight: 600; }
+    .purchase-detail__hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; align-items: center; padding: 1.5rem; margin-bottom: 1rem; border: 1px solid #e6eaf0; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .purchase-detail__eyebrow { margin: 0 0 .45rem; color: #7a8798; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .purchase-detail__hero h1 { margin: 0 0 .4rem; color: #233044; font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 750; }
+    .purchase-detail__meta { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin: 0; color: #697586; font-size: .9rem; }
+    .purchase-detail__meta strong { color: #354357; }
+    .purchase-detail__total { min-width: 190px; padding-left: 1.5rem; border-left: 1px solid #e9edf2; }
+    .purchase-detail__total span { display: block; color: #7a8798; font-size: .82rem; }
+    .purchase-detail__total strong { display: block; margin-top: .3rem; color: #233044; font-size: 1.6rem; font-weight: 750; white-space: nowrap; }
+    .purchase-detail__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .purchase-detail__stat { padding: 1rem 1.15rem; border: 1px solid #e6eaf0; border-radius: 11px; background: #fff; }
+    .purchase-detail__stat span { display: block; color: #778395; font-size: .8rem; }
+    .purchase-detail__stat strong { display: block; margin-top: .25rem; color: #354357; font-size: 1.1rem; font-weight: 700; }
+    .purchase-detail__panel { overflow: hidden; border: 1px solid #e6eaf0; border-radius: 13px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .purchase-detail__panel-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; border-bottom: 1px solid #edf0f4; }
+    .purchase-detail__panel-head h2 { margin: 0; color: #354357; font-size: 1rem; font-weight: 700; }
+    .purchase-detail__table-wrap { padding: .5rem 1rem 1rem; }
+    #purchaseItemsTable { margin: 0; vertical-align: middle; }
+    #purchaseItemsTable th { padding: .85rem .75rem; border-bottom-color: #e7ebf1; color: #778395; font-size: .74rem; font-weight: 700; letter-spacing: .035em; text-transform: uppercase; }
+    #purchaseItemsTable td { padding: .9rem .75rem; border-bottom-color: #edf0f4; color: #526174; }
+    #purchaseItemsTable tbody tr:last-child td { border-bottom: 0; }
+    .purchase-detail__product { color: #354357; font-weight: 650; }
+    .purchase-detail__amount { color: #354357; font-weight: 600; white-space: nowrap; }
+    .purchase-detail__line-total { color: #233044; font-weight: 700; white-space: nowrap; }
+    .purchase-detail__grand-total { display: flex; justify-content: flex-end; gap: 2rem; padding: 1rem 1.75rem; border-top: 1px solid #e8ecf1; background: #fafbfd; color: #526174; }
+    .purchase-detail__grand-total strong { color: #233044; font-size: 1.05rem; }
+    .purchase-detail__empty { padding: 2.5rem 1rem; color: #778395; text-align: center; }
+    .purchase-detail__note { display: flex; align-items: flex-start; gap: .65rem; margin-top: 1rem; padding: .9rem 1rem; border: 1px solid #dfe9f5; border-radius: 9px; background: #f7faff; color: #526b87; font-size: .84rem; line-height: 1.5; }
+    .purchase-detail__note strong { color: #354f6d; }
+    @media (max-width: 640px) {
+        .purchase-detail__top { display: block; }
+        .purchase-detail__actions { margin-top: .85rem; }
+        .purchase-detail__hero { grid-template-columns: 1fr; gap: 1rem; padding: 1.1rem; }
+        .purchase-detail__total { min-width: 0; padding: .8rem 0 0; border-top: 1px solid #e9edf2; border-left: 0; }
+        .purchase-detail__total strong { font-size: 1.35rem; }
+        .purchase-detail__stats { gap: .65rem; }
+        .purchase-detail__stat { padding: .85rem; }
+        .purchase-detail__stat strong { font-size: 1rem; }
+        .purchase-detail__panel-head { padding: 1rem; }
+        .purchase-detail__table-wrap { padding: .65rem; }
+        #purchaseItemsTable thead { display: none; }
+        #purchaseItemsTable, #purchaseItemsTable tbody, #purchaseItemsTable tr, #purchaseItemsTable td { display: block; width: 100%; }
+        #purchaseItemsTable tbody tr { margin-bottom: .7rem; padding: .5rem .7rem; border: 1px solid #e7ebf1; border-radius: 9px; }
+        #purchaseItemsTable tbody tr:last-child { margin-bottom: 0; }
+        #purchaseItemsTable tbody td { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid #f0f2f5; text-align: right; }
+        #purchaseItemsTable tbody td:last-child { border-bottom: 0; }
+        #purchaseItemsTable tbody td::before { content: attr(data-label); color: #8792a0; font-size: .73rem; font-weight: 600; text-align: left; }
+        .purchase-detail__grand-total { justify-content: space-between; gap: .5rem; padding: .9rem 1rem; }
+    }
+</style>
+
 <div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header">
-            <h5 class="card-title">Purchase #{{ purchase.pk }} - {{ purchase.supplier_name }}</h5>
-            <p class="text-muted">Date: {{ purchase.created_at|date:"Y-m-d H:i" }}</p>
-        </div>
-        <div class="card-body">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Product</th>
-                        <th>Quantity</th>
-                        <th>Cost Price</th>
-                        <th>Subtotal</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in purchase.items.all %}
-                    <tr>
-                        <td>{{ item.product.name }}</td>
-                        <td>{{ item.quantity }}</td>
-                        <td>GH₵{{ item.cost_price }}</td>
-                        <td>GH₵{{ item.subtotal }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <th colspan="3" class="text-end">Total Cost:</th>
-                        <th>GH₵{{ purchase.total_cost }}</th>
-                    </tr>
-                </tfoot>
-            </table>
-            <div class="mt-4">
-                <a href="{% url 'inventory:list_purchases' %}" class="btn btn-secondary">Back to List</a>
+    <div class="purchase-detail">
+        <div class="purchase-detail__top">
+            <a class="purchase-detail__back" href="{% url 'inventory:list_purchases' %}"><span aria-hidden="true">&larr;</span> Purchase history</a>
+            <div class="purchase-detail__actions">
+                {% if perms.inventory.add_purchase %}<a href="{% url 'inventory:add_purchase' %}" class="btn btn-primary">Record another</a>{% endif %}
             </div>
+        </div>
+
+        <section class="purchase-detail__hero" aria-labelledby="purchase-title">
+            <div>
+                <p class="purchase-detail__eyebrow">Purchase record #{{ purchase.pk }}</p>
+                <h1 id="purchase-title">{{ purchase.supplier_name }}</h1>
+                <p class="purchase-detail__meta">
+                    <span><strong>Recorded</strong> {{ purchase.created_at|date:"M j, Y" }} at {{ purchase.created_at|date:"g:i A" }}</span>
+                    {% if purchase.budget %}<span><strong>Budget</strong> {{ purchase.budget }}</span>{% endif %}
+                </p>
+            </div>
+            <div class="purchase-detail__total">
+                <span>Total purchase cost</span>
+                <strong>GHS {{ purchase.total_cost|floatformat:2|intcomma }}</strong>
+            </div>
+        </section>
+
+        <section class="purchase-detail__stats" aria-label="Received stock summary">
+            <div class="purchase-detail__stat">
+                <span>Product lines</span>
+                <strong>{{ item_count }} line{{ item_count|pluralize }}</strong>
+            </div>
+            <div class="purchase-detail__stat">
+                <span>Total units received</span>
+                <strong>{{ total_units|intcomma }}</strong>
+            </div>
+        </section>
+
+        <section class="purchase-detail__panel" aria-labelledby="purchase-items-heading">
+            <div class="purchase-detail__panel-head">
+                <h2 id="purchase-items-heading">Items received</h2>
+                <span class="badge bg-label-secondary">{{ item_count }} line{{ item_count|pluralize }}</span>
+            </div>
+            {% if items %}
+                <div class="purchase-detail__table-wrap table-responsive">
+                    <table class="table" id="purchaseItemsTable">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Unit cost</th>
+                                <th>Line total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                                <tr>
+                                    <td data-label="Product"><span class="purchase-detail__product">{{ item.product.name }}</span></td>
+                                    <td data-label="Quantity">{{ item.quantity|intcomma }}</td>
+                                    <td data-label="Unit cost"><span class="purchase-detail__amount">GHS {{ item.cost_price|floatformat:2|intcomma }}</span></td>
+                                    <td data-label="Line total"><span class="purchase-detail__line-total">GHS {{ item.subtotal|floatformat:2|intcomma }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="purchase-detail__grand-total"><span>Purchase total</span><strong>GHS {{ purchase.total_cost|floatformat:2|intcomma }}</strong></div>
+            {% else %}
+                <div class="purchase-detail__empty">No item details are available for this purchase.</div>
+            {% endif %}
+        </section>
+
+        <div class="purchase-detail__note" role="note">
+            <span aria-hidden="true">i</span>
+            <span><strong>Inventory record:</strong> quantities recorded in this purchase were added to product stock when the purchase was saved.</span>
         </div>
     </div>
 </div>
