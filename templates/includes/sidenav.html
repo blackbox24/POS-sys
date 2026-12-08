@@ -1,44 +1,70 @@
 {% load static %}
-<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
-    <div class="app-brand demo" style="padding: 1rem; height: auto;">
-        <a href="{% url 'core:dashboard' %}" class="app-brand-link">
+<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme" aria-label="Primary navigation">
+    <div class="app-brand demo sidebar-brand">
+        <a href="{% url 'core:dashboard' %}" class="app-brand-link" aria-label="Clario dashboard">
             {% include "includes/clario_brand.html" %}
         </a>
 
-        <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
-            <i class="bx bx-chevron-left d-block d-xl-none align-middle"></i>
+        <a href="javascript:void(0);" class="layout-menu-toggle menu-link sidebar-close" aria-label="Close navigation menu" aria-controls="layout-menu" title="Close navigation">
+            <i class="bx bx-chevron-left d-block d-xl-none align-middle" aria-hidden="true"></i>
         </a>
     </div>
 
     <div class="menu-divider mt-0"></div>
 
-    <ul class="menu-inner py-2">
+    <div class="sidebar-search" role="search">
+        <i class="bx bx-search sidebar-search__icon" aria-hidden="true"></i>
+        <label class="visually-hidden" for="sidebar-navigation-search">Find a page</label>
+        <input
+            id="sidebar-navigation-search"
+            class="sidebar-search__input"
+            type="search"
+            placeholder="Find a page..."
+            autocomplete="off"
+            aria-controls="sidebar-navigation"
+        >
+        <kbd class="sidebar-search__shortcut" aria-hidden="true">/</kbd>
+        <button class="sidebar-search__clear" type="button" aria-label="Clear navigation search" title="Clear search" hidden>
+            <i class="bx bx-x" aria-hidden="true"></i>
+        </button>
+    </div>
+    <p class="sidebar-search__empty" id="sidebar-search-empty" role="status" aria-live="polite" hidden>No matching pages. Try another search.</p>
+
+    <ul class="menu-inner py-2" id="sidebar-navigation" aria-label="Main navigation">
         <!-- Dashboard -->
         <li class="menu-item {% if section == 'dashboard' or section == 'index' %} active {% endif %}">
-            <a href="{% url 'core:dashboard' %}" class="menu-link" style="margin: 0.2rem 1rem; border-radius: 8px;">
+            <a href="{% url 'core:dashboard' %}" class="menu-link" {% if section == 'dashboard' or section == 'index' %}aria-current="page"{% endif %}>
                 <i class="menu-icon tf-icons bx bx-home-circle"></i>
                 <div data-i18n="Dashboard">Dashboard</div>
             </a>
         </li>
 
-        <li class="menu-header small text-uppercase" style="margin: 1.5rem 1rem 0.5rem;"><span class="menu-header-text">Operations</span></li>
+        <li class="menu-header small text-uppercase"><span class="menu-header-text">Operations</span></li>
 
         <!-- Sales -->
-        {% if perms.sales.view_sale or perms.sales.view_customer %}
-        <li class="menu-item {% if section == 'sales' %} active open {% endif %}">
-            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+        {% if perms.sales.view_sale or perms.sales.view_customer or perms.sales.add_sale %}
+        <li class="menu-item {% if section == 'sales' %} active open {% endif %}" id="sidebar-sales">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" aria-expanded="{% if section == 'sales' %}true{% else %}false{% endif %}" aria-controls="sidebar-sales-submenu">
                 <i class="menu-icon tf-icons bx bx-cart"></i>
                 <div data-i18n="Sales">Sales</div>
             </a>
-            <ul class="menu-sub">
+            <ul class="menu-sub" id="sidebar-sales-submenu">
+                {% if perms.sales.add_sale %}
+                <li class="menu-item {% if subsection == 'sale' and request.resolver_match.url_name == 'add' %} active{% endif %}">
+                    <a href="{% url 'sales:add' %}" class="menu-link sidebar-menu-action" {% if subsection == 'sale' and request.resolver_match.url_name == 'add' %}aria-current="page"{% endif %}>
+                        <i class="bx bx-plus-circle" aria-hidden="true"></i>
+                        <div>Record sale</div>
+                    </a>
+                </li>
+                {% endif %}
                 {% if perms.sales.view_sale %}
-                <li class="menu-item {% if subsection == 'sale' %} active{% endif %}">
-                    <a href="{% url 'sales:list' %}" class="menu-link"><div>Shop</div></a>
+                <li class="menu-item {% if subsection == 'sale' and request.resolver_match.url_name != 'add' %} active{% endif %}">
+                    <a href="{% url 'sales:list' %}" class="menu-link" {% if subsection == 'sale' and request.resolver_match.url_name != 'add' %}aria-current="page"{% endif %}><div>Sales history</div></a>
                 </li>
                 {% endif %}
                 {% if perms.sales.view_customer %}
                 <li class="menu-item {% if subsection == 'customers' %} active{% endif %}">
-                    <a href="{% url 'sales:customers' %}" class="menu-link"><div>Customers</div></a>
+                    <a href="{% url 'sales:customers' %}" class="menu-link" {% if subsection == 'customers' %}aria-current="page"{% endif %}><div>Customers</div></a>
                 </li>
                 {% endif %}
             </ul>
@@ -47,18 +73,18 @@
 
         <!-- Inventory -->
         {% if perms.inventory.view_product or perms.inventory.view_purchase %}
-        <li class="menu-item {% if section == 'inventory' %} active open {% endif %}">
-            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+        <li class="menu-item {% if section == 'inventory' %} active open {% endif %}" id="sidebar-inventory">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" aria-expanded="{% if section == 'inventory' %}true{% else %}false{% endif %}" aria-controls="sidebar-inventory-submenu">
                 <i class="menu-icon tf-icons bx bx-package"></i>
                 <div data-i18n="Inventory">Inventory</div>
             </a>
-            <ul class="menu-sub">
+            <ul class="menu-sub" id="sidebar-inventory-submenu">
                 {% if perms.inventory.view_product %}
                 <li class="menu-item {% if subsection == 'product' %} active{% endif %}">
-                    <a href="{% url 'inventory:list' %}" class="menu-link"><div>Products</div></a>
+                    <a href="{% url 'inventory:list' %}" class="menu-link" {% if subsection == 'product' %}aria-current="page"{% endif %}><div>Products</div></a>
                 </li>
                 <li class="menu-item {% if subsection == 'low_stock' %} active{% endif %}">
-                    <a href="{% url 'inventory:list_low_stock' %}" class="menu-link text-warning">
+                    <a href="{% url 'inventory:list_low_stock' %}" class="menu-link text-warning" {% if subsection == 'low_stock' %}aria-current="page"{% endif %}>
                         <div class="d-flex align-items-center justify-content-between w-100">
                             <span><i class="bx bx-error-circle me-1"></i>Low Stock</span>
                         </div>
@@ -67,7 +93,7 @@
                 {% endif %}
                 {% if perms.inventory.view_purchase %}
                 <li class="menu-item {% if subsection == 'purchases' %} active{% endif %}">
-                    <a href="{% url 'inventory:list_purchases' %}" class="menu-link"><div>Purchases</div></a>
+                    <a href="{% url 'inventory:list_purchases' %}" class="menu-link" {% if subsection == 'purchases' %}aria-current="page"{% endif %}><div>Purchases</div></a>
                 </li>
                 {% endif %}
             </ul>
@@ -77,43 +103,43 @@
         <!-- Finance (Enterprise Tier Only) -->
         {% if tier_features.advanced_finance %}
         {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
-        <li class="menu-item {% if section == 'finance' %} active open {% endif %}">
-            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+        <li class="menu-item {% if section == 'finance' %} active open {% endif %}" id="sidebar-finance">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" aria-expanded="{% if section == 'finance' %}true{% else %}false{% endif %}" aria-controls="sidebar-finance-submenu">
                 <i class="menu-icon tf-icons bx bx-wallet"></i>
                 <div data-i18n="Finance">Finance</div>
             </a>
-            <ul class="menu-sub">
+            <ul class="menu-sub" id="sidebar-finance-submenu">
                 <li class="menu-item {% if subsection == 'finance_dash' %} active{% endif %}">
-                    <a href="{% url 'finance:dashboard' %}" class="menu-link">Overview</a>
+                    <a href="{% url 'finance:dashboard' %}" class="menu-link" {% if subsection == 'finance_dash' %}aria-current="page"{% endif %}>Overview</a>
                 </li>
                 {% if perms.finance.view_expense %}
                 <li class="menu-item {% if subsection == 'expense' %} active{% endif %}">
-                    <a href="{% url 'finance:expenses' %}" class="menu-link">Expenses</a>
+                    <a href="{% url 'finance:expenses' %}" class="menu-link" {% if subsection == 'expense' %}aria-current="page"{% endif %}>Expenses</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_asset %}
                 <li class="menu-item {% if subsection == 'asset' %} active{% endif %}">
-                    <a href="{% url 'finance:assets' %}" class="menu-link">Assets</a>
+                    <a href="{% url 'finance:assets' %}" class="menu-link" {% if subsection == 'asset' %}aria-current="page"{% endif %}>Assets</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_capitalproject %}
                 <li class="menu-item {% if subsection == 'project' %} active{% endif %}">
-                    <a href="{% url 'finance:projects' %}" class="menu-link">Projects</a>
+                    <a href="{% url 'finance:projects' %}" class="menu-link" {% if subsection == 'project' %}aria-current="page"{% endif %}>Projects</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_department %}
                 <li class="menu-item {% if subsection == 'department' %} active{% endif %}">
-                    <a href="{% url 'finance:departments' %}" class="menu-link">Departments</a>
+                    <a href="{% url 'finance:departments' %}" class="menu-link" {% if subsection == 'department' %}aria-current="page"{% endif %}>Departments</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_budget %}
                 <li class="menu-item {% if subsection == 'budget' %} active{% endif %}">
-                    <a href="{% url 'finance:budgets' %}" class="menu-link">Budgets</a>
+                    <a href="{% url 'finance:budgets' %}" class="menu-link" {% if subsection == 'budget' %}aria-current="page"{% endif %}>Budgets</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_vendor %}
                 <li class="menu-item {% if subsection == 'vendor' %} active{% endif %}">
-                    <a href="{% url 'finance:vendors' %}" class="menu-link">Vendors</a>
+                    <a href="{% url 'finance:vendors' %}" class="menu-link" {% if subsection == 'vendor' %}aria-current="page"{% endif %}>Vendors</a>
                 </li>
                 {% endif %}
             </ul>
@@ -121,46 +147,152 @@
         {% endif %}
         {% endif %}
 
+        <li class="menu-header small text-uppercase"><span class="menu-header-text">Management</span></li>
+
         <!-- Users -->
         {% if perms.users.view_customuser %}
         <li class="menu-item {% if section == 'users' %} active {% endif %}">
-            <a href="{% url 'users:index' %}" class="menu-link" style="margin: 0.2rem 1rem; border-radius: 8px;">
+            <a href="{% url 'users:index' %}" class="menu-link" {% if section == 'users' %}aria-current="page"{% endif %}>
                 <i class="menu-icon tf-icons bx bx-user-pin"></i>
                 <div data-i18n="Users">Team Members</div>
             </a>
         </li>
         {% endif %}
 
-        <li class="menu-header small text-uppercase" style="margin: 1.5rem 1rem 0.5rem;"><span class="menu-header-text">System</span></li>
+        <!-- Settings -->
+        <li class="menu-item {% if section == 'settings' %} active {% endif %}">
+            <a href="{% url 'core:settings' %}" class="menu-link" {% if section == 'settings' %}aria-current="page"{% endif %}>
+                <i class="menu-icon tf-icons bx bx-cog"></i>
+                <div data-i18n="Settings">Settings</div>
+            </a>
+        </li>
 
         <!-- Billing -->
         {% if perms.billings.view_payment %}
-        <li class="menu-item {% if section == 'billing' %} active open {% endif %}">
-            <a href="javascript:void(0);" class="menu-link menu-toggle" style="margin: 0.2rem 1rem; border-radius: 8px;">
+        <li class="menu-item {% if section == 'billing' %} active open {% endif %}" id="sidebar-billing">
+            <a href="javascript:void(0);" class="menu-link menu-toggle" aria-expanded="{% if section == 'billing' %}true{% else %}false{% endif %}" aria-controls="sidebar-billing-submenu">
                 <i class="menu-icon tf-icons bx bx-credit-card"></i>
                 <div data-i18n="Billing">Billing & Plans</div>
             </a>
-            <ul class="menu-sub">
+            <ul class="menu-sub" id="sidebar-billing-submenu">
                 {% if perms.billings.view_payment %}
                 <li class="menu-item {% if subsection == 'payment' %} active{% endif %}">
-                    <a href="{% url 'billings:payment_history' %}" class="menu-link">Payments</a>
+                    <a href="{% url 'billings:payment_history' %}" class="menu-link" {% if subsection == 'payment' %}aria-current="page"{% endif %}>Payments</a>
                 </li>
                 {% endif %}
                 {% if perms.billings.view_subscription %}
                 <li class="menu-item {% if subsection == 'subscription' %} active{% endif %}">
-                    <a href="{% url 'billings:subscription' %}" class="menu-link">Subscription</a>
+                    <a href="{% url 'billings:subscription' %}" class="menu-link" {% if subsection == 'subscription' %}aria-current="page"{% endif %}>Subscription</a>
                 </li>
                 {% endif %}
             </ul>
         </li>
         {% endif %}
-
-        <!-- Settings -->
-        <li class="menu-item {% if section == 'settings' %} active {% endif %}">
-            <a href="{% url 'core:settings' %}" class="menu-link" style="margin: 0.2rem 1rem; border-radius: 8px;">
-                <i class="menu-icon tf-icons bx bx-cog"></i>
-                <div data-i18n="Settings">Settings</div>
-            </a>
-        </li>
     </ul>
 </aside>
+
+<script>
+(() => {
+    const navigation = document.getElementById("sidebar-navigation");
+    const search = document.getElementById("sidebar-navigation-search");
+    const clearButton = document.querySelector(".sidebar-search__clear");
+    const emptyState = document.getElementById("sidebar-search-empty");
+    const sidebar = document.getElementById("layout-menu");
+    if (!navigation || !search || !clearButton || !emptyState || !sidebar) return;
+
+    const entries = [...navigation.children];
+    const menuItems = entries.filter((entry) => entry.classList.contains("menu-item"));
+    const sectionItems = new Map();
+    const sectionForItem = new Map();
+    let activeSection = null;
+
+    entries.forEach((entry) => {
+        if (entry.classList.contains("menu-header")) {
+            activeSection = entry;
+            sectionItems.set(activeSection, []);
+        } else if (entry.classList.contains("menu-item") && activeSection) {
+            sectionItems.get(activeSection).push(entry);
+            sectionForItem.set(entry, activeSection);
+        }
+    });
+
+    let previousQuery = "";
+    let openBeforeSearch = null;
+    const searchableText = (element) => (element?.textContent || "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+
+    function updateSearch() {
+        const query = search.value.trim().toLocaleLowerCase();
+        if (query && !previousQuery) {
+            openBeforeSearch = new Map(menuItems.map((item) => [item, item.classList.contains("open")]));
+        }
+
+        let visibleCount = 0;
+        menuItems.forEach((item) => {
+            const toggle = item.querySelector(":scope > .menu-toggle");
+            const submenu = item.querySelector(":scope > .menu-sub");
+            const sectionMatches = query && searchableText(sectionForItem.get(item)).includes(query);
+            const parentMatches = query && searchableText(toggle || item.querySelector(":scope > .menu-link")).includes(query);
+            let childrenVisible = 0;
+
+            if (submenu) {
+                [...submenu.children].filter((child) => child.classList.contains("menu-item")).forEach((child) => {
+                    const childMatches = !query || sectionMatches || parentMatches || searchableText(child).includes(query);
+                    child.classList.toggle("sidebar-search-hidden", !childMatches);
+                    if (childMatches) childrenVisible += 1;
+                });
+            }
+
+            const matches = !query || sectionMatches || parentMatches || childrenVisible > 0;
+            item.classList.toggle("sidebar-search-hidden", !matches);
+            if (submenu) {
+                item.classList.toggle("open", query ? matches : openBeforeSearch?.get(item) ?? item.classList.contains("open"));
+                toggle?.setAttribute("aria-expanded", item.classList.contains("open") ? "true" : "false");
+            }
+            if (matches) visibleCount += 1;
+        });
+
+        sectionItems.forEach((items, section) => {
+            section.classList.toggle("sidebar-search-hidden", query && !items.some((item) => !item.classList.contains("sidebar-search-hidden")));
+        });
+        emptyState.hidden = !query || visibleCount > 0;
+        clearButton.hidden = !query;
+
+        if (!query && previousQuery) openBeforeSearch = null;
+        previousQuery = query;
+    }
+
+    search.addEventListener("input", updateSearch);
+    clearButton.addEventListener("click", () => {
+        search.value = "";
+        updateSearch();
+        search.focus();
+    });
+    search.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            search.value = "";
+            updateSearch();
+            search.blur();
+        }
+    });
+    navigation.addEventListener("click", (event) => {
+        const toggle = event.target.closest(".menu-toggle");
+        if (!toggle) return;
+        window.setTimeout(() => {
+            toggle.setAttribute("aria-expanded", toggle.parentElement.classList.contains("open") ? "true" : "false");
+        }, 0);
+    });
+
+    document.addEventListener("keydown", (event) => {
+        const isTextEntry = event.target.closest("input, textarea, select, [contenteditable='true']");
+        if (isTextEntry) return;
+        const isSearchShortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
+        const isSlashShortcut = event.key === "/" && !event.altKey && !event.ctrlKey && !event.metaKey;
+        if (!isSearchShortcut && !isSlashShortcut) return;
+
+        const sidebarVisible = window.innerWidth >= 1200 || sidebar.getBoundingClientRect().right > 0;
+        if (!sidebarVisible) return;
+        event.preventDefault();
+        search.focus();
+    });
+})();
+</script>
