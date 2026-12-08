@@ -128,6 +128,14 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 ## 🚀 Upcoming Roadmap
 
+### In-App Notifications
+**Status: UI shell implemented; notification backend planned**
+
+The global topbar includes an accessible notification bell and a responsive dropdown design. The planned notification service will:
+- Provide the unread notification count and notification list through a Django context processor.
+- Support per-notification and bulk mark-as-read actions.
+- Define and wire notification event sources after the notification model and event scope are agreed.
+
 ### Multi-Branch & Multi-Location Store Consolidation
 **Status: Planned for Future Release**
 

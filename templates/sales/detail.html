@@ -1,73 +1,321 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Sale Details{% endblock %}
+{% block title %}Sale #{{ sale.pk }}{% endblock %}
 
-{% block content %}
+{% block styles %}
 <style>
+    .sale-detail { --sale-accent: var(--clario-primary); }
+    .sale-detail__toolbar,
+    .sale-detail__header,
+    .sale-detail__actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .sale-detail__toolbar { margin-bottom: 1.25rem; }
+    .sale-detail__actions { justify-content: flex-end; flex-wrap: wrap; }
+    .sale-detail__back,
+    .sale-detail__action {
+        display: inline-flex;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 9px;
+        background: var(--clario-surface);
+        color: var(--clario-ink);
+        font-size: 0.83rem;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .sale-detail__back:hover,
+    .sale-detail__action:hover { border-color: var(--clario-primary); background: var(--clario-primary-soft); color: var(--clario-primary); }
+    .sale-detail__action--primary { border-color: var(--clario-primary); background: var(--clario-primary); color: #fff; }
+    .sale-detail__action--primary:hover { background: var(--clario-primary); color: #fff; filter: brightness(0.94); }
+    .sale-detail__action svg,
+    .sale-detail__back svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
+    .sale-detail__header { align-items: flex-end; margin-bottom: 1.2rem; }
+    .sale-detail__eyebrow { margin: 0 0 0.35rem; color: var(--clario-primary); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .sale-detail__title-row { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+    .sale-detail__title { margin: 0; color: var(--clario-ink); font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: -0.035em; }
+    .sale-detail__date { margin: 0.45rem 0 0; color: var(--clario-muted); font-size: 0.86rem; }
+    .sale-detail__status { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.32rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 750; }
+    .sale-detail__status::before { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; content: ""; }
+    .sale-detail__status--paid { background: #eaf5ee; color: #26734d; }
+    .sale-detail__status--partial { background: #fff5df; color: #94620c; }
+    .sale-detail__status--credit { background: #fcece8; color: #a53d2b; }
+    .sale-detail__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); align-items: start; gap: 1rem; }
+    .sale-detail__main,
+    .sale-detail__aside { display: grid; min-width: 0; gap: 1rem; }
+    .sale-detail__card { min-width: 0; overflow: hidden; border: 1px solid var(--clario-border); border-radius: 13px; background: var(--clario-surface); box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035); }
+    .sale-detail__card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 1.1rem 1.2rem; border-bottom: 1px solid var(--clario-border); }
+    .sale-detail__card-header h2 { margin: 0; color: var(--clario-ink); font-size: 0.98rem; font-weight: 750; }
+    .sale-detail__card-header p { margin: 0.25rem 0 0; color: var(--clario-muted); font-size: 0.77rem; }
+    .sale-detail__item-count { color: var(--clario-muted); font-size: 0.75rem; font-weight: 650; white-space: nowrap; }
+    .sale-detail__table-wrap { overflow-x: auto; }
+    .sale-detail__table { width: 100%; min-width: 34rem; margin: 0; border-collapse: collapse; }
+    .sale-detail__table th { padding: 0.75rem 1.2rem; background: #f8faf8; color: var(--clario-muted); font-size: 0.69rem; font-weight: 750; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; }
+    .sale-detail__table td { padding: 0.9rem 1.2rem; border-top: 1px solid var(--clario-border); color: var(--clario-ink); font-size: 0.84rem; }
+    .sale-detail__table .sale-detail__numeric { text-align: right; white-space: nowrap; }
+    .sale-detail__table tfoot th { border-top: 1px solid var(--clario-border); background: var(--clario-surface); color: var(--clario-ink); font-size: 0.84rem; letter-spacing: 0; text-transform: none; }
+    .sale-detail__table tfoot th:last-child { color: var(--clario-primary); font-size: 0.95rem; }
+    .sale-detail__summary { padding: 1.2rem; }
+    .sale-detail__total-label { margin: 0; color: var(--clario-muted); font-size: 0.78rem; font-weight: 650; }
+    .sale-detail__total { display: block; margin-top: 0.25rem; color: var(--clario-ink); font-size: clamp(1.65rem, 4vw, 2rem); font-weight: 800; letter-spacing: -0.045em; }
+    .sale-detail__money-rows { display: grid; gap: 0.65rem; margin: 1rem 0 0; padding: 0.9rem 0 0; border-top: 1px solid var(--clario-border); }
+    .sale-detail__money-row { display: flex; justify-content: space-between; gap: 0.75rem; color: var(--clario-muted); font-size: 0.8rem; }
+    .sale-detail__money-row strong { color: var(--clario-ink); font-weight: 700; text-align: right; }
+    .sale-detail__money-row--due { padding-top: 0.65rem; border-top: 1px dashed var(--clario-border); }
+    .sale-detail__money-row--due strong { color: {% if sale.balance_due > 0 %}#a53d2b{% else %}#26734d{% endif %}; }
+    .sale-detail__settle { width: 100%; margin-top: 1rem; }
+    .sale-detail__info { display: grid; gap: 0; margin: 0; padding: 0 1.2rem; }
+    .sale-detail__info-row { display: grid; grid-template-columns: minmax(5.5rem, 0.7fr) minmax(0, 1.3fr); gap: 0.75rem; padding: 0.8rem 0; border-bottom: 1px solid var(--clario-border); }
+    .sale-detail__info-row:last-child { border-bottom: 0; }
+    .sale-detail__info dt { color: var(--clario-muted); font-size: 0.76rem; }
+    .sale-detail__info dd { margin: 0; color: var(--clario-ink); font-size: 0.8rem; font-weight: 650; overflow-wrap: anywhere; }
+    .sale-detail__print-brand { display: none; }
+    @media (max-width: 991.98px) {
+        .sale-detail__layout { grid-template-columns: minmax(0, 1fr) 18rem; }
+    }
+    @media (max-width: 767.98px) {
+        .sale-detail__layout { grid-template-columns: minmax(0, 1fr); }
+        .sale-detail__aside { grid-row: 1; }
+    }
+    @media (max-width: 520px) {
+        .sale-detail__toolbar { align-items: flex-start; flex-direction: column; }
+        .sale-detail__actions { width: 100%; justify-content: flex-start; }
+        .sale-detail__action { flex: 1 1 auto; }
+        .sale-detail__header { align-items: flex-start; flex-direction: column; }
+        .sale-detail__card-header,
+        .sale-detail__summary { padding: 1rem; }
+        .sale-detail__table th,
+        .sale-detail__table td { padding-right: 0.8rem; padding-left: 0.8rem; }
+        .sale-detail__info { padding-right: 1rem; padding-left: 1rem; }
+    }
     @media print {
-        .btn, .layout-menu, .layout-navbar, .footer { display: none !important; }
-        .card { border: none !important; }
-        body { background: white; }
+        @page { margin: 10mm; }
+        html,
+        body,
+        .layout-wrapper,
+        .layout-container,
+        .layout-page { background: #fff !important; color: #111 !important; font-size: 10pt; }
+        .clario-app .layout-wrapper,
+        .clario-app .layout-container,
+        .clario-app .layout-page { background-color: #fff !important; }
+        body.clario-app .layout-wrapper.layout-content-navbar > .layout-container > .layout-page { background-color: #fff !important; }
+        .sale-detail.container-xxl { width: 100%; max-width: none; margin: 0 !important; padding: 0 !important; }
+        .sale-detail__toolbar,
+        .sale-detail__header-actions,
+        .sale-detail__settle,
+        .layout-menu,
+        .layout-navbar,
+        .footer { display: none !important; }
+        .sale-detail__print-brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; padding-bottom: 0.55rem; border-bottom: 2px solid #333; }
+        .sale-detail__print-brand h2 { margin: 0; color: #111; font-size: 15pt; font-weight: 700; }
+        .sale-detail__print-brand p { margin: 0.15rem 0 0; color: #444; font-size: 8.5pt; }
+        .sale-detail__print-brand strong { color: #111; font-size: 10pt; letter-spacing: 0.06em; text-align: right; }
+        .sale-detail__header { align-items: flex-start; margin: 0 0 0.6rem; }
+        .sale-detail__eyebrow { margin-bottom: 0.1rem; color: #555 !important; font-size: 7pt; }
+        .sale-detail__title { color: #111; font-size: 15pt; }
+        .sale-detail__title-row { gap: 0.5rem; }
+        .sale-detail__date { margin-top: 0.15rem; color: #444; font-size: 8.5pt; }
+        .sale-detail__status { padding: 0; background: transparent !important; color: #333 !important; font-size: 8pt; }
+        .sale-detail__status::before { display: none; }
+        .sale-detail__layout { display: block; }
+        .sale-detail__main { display: block; }
+        .sale-detail__aside { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; gap: 0.6rem; margin-top: 0.65rem; }
+        .sale-detail__card { overflow: visible; break-inside: avoid; border: 1px solid #bbb; border-radius: 0; box-shadow: none; color: #111; }
+        .sale-detail__card-header { padding: 0.5rem 0.65rem; border-color: #bbb; }
+        .sale-detail__card-header h2 { color: #111; font-size: 9pt; }
+        .sale-detail__card-header p { display: none; }
+        .sale-detail__item-count { color: #444; font-size: 8pt; }
+        .sale-detail__table-wrap { overflow: visible; }
+        .sale-detail__table { min-width: 0; }
+        .sale-detail__table thead { display: table-header-group; }
+        .sale-detail__table tfoot { display: table-row-group; }
+        .sale-detail__table tr { break-inside: avoid; }
+        .sale-detail__table th { padding: 0.4rem 0.65rem; background: #f0f0f0 !important; color: #333; font-size: 7.5pt; }
+        .sale-detail__table td { padding: 0.45rem 0.65rem; border-color: #ddd; color: #111; font-size: 8.5pt; }
+        .sale-detail__table tfoot th { padding: 0.5rem 0.65rem; border-color: #bbb; color: #111; font-size: 9pt; }
+        .sale-detail__table tfoot th:last-child { color: #111; }
+        .sale-detail__summary { padding: 0.65rem; }
+        .sale-detail__summary .sale-detail__eyebrow { margin-bottom: 0.2rem; }
+        .sale-detail__total-label { color: #444; font-size: 8pt; }
+        .sale-detail__total { margin-top: 0.1rem; color: #111; font-size: 15pt; }
+        .sale-detail__money-rows { gap: 0.35rem; margin-top: 0.45rem; padding-top: 0.45rem; }
+        .sale-detail__money-row { color: #444; font-size: 8pt; }
+        .sale-detail__money-row span,
+        .sale-detail__money-row strong { white-space: nowrap; }
+        .sale-detail__money-row strong,
+        .sale-detail__money-row--due strong { color: #111 !important; }
+        .sale-detail__money-row--due { padding-top: 0.35rem; }
+        .sale-detail__info { padding: 0 0.65rem; }
+        .sale-detail__info-row { grid-template-columns: minmax(4.5rem, 0.7fr) minmax(0, 1.3fr); gap: 0.4rem; padding: 0.35rem 0; border-color: #ddd; }
+        .sale-detail__info dt { color: #444; font-size: 7.5pt; }
+        .sale-detail__info dd { color: #111; font-size: 8pt; }
+        .sale-detail__info-row--print-hidden { display: none; }
     }
 </style>
+{% endblock %}
 
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card" id="print-area">
-        <div class="card-header text-center">
-            <h1 class="fw-bold">{{ sale.store.name }}</h1>
-            <p class="text-muted">{{ sale.store.address }} | {{ sale.store.phone }}</p>
-            <hr>
-            <h5 class="card-title">Sale #{{ sale.pk }}</h5>
-            <p class="text-muted">Date: {{ sale.created_at|date:"Y-m-d H:i" }} | Cashier: {{ sale.cashier.get_full_name }}</p>
+{% block content %}
+<main class="container-xxl flex-grow-1 container-p-y sale-detail">
+    <div class="sale-detail__print-brand">
+        <div>
+            <h2>{{ sale.store.name }}</h2>
+            <p>{% if sale.store.address %}{{ sale.store.address }}{% endif %}{% if sale.store.address and sale.store.phone %} · {% endif %}{% if sale.store.phone %}{{ sale.store.phone }}{% endif %}</p>
         </div>
-        <div class="card-body">
-            <p><strong>Customer:</strong> {{ sale.customer.name|default:"Walk-in" }}</p>
-            <p><strong>Status:</strong> <span class="badge bg-label-{% if sale.status == 'paid' %}success{% else %}warning{% endif %}">{{ sale.get_status_display }}</span></p>
-            <p><strong>Paid:</strong> GHS {{ sale.paid_amount }}</p>
-            <p><strong>Balance Due:</strong> GHS {{ sale.balance_due }}</p>
-
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Product</th>
-                        <th>Quantity</th>
-                        <th>Unit Price</th>
-                        <th>Subtotal</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in sale.items.all %}
-                    <tr>
-                        <td>{{ item.product.name }}</td>
-                        <td>{{ item.quantity }}</td>
-                        <td>{{ item.unit_price }}</td>
-                        <td>{{ item.subtotal }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <th colspan="3" class="text-end">Total:</th>
-                        <th>{{ sale.total_amount }}</th>
-                    </tr>
-                </tfoot>
-            </table>
-            <div class="mt-4 no-print">
-                <button onclick="window.print()" class="btn btn-primary">Print Invoice</button>
-                
-                {% if sale.status == 'partially_paid' %}
-                    <a href="{% url 'sales:invoice_pdf' sale.pk 'a4' %}" class="btn btn-info" target="_blank">Download Invoice (A4)</a>
-                    <a href="{% url 'sales:invoice_email' sale.pk %}" class="btn btn-success">Email Invoice</a>
-                {% else %}
-                    <a href="{% url 'sales:invoice_pdf' sale.pk 'thermal' %}" class="btn btn-info" target="_blank">Download Receipt (Thermal)</a>
-                {% endif %}
-                
-                {% if sale.balance_due > 0 %}
-                    <a href="{% url 'sales:settle_credit' sale.pk %}" class="btn btn-warning">Settle Credit</a>
-                {% endif %}
-                <a href="{% url 'sales:list' %}" class="btn btn-secondary">Back to Sales</a>
-            </div>
+        <strong>{% if sale.balance_due > 0 %}SALE INVOICE{% else %}SALES RECEIPT{% endif %}</strong>
+    </div>
+    <div class="sale-detail__toolbar">
+        <a href="{% url 'sales:list' %}" class="sale-detail__back">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5M7.5 10H17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Sales history
+        </a>
+        <div class="sale-detail__actions sale-detail__header-actions" aria-label="Sale actions">
+            <button type="button" class="sale-detail__action" onclick="window.print()">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 7V3.5h8V7m-8 7H4.5A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7h11A1.5 1.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14m-8-3h8v6H6v-6Zm8-2.5h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Print
+            </button>
+            {% if sale.status == 'partially_paid' %}
+                <a href="{% url 'sales:invoice_pdf' sale.pk 'a4' %}" class="sale-detail__action" target="_blank" rel="noopener">
+                    Download invoice
+                </a>
+                <a href="{% url 'sales:invoice_email' sale.pk %}" class="sale-detail__action">Email invoice</a>
+            {% else %}
+                <a href="{% url 'sales:invoice_pdf' sale.pk 'thermal' %}" class="sale-detail__action" target="_blank" rel="noopener">
+                    Download receipt
+                </a>
+            {% endif %}
         </div>
     </div>
-</div>
+
+    <header class="sale-detail__header">
+        <div>
+            <p class="sale-detail__eyebrow">Transaction details</p>
+            <div class="sale-detail__title-row">
+                <h1 class="sale-detail__title">Sale #{{ sale.pk }}</h1>
+                <span class="sale-detail__status {% if sale.status == 'paid' %}sale-detail__status--paid{% elif sale.status == 'partially_paid' %}sale-detail__status--partial{% else %}sale-detail__status--credit{% endif %}">
+                    {{ sale.get_status_display }}
+                </span>
+            </div>
+            <p class="sale-detail__date">{{ sale.created_at|date:"M j, Y · g:i A" }}</p>
+        </div>
+    </header>
+
+    <div class="sale-detail__layout">
+        <div class="sale-detail__main">
+            <section class="sale-detail__card" aria-labelledby="sale-items-heading">
+                <div class="sale-detail__card-header">
+                    <div>
+                        <h2 id="sale-items-heading">Items sold</h2>
+                        <p>Products included in this transaction</p>
+                    </div>
+                    <span class="sale-detail__item-count">{{ sale.items.count }} item{{ sale.items.count|pluralize }}</span>
+                </div>
+                <div class="sale-detail__table-wrap">
+                    <table class="sale-detail__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Product</th>
+                                <th scope="col" class="sale-detail__numeric">Qty</th>
+                                <th scope="col" class="sale-detail__numeric">Unit price</th>
+                                <th scope="col" class="sale-detail__numeric">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in sale.items.all %}
+                                <tr>
+                                    <td>{{ item.product.name }}</td>
+                                    <td class="sale-detail__numeric">{{ item.quantity }}</td>
+                                    <td class="sale-detail__numeric">GHS {{ item.unit_price|floatformat:2 }}</td>
+                                    <td class="sale-detail__numeric">GHS {{ item.subtotal|floatformat:2 }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row" colspan="3" class="sale-detail__numeric">Sale total</th>
+                                <th class="sale-detail__numeric">GHS {{ sale.total_amount|floatformat:2 }}</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <aside class="sale-detail__aside" aria-label="Payment and sale information">
+            <section class="sale-detail__card" aria-labelledby="payment-summary-heading">
+                <div class="sale-detail__summary">
+                    <p class="sale-detail__eyebrow">Payment summary</p>
+                    <h2 id="payment-summary-heading" class="visually-hidden">Payment summary</h2>
+                    <p class="sale-detail__total-label">Sale total</p>
+                    <strong class="sale-detail__total">GHS {{ sale.total_amount|floatformat:2 }}</strong>
+                    <div class="sale-detail__money-rows">
+                        <div class="sale-detail__money-row">
+                            <span>Paid</span>
+                            <strong>GHS {{ sale.paid_amount|floatformat:2 }}</strong>
+                        </div>
+                        <div class="sale-detail__money-row sale-detail__money-row--due">
+                            <span>Balance due</span>
+                            <strong>GHS {{ sale.balance_due|floatformat:2 }}</strong>
+                        </div>
+                    </div>
+                    {% if sale.balance_due > 0 %}
+                        <a href="{% url 'sales:settle_credit' sale.pk %}" class="sale-detail__action sale-detail__action--primary sale-detail__settle">Settle balance</a>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="sale-detail__card" aria-labelledby="sale-info-heading">
+                <div class="sale-detail__card-header">
+                    <div>
+                        <h2 id="sale-info-heading">Sale information</h2>
+                        <p>Customer and transaction details</p>
+                    </div>
+                </div>
+                <dl class="sale-detail__info">
+                    <div class="sale-detail__info-row">
+                        <dt>Customer</dt>
+                        <dd>{{ sale.customer.name|default:"Walk-in" }}</dd>
+                    </div>
+                    {% if sale.customer.email %}
+                        <div class="sale-detail__info-row">
+                            <dt>Email</dt>
+                            <dd>{{ sale.customer.email }}</dd>
+                        </div>
+                    {% endif %}
+                    {% if sale.customer.phone %}
+                        <div class="sale-detail__info-row">
+                            <dt>Phone</dt>
+                            <dd>{{ sale.customer.phone }}</dd>
+                        </div>
+                    {% endif %}
+                    <div class="sale-detail__info-row">
+                        <dt>Payment</dt>
+                        <dd>{{ sale.get_payment_method_display }}</dd>
+                    </div>
+                    <div class="sale-detail__info-row">
+                        <dt>Cashier</dt>
+                        <dd>{{ sale.cashier.get_full_name|default:sale.cashier.email|default:"—" }}</dd>
+                    </div>
+                    <div class="sale-detail__info-row sale-detail__info-row--print-hidden">
+                        <dt>Store</dt>
+                        <dd>{{ sale.store.name }}</dd>
+                    </div>
+                    {% if sale.store.address %}
+                        <div class="sale-detail__info-row sale-detail__info-row--print-hidden">
+                            <dt>Address</dt>
+                            <dd>{{ sale.store.address }}</dd>
+                        </div>
+                    {% endif %}
+                    {% if sale.store.phone %}
+                        <div class="sale-detail__info-row sale-detail__info-row--print-hidden">
+                            <dt>Store phone</dt>
+                            <dd>{{ sale.store.phone }}</dd>
+                        </div>
+                    {% endif %}
+                </dl>
+            </section>
+        </aside>
+    </div>
+</main>
 {% endblock %}

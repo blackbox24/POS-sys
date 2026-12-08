@@ -120,6 +120,201 @@
     }
     .table-responsive { border-radius: 10px; -webkit-overflow-scrolling: touch; }
 
+    .topbar-actions { gap: 0.35rem; }
+    .topbar-actions .nav-item { position: relative; }
+    .topbar-action {
+        position: relative;
+        display: grid;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        place-items: center;
+        border: 0;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--clario-muted);
+        transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    }
+    .topbar-action:hover, .topbar-action:focus-visible {
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+    }
+    .topbar-action:hover { transform: translateY(-1px); }
+    .topbar-action--warning, .topbar-action--warning:hover { color: #b54735; }
+    .topbar-count-badge {
+        position: absolute;
+        top: 1px;
+        right: 0;
+        display: grid;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        place-items: center;
+        border: 2px solid var(--clario-surface);
+        border-radius: 999px;
+        background: #c44536;
+        color: #fff;
+        font-size: 0.62rem;
+        font-weight: 750;
+        line-height: 1;
+    }
+    .notification-dropdown-menu {
+        width: min(360px, calc(100vw - 1.5rem));
+        max-height: min(70vh, 480px);
+        margin-top: 0.55rem !important;
+        padding: 0;
+        overflow: auto;
+        border: 1px solid var(--clario-border);
+        border-radius: 14px;
+        box-shadow: 0 16px 40px rgba(27, 44, 31, 0.16);
+    }
+    .notification-dropdown-header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.9rem 1rem;
+        border-bottom: 1px solid var(--clario-border);
+        background: #fff;
+    }
+    .notification-dropdown-header h2 { margin: 0; font-size: 0.98rem; letter-spacing: -0.02em; }
+    .notification-dropdown-header p { margin: 0.15rem 0 0; color: var(--clario-muted); font-size: 0.76rem; }
+    .notification-mark-all {
+        padding: 0.35rem 0.5rem;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--clario-primary);
+        font-size: 0.75rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .notification-mark-all:hover { background: var(--clario-primary-soft); }
+    .notification-list { padding: 0.25rem 0; }
+    .notification-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 0.9rem;
+        border-bottom: 1px solid #edf1ed;
+    }
+    .notification-item:last-child { border-bottom: 0; }
+    .notification-item:hover { background: #f8faf8; }
+    .notification-item-link {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        align-items: flex-start;
+        gap: 0.7rem;
+        color: inherit;
+        text-decoration: none;
+    }
+    .notification-item-icon, .notification-empty-icon {
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 10px;
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+    }
+    .notification-item-icon { width: 34px; height: 34px; }
+    .notification-item-copy { display: grid; min-width: 0; gap: 0.15rem; }
+    .notification-item-copy strong { color: var(--clario-ink); font-size: 0.82rem; }
+    .notification-item-copy > span { color: var(--clario-muted); font-size: 0.77rem; line-height: 1.4; }
+    .notification-item-copy time { color: #849087; font-size: 0.68rem; }
+    .notification-mark-read {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--clario-muted);
+    }
+    .notification-mark-read:hover { background: var(--clario-primary-soft); color: var(--clario-primary); }
+    .notification-empty {
+        display: grid;
+        justify-items: center;
+        gap: 0.4rem;
+        padding: 1.7rem 1.2rem;
+        text-align: center;
+    }
+    .notification-empty-icon { width: 42px; height: 42px; margin-bottom: 0.3rem; font-size: 1.2rem; }
+    .notification-empty strong { color: var(--clario-ink); font-size: 0.86rem; }
+    .notification-empty > span:last-child { color: var(--clario-muted); font-size: 0.76rem; }
+
+    .clario-alert-stack {
+        position: fixed;
+        z-index: 2000;
+        top: max(1rem, env(safe-area-inset-top));
+        right: max(1rem, env(safe-area-inset-right));
+        display: grid;
+        width: min(26rem, calc(100vw - 2rem));
+        max-height: calc(100vh - 2rem);
+        max-height: calc(100dvh - 2rem);
+        gap: 0.7rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        pointer-events: none;
+    }
+    .clario-toast {
+        --toast-accent: #287a3f;
+        --toast-soft: #eaf4ec;
+        display: grid;
+        grid-template-columns: 2.5rem minmax(0, 1fr) 2rem;
+        align-items: start;
+        gap: 0.75rem;
+        padding: 0.9rem;
+        border: 1px solid var(--clario-border);
+        border-left: 4px solid var(--toast-accent);
+        border-radius: 14px;
+        background: var(--clario-surface);
+        box-shadow: 0 14px 36px rgba(27, 44, 31, 0.16);
+        color: var(--clario-ink);
+        pointer-events: auto;
+        animation: clario-toast-enter 0.24s ease-out both;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .clario-toast--info { --toast-accent: #287a8a; --toast-soft: #e8f4f6; }
+    .clario-toast--warning { --toast-accent: #a76b12; --toast-soft: #fff4dc; }
+    .clario-toast--danger { --toast-accent: #b54735; --toast-soft: #fff0ed; }
+    .clario-toast__icon {
+        display: grid;
+        width: 2.35rem;
+        height: 2.35rem;
+        place-items: center;
+        border-radius: 10px;
+        background: var(--toast-soft);
+        color: var(--toast-accent);
+    }
+    .clario-toast__icon svg { width: 1.25rem; height: 1.25rem; }
+    .clario-toast__copy { min-width: 0; padding-top: 0.1rem; }
+    .clario-toast__title { display: block; margin-bottom: 0.15rem; color: var(--clario-ink); font-size: 0.84rem; font-weight: 750; }
+    .clario-toast__message { margin: 0; color: var(--clario-muted); font-size: 0.8rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .clario-toast__close {
+        display: grid;
+        width: 2rem;
+        height: 2rem;
+        margin: -0.15rem -0.15rem 0 0;
+        place-items: center;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--clario-muted);
+        cursor: pointer;
+    }
+    .clario-toast__close:hover { background: var(--toast-soft); color: var(--toast-accent); }
+    .clario-toast__close svg { width: 1rem; height: 1rem; }
+    .clario-toast[data-toast-state="closing"] { opacity: 0; transform: translateY(-6px); }
+    @keyframes clario-toast-enter {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
     .layout-wrapper, .layout-page, .content-wrapper { background: var(--clario-canvas); }
     .layout-page { min-width: 0; }
     .guest-page { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 1.25rem; }
@@ -155,6 +350,12 @@
     @media (max-width: 380px) {
         .clario-brand { gap: 0.5rem; font-size: 1.05rem; }
         .clario-brand-mark { width: 36px; height: 36px; }
+        .topbar-actions { gap: 0.1rem; }
+        .topbar-action { width: 38px; height: 38px; }
+        .notification-dropdown-menu { margin-right: -0.25rem !important; }
+        .clario-alert-stack { top: max(0.65rem, env(safe-area-inset-top)); right: max(0.65rem, env(safe-area-inset-right)); width: calc(100vw - 1.3rem); }
+        .clario-toast { grid-template-columns: 2.2rem minmax(0, 1fr) 1.8rem; gap: 0.6rem; padding: 0.8rem; }
+        .clario-toast__icon { width: 2.1rem; height: 2.1rem; }
     }
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

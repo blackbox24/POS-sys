@@ -13,6 +13,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone  # Import timezone utilities
 from weasyprint import HTML  # type: ignore
 
+from apps.inventory.models import Product
 from apps.sales.forms import SaleForm, SaleItemFormSet
 from apps.sales.models import Customer, Sale, SaleItem
 from utils.decorators import check_feature, check_subscription
@@ -105,8 +106,20 @@ def customer_detail_view(request, pk: int) -> HttpResponse:
 @permission_required("sales.view_sale", raise_exception=True)
 def sale_list_view(request) -> HttpResponse:
     sales = Sale.objects.filter(store=request.user.store).order_by("-created_at")
+    summary = sales.aggregate(
+        transaction_count=Count("pk"),
+        total_sales_value=Sum("total_amount"),
+        outstanding_balance=Sum("balance_due"),
+    )
     template_name = "sales/list.html"
-    context = {"section": "sales", "subsection": "sale", "sales": sales}
+    context = {
+        "section": "sales",
+        "subsection": "sale",
+        "sales": sales,
+        "transaction_count": summary["transaction_count"],
+        "total_sales_value": summary["total_sales_value"] or decimal.Decimal("0.00"),
+        "outstanding_balance": summary["outstanding_balance"] or decimal.Decimal("0.00"),
+    }
     return render(request, template_name, context)
 
 
@@ -143,12 +156,62 @@ def export_sales_view(request) -> HttpResponse:
 @permission_required("sales.add_sale", raise_exception=True)
 @check_subscription
 def add_sale_view(request) -> HttpResponse:
-    if request.method == "POST":
-        form = SaleForm(request.POST)
-        formset = SaleItemFormSet(request.POST)
+    formset_kwargs = {"form_kwargs": {"store": request.user.store}}
+    template_name = "sales/add.html"
+    is_post = request.method == "POST"
+    form = SaleForm(request.POST if is_post else None)
+    formset = SaleItemFormSet(request.POST if is_post else None, **formset_kwargs)
+    context = {
+        "section": "sales",
+        "subsection": "sale",
+        "form": form,
+        "formset": formset,
+        "has_products": formset.empty_form.fields["product"].queryset.exists(),
+    }
+
+    if is_post:
         if form.is_valid() and formset.is_valid():
+            items_to_sell = []
+            requested_quantities = {}
+            for item_form in formset:
+                if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE"):
+                    product = item_form.cleaned_data["product"]
+                    quantity = item_form.cleaned_data["quantity"]
+                    items_to_sell.append((item_form, product.pk, quantity))
+                    requested_quantities[product.pk] = requested_quantities.get(product.pk, 0) + quantity
+
             with transaction.atomic():
-                # Handle customer
+                products = Product.objects.select_for_update().filter(
+                    store=request.user.store,
+                    pk__in=requested_quantities,
+                ).in_bulk()
+                stock_error = None
+                for product_id, requested_quantity in requested_quantities.items():
+                    product = products.get(product_id)
+                    if product is None:
+                        stock_error = "A selected product is no longer available. Refresh and choose another product."
+                        break
+                    if product.stock_quantity < requested_quantity:
+                        stock_error = f"Insufficient stock for {product.name}. Available: {product.stock_quantity}."
+                        break
+
+                if stock_error:
+                    formset.forms[0].add_error(None, stock_error)
+                    messages.error(request, stock_error)
+                    return render(request, template_name, context)
+
+                sale = form.save(commit=False)
+                sale.store = request.user.store
+                sale.cashier = request.user
+
+                if sale.payment_method == "credit":
+                    subscription = request.user.store.subscription.filter(status="active", current_period_end__gte=timezone.now()).first()
+                    if not subscription or not subscription.effective_tier.features.get("credit_sales", False):
+                        error_message = "Credit sales require a Professional or Enterprise plan. Please upgrade."
+                        form.add_error(None, error_message)
+                        messages.error(request, error_message)
+                        return render(request, template_name, context)
+
                 customer = None
                 name = form.cleaned_data.get("customer_name")
                 if name:
@@ -156,42 +219,24 @@ def add_sale_view(request) -> HttpResponse:
                     phone = form.cleaned_data.get("customer_phone", "")
                     customer, _ = Customer.objects.get_or_create(store=request.user.store, name=name, defaults={"email": email, "phone": phone})
 
-                sale = form.save(commit=False)
-                sale.store = request.user.store
-                sale.cashier = request.user
                 sale.customer = customer
-
-                if sale.payment_method == "credit":
-                    subscription = request.user.store.subscription.filter(status="active", current_period_end__gte=timezone.now()).first()
-                    if not subscription or not subscription.effective_tier.features.get("credit_sales", False):
-                        messages.error(request, "Credit sales require a Professional or Enterprise plan. Please upgrade.")
-                        return render(request, "sales/add.html", {"section": "sales", "subsection": "sale", "form": form, "formset": formset})
-
                 sale.total_amount = 0
                 sale.save()
 
                 total_amount = 0
-                for item_form in formset:
-                    if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE"):
-                        product = item_form.cleaned_data["product"]
-                        quantity = item_form.cleaned_data["quantity"]
+                for item_form, product_id, quantity in items_to_sell:
+                    product = products[product_id]
+                    item = item_form.save(commit=False)
+                    item.sale = sale
+                    item.product = product
+                    item.unit_price = product.current_selling_price
+                    item.subtotal = quantity * item.unit_price
+                    item.save()
 
-                        # Strict Stock Check
-                        if product.stock_quantity < quantity:
-                            messages.error(request, f"Insufficient stock for {product.name}. Available: {product.stock_quantity}")
-                            raise transaction.TransactionManagementError(f"Insufficient stock for {product.name}.")
+                    total_amount += item.subtotal
+                    product.stock_quantity -= quantity
+                    product.save(update_fields=["stock_quantity"])
 
-                        item = item_form.save(commit=False)
-                        item.sale = sale
-                        item.unit_price = product.current_selling_price
-                        item.subtotal = quantity * item.unit_price
-                        item.save()
-
-                        total_amount += item.subtotal
-
-                        # Reduce stock
-                        product.stock_quantity -= quantity
-                        product.save()
                 sale.total_amount = total_amount
                 sale.balance_due = max(0, total_amount - sale.paid_amount)
                 if sale.balance_due == 0:
@@ -199,19 +244,12 @@ def add_sale_view(request) -> HttpResponse:
                 else:
                     sale.status = "partially_paid"
 
-                sale.total_amount = total_amount
                 sale.save()
-
                 messages.success(request, "Sale recorded successfully.")
                 return redirect("sales:list")
-        else:
-            messages.error(request, "Failed to record sale. Please correct the errors.")
-    else:
-        form = SaleForm()
-        formset = SaleItemFormSet()
 
-    template_name = "sales/add.html"
-    context = {"section": "sales", "subsection": "sale", "form": form, "formset": formset}
+        messages.error(request, "Failed to record sale. Please correct the errors.")
+
     return render(request, template_name, context)
 
 

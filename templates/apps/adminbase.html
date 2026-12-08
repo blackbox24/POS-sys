@@ -54,16 +54,7 @@
         <main class="guest-page">
     {% endif %}
 
-    {% if messages %}
-        <div class="container-xxl mt-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible" role="alert">
-                    {{ message|safe }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
+    {% include "includes/flash_messages.html" %}
 
     {% block content %}{% endblock %}
 
@@ -81,6 +72,7 @@
 
     <script src="{% static 'vendor/libs/popper/popper.js' %}"></script>
     <script src="{% static 'vendor/js/bootstrap.js' %}"></script>
+    <script src="{% static 'core/js/flash-messages.js' %}"></script>
 
     <script src="{% static 'vendor/libs/perfect-scrollbar/perfect-scrollbar.js' %}"></script>
 

@@ -13,16 +13,86 @@
         
         <!-- /Search -->
 
-        <ul class="navbar-nav flex-row align-items-center ms-md-auto">
+        <ul class="navbar-nav flex-row align-items-center ms-md-auto topbar-actions">
             <!-- Low Stock Alert -->
             {% if low_stock_count > 0 %}
-            <li class="nav-item me-3">
-                <a class="nav-link" href="{% url 'inventory:list_low_stock' %}">
-                    <i class="bx bx-error-circle text-danger fs-4"></i>
-                    <span class="badge bg-danger rounded-pill badge-notifications">{{ low_stock_count }}</span>
+            <li class="nav-item">
+                <a class="nav-link topbar-action topbar-action--warning" href="{% url 'inventory:list_low_stock' %}" aria-label="Low stock alerts: {{ low_stock_count }}" title="Low stock alerts">
+                    <i class="bx bx-error-circle fs-4" aria-hidden="true"></i>
+                    <span class="topbar-count-badge">{% if low_stock_count > 99 %}99+{% else %}{{ low_stock_count }}{% endif %}</span>
                 </a>
             </li>
             {% endif %}
+
+            {% with notification_count=unread_notification_count|default:0 %}
+            <li class="nav-item dropdown">
+                <button
+                    class="nav-link topbar-action notification-trigger dropdown-toggle hide-arrow"
+                    id="notificationsDropdown"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    aria-label="{% if notification_count %}Notifications, {{ notification_count }} unread{% else %}Notifications{% endif %}"
+                    title="Notifications"
+                >
+                    <i class="bx bx-bell fs-4" aria-hidden="true"></i>
+                    {% if notification_count %}
+                        <span class="topbar-count-badge" aria-hidden="true">{% if notification_count > 99 %}99+{% else %}{{ notification_count }}{% endif %}</span>
+                    {% endif %}
+                </button>
+                <div class="dropdown-menu dropdown-menu-end notification-dropdown-menu" aria-labelledby="notificationsDropdown">
+                    <div class="notification-dropdown-header">
+                        <div>
+                            <h2>Notifications</h2>
+                            <p>{% if notification_count %}{{ notification_count }} unread{% else %}No unread updates{% endif %}</p>
+                        </div>
+                        {% if notification_count and mark_all_notifications_read_url %}
+                            <form method="post" action="{{ mark_all_notifications_read_url }}">
+                                {% csrf_token %}
+                                <button class="notification-mark-all" type="submit">Mark all read</button>
+                            </form>
+                        {% endif %}
+                    </div>
+
+                    {% if unread_notifications %}
+                        <div class="notification-list">
+                            {% for notification in unread_notifications %}
+                                <article class="notification-item">
+                                    <a class="notification-item-link" href="{{ notification.url|default:'#' }}">
+                                        <span class="notification-item-icon" aria-hidden="true"><i class="bx bx-info-circle"></i></span>
+                                        <span class="notification-item-copy">
+                                            <strong>{{ notification.title }}</strong>
+                                            <span>{{ notification.message }}</span>
+                                            {% if notification.created_at %}<time>{{ notification.created_at|date:"M j, g:i A" }}</time>{% endif %}
+                                        </span>
+                                    </a>
+                                    {% if notification.mark_read_url %}
+                                        <form method="post" action="{{ notification.mark_read_url }}">
+                                            {% csrf_token %}
+                                            <button class="notification-mark-read" type="submit" aria-label="Mark {{ notification.title }} as read" title="Mark as read">
+                                                <i class="bx bx-check" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </article>
+                            {% endfor %}
+                        </div>
+                    {% elif notification_count %}
+                        <div class="notification-empty" role="status">
+                            <span class="notification-empty-icon" aria-hidden="true"><i class="bx bx-bell"></i></span>
+                            <strong>{{ notification_count }} unread notification{{ notification_count|pluralize }}</strong>
+                            <span>Notification details are not available right now.</span>
+                        </div>
+                    {% else %}
+                        <div class="notification-empty" role="status">
+                            <span class="notification-empty-icon" aria-hidden="true"><i class="bx bx-bell"></i></span>
+                            <strong>You're all caught up</strong>
+                            <span>New updates will appear here.</span>
+                        </div>
+                    {% endif %}
+                </div>
+            </li>
+            {% endwith %}
 
             <!-- User -->
             <li class="nav-item navbar-dropdown dropdown-user dropdown">

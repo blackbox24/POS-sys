@@ -1,9 +1,41 @@
+from django.contrib.messages import constants
+from django.contrib.messages.storage.base import Message
+from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
 from apps.billings.models import ManualPaymentDetails, Payment, TierConfig
 from apps.sales.models import Sale
 from apps.users.models import CustomUser, Store
+
+
+class FlashMessageTests(TestCase):
+    def test_flash_messages_use_severity_and_only_auto_dismiss_success(self):
+        rendered = render_to_string(
+            "includes/flash_messages.html",
+            {
+                "messages": [
+                    Message(constants.SUCCESS, "Sale recorded."),
+                    Message(constants.ERROR, "Not enough stock."),
+                ]
+            },
+        )
+
+        self.assertIn('role="status"', rendered)
+        self.assertIn('data-auto-dismiss="6000"', rendered)
+        self.assertIn('role="alert"', rendered)
+        self.assertIn('data-auto-dismiss="false"', rendered)
+        self.assertIn("Sale recorded.", rendered)
+        self.assertIn("Not enough stock.", rendered)
+
+    def test_flash_messages_escape_untrusted_message_content(self):
+        rendered = render_to_string(
+            "includes/flash_messages.html",
+            {"messages": [Message(constants.SUCCESS, "<script>unsafe()</script>")]},
+        )
+
+        self.assertNotIn("<script>", rendered)
+        self.assertIn("&lt;script&gt;unsafe()&lt;/script&gt;", rendered)
 
 
 class WizardPaymentInstructionsTests(TestCase):
