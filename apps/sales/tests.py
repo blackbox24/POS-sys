@@ -110,6 +110,51 @@ class SalesTests(TestCase):
         self.assertContains(response, "Record your first sale")
         self.assertNotContains(response, 'id="saleTable"')
 
+    def test_customer_directory_shows_store_summary_and_searchable_profiles(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="view_customer"))
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("sales:customers"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["customer_count"], 1)
+        self.assertEqual(response.context["active_customer_count"], 1)
+        self.assertEqual(response.context["lifetime_sales_value"], 100)
+        self.assertContains(response, "Customer directory")
+        self.assertContains(response, "Test Customer")
+        self.assertContains(response, "GHS 100.00")
+        self.assertContains(response, 'id="customerTable"')
+        self.assertContains(response, reverse("sales:customer_detail", kwargs={"pk": self.customer.pk}))
+
+    def test_customer_detail_shows_lifetime_metrics_history_and_top_items(self):
+        self.user.user_permissions.add(Permission.objects.get(codename="view_customer"))
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("sales:customer_detail", kwargs={"pk": self.customer.pk}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_spent"], 100)
+        self.assertEqual(response.context["total_orders"], 1)
+        self.assertEqual(response.context["average_order"], 100)
+        self.assertEqual(response.context["outstanding_balance"], 60)
+        self.assertContains(response, "Purchase history")
+        self.assertContains(response, "Frequently purchased")
+        self.assertContains(response, "Widget")
+        self.assertContains(response, "GHS 60.00")
+
+    def test_customer_without_purchases_has_clear_empty_states(self):
+        customer = Customer.objects.create(store=self.store, name="New Customer")
+        self.user.user_permissions.add(Permission.objects.get(codename="view_customer"))
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("sales:customer_detail", kwargs={"pk": customer.pk}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_orders"], 0)
+        self.assertContains(response, "No purchases yet")
+        self.assertContains(response, "No item history")
+        self.assertContains(response, "No contact details recorded")
+
     def test_sale_form_lists_only_store_products_with_price_and_stock(self):
         other_store = Store.objects.create(name="Other Store", address="456 St", phone="12345678902")
         Product.objects.create(
@@ -262,7 +307,7 @@ class SalesTests(TestCase):
         self.assertTrue(response.context["formset"].non_form_errors())
         self.assertEqual(Sale.objects.count(), 2)
 
-    @patch("weasyprint.HTML")
+    @patch("apps.sales.views.HTML")
     def test_generate_invoice_pdf_a4(self, mock_html):
         self.client.force_login(self.user)
         mock_html.return_value.write_pdf.return_value = b"%PDF-1.4 mock data"
@@ -270,8 +315,13 @@ class SalesTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["content-type"], "application/pdf")
+        invoice_html = mock_html.call_args.kwargs["string"]
+        self.assertIn("INVOICE", invoice_html)
+        self.assertIn("Balance due", invoice_html)
+        self.assertIn("GHS 60.00", invoice_html)
+        self.assertNotIn("Due Date", invoice_html)
 
-    @patch("weasyprint.HTML")
+    @patch("apps.sales.views.HTML")
     def test_generate_invoice_pdf_thermal(self, mock_html):
         self.client.force_login(self.user)
         mock_html.return_value.write_pdf.return_value = b"%PDF-1.4 mock data"
@@ -279,6 +329,11 @@ class SalesTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["content-type"], "application/pdf")
+        receipt_html = mock_html.call_args.kwargs["string"]
+        self.assertIn("SALES RECEIPT", receipt_html)
+        self.assertIn("Balance due", receipt_html)
+        self.assertIn("GHS 50.00", receipt_html)
+        self.assertIn("GHS 10.00", receipt_html)
 
     @patch("django.core.mail.EmailMessage.send")
     @patch("weasyprint.HTML")

@@ -157,6 +157,20 @@ class InventoryTests(TestCase):
         response = self.client.get(reverse("inventory:add"))
         self.assertEqual(response.status_code, 200)
 
+    def test_add_product_page_clarifies_requirements_and_stock_flow(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("inventory:add"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Product information")
+        self.assertContains(response, "Pricing and stock control")
+        self.assertContains(response, "Selling Price (GHS)")
+        self.assertContains(response, "Generated automatically when saved")
+        self.assertContains(response, "Stock starts at zero")
+        self.assertContains(response, "Required")
+        self.assertContains(response, "Optional")
+
     def test_add_product_view_valid_invalid(self):
         self.client.force_login(self.user)
 
@@ -170,10 +184,17 @@ class InventoryTests(TestCase):
         response = self.client.post(reverse("inventory:add"), {"barcode": "123456"})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors)
+        self.assertContains(response, "Please review the highlighted fields.")
+        self.assertContains(response, "This field is required.")
 
     def test_edit_product_view(self):
         product = Product.objects.create(name="Product 1", store=self.store, current_cost_price=10, current_selling_price=20, reorder_level=2)
         self.client.force_login(self.user)
+
+        get_response = self.client.get(reverse("inventory:edit", kwargs={"pk": product.pk}))
+        self.assertEqual(get_response.status_code, 200)
+        self.assertContains(get_response, "Edit Product")
+        self.assertContains(get_response, product.sku)
 
         # Valid data
         data = {"name": "Product 1 Updated", "category": "", "barcode": "123456", "current_selling_price": 25, "reorder_level": 2}

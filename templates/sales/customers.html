@@ -1,47 +1,190 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
+{% load humanize %}
 {% block title %}Customers{% endblock %}
 
+{% block styles %}
+<style>
+    .customer-page { max-width: 1280px; margin-inline: auto; }
+    .customer-page__heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .customer-page__eyebrow { margin: 0 0 0.3rem; color: var(--clario-primary); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .customer-page__heading h1 { margin: 0; color: var(--clario-ink); font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: -0.035em; }
+    .customer-page__heading p:last-child { margin: 0.4rem 0 0; color: var(--clario-muted); font-size: 0.86rem; }
+    .customer-page__summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; margin-bottom: 1.2rem; }
+    .customer-page__stat { display: flex; min-width: 0; align-items: center; gap: 0.8rem; padding: 1rem; border: 1px solid var(--clario-border); border-radius: 13px; background: var(--clario-surface); box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035); }
+    .customer-page__stat-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: var(--clario-primary-soft); color: var(--clario-primary); font-size: 1.2rem; }
+    .customer-page__stat--active .customer-page__stat-icon { background: #edf3fa; color: #426d9b; }
+    .customer-page__stat--value .customer-page__stat-icon { background: #fff5e5; color: #94620f; }
+    .customer-page__stat-copy { display: grid; min-width: 0; gap: 0.1rem; }
+    .customer-page__stat-copy span { color: var(--clario-muted); font-size: 0.75rem; font-weight: 650; }
+    .customer-page__stat-copy strong { overflow: hidden; color: var(--clario-ink); font-size: clamp(1.05rem, 2vw, 1.3rem); font-weight: 800; letter-spacing: -0.035em; text-overflow: ellipsis; white-space: nowrap; }
+    .customer-page__card { overflow: hidden; border: 1px solid var(--clario-border); border-radius: 14px; background: var(--clario-surface); box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035); }
+    .customer-page__card-header { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 1.05rem 1.2rem; border-bottom: 1px solid var(--clario-border); }
+    .customer-page__card-header h2 { margin: 0; color: var(--clario-ink); font-size: 0.98rem; font-weight: 750; }
+    .customer-page__card-header p { margin: 0.2rem 0 0; color: var(--clario-muted); font-size: 0.77rem; }
+    .customer-page__count { flex: 0 0 auto; padding: 0.3rem 0.6rem; border-radius: 999px; background: #f1f4f1; color: #58665c; font-size: 0.72rem; font-weight: 700; }
+    .customer-page__table-wrap { padding: 0.25rem 1rem 0.9rem; }
+    .customer-page__table { min-width: 760px; margin: 0; }
+    .customer-page__table thead th { padding: 0.8rem 0.7rem; border-bottom-width: 1px; color: var(--clario-muted); font-size: 0.69rem; font-weight: 750; letter-spacing: 0.045em; text-transform: uppercase; }
+    .customer-page__table tbody td { padding: 0.8rem 0.7rem; border-color: var(--clario-border); color: var(--clario-ink); font-size: 0.82rem; vertical-align: middle; }
+    .customer-page__identity { display: flex; min-width: 10rem; align-items: center; gap: 0.65rem; }
+    .customer-page__avatar { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: var(--clario-primary-soft); color: var(--clario-primary); font-size: 0.9rem; font-weight: 800; }
+    .customer-page__name { display: block; color: var(--clario-ink); font-size: 0.84rem; font-weight: 750; text-decoration: none; }
+    .customer-page__name:hover { color: var(--clario-primary); }
+    .customer-page__joined { display: block; margin-top: 0.15rem; color: var(--clario-muted); font-size: 0.7rem; }
+    .customer-page__contact { display: grid; gap: 0.15rem; min-width: 9rem; }
+    .customer-page__contact a { max-width: 15rem; overflow: hidden; color: var(--clario-ink); font-size: 0.78rem; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+    .customer-page__contact a:hover { color: var(--clario-primary); }
+    .customer-page__contact span { color: var(--clario-muted); font-size: 0.75rem; }
+    .customer-page__numeric { text-align: right; white-space: nowrap; }
+    .customer-page__orders { font-weight: 700; }
+    .customer-page__amount { font-weight: 750; white-space: nowrap; }
+    .customer-page__action { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.4rem 0.65rem; border: 1px solid var(--clario-border); border-radius: 8px; background: var(--clario-surface); color: var(--clario-primary); font-size: 0.75rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .customer-page__action:hover { border-color: var(--clario-primary); background: var(--clario-primary-soft); color: var(--clario-primary); }
+    .customer-page__empty { display: grid; justify-items: center; padding: clamp(2rem, 7vw, 3.5rem) 1.25rem; text-align: center; }
+    .customer-page__empty-icon { display: grid; width: 58px; height: 58px; margin-bottom: 0.9rem; place-items: center; border-radius: 18px; background: var(--clario-primary-soft); color: var(--clario-primary); font-size: 1.65rem; }
+    .customer-page__empty h3 { margin: 0 0 0.35rem; color: var(--clario-ink); font-size: 1.05rem; }
+    .customer-page__empty p { max-width: 390px; margin: 0; color: var(--clario-muted); font-size: 0.85rem; line-height: 1.55; }
+    .customer-page__empty .btn { min-height: 44px; margin-top: 1rem; }
+    .customer-page .dt-container .dt-layout-row { gap: 0.7rem; }
+    .customer-page .dt-search input, .customer-page .dt-length select { min-height: 38px; border: 1px solid var(--clario-border); border-radius: 8px; background: #fff; color: var(--clario-ink); }
+    .customer-page .dt-search input { padding: 0.35rem 0.65rem; }
+    .customer-page .dt-info, .customer-page .dt-paging { color: var(--clario-muted); font-size: 0.76rem; }
+    @media (max-width: 767.98px) {
+        .customer-page__heading { align-items: flex-start; }
+        .customer-page__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+        .customer-page__stat { gap: 0.6rem; padding: 0.8rem; }
+        .customer-page__stat:last-child { grid-column: 1 / -1; }
+        .customer-page__card-header { align-items: flex-start; flex-direction: column; padding: 0.95rem 1rem; }
+        .customer-page__table-wrap { overflow: visible; padding: 0.3rem 0.75rem 0.8rem; }
+        .customer-page__table { min-width: 0; border-collapse: separate; border-spacing: 0; }
+        .customer-page__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+        .customer-page__table, .customer-page__table tbody, .customer-page__table tr, .customer-page__table td { display: block; width: 100%; }
+        .customer-page__table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin: 0.65rem 0; padding: 0.85rem; border: 1px solid var(--clario-border); border-radius: 12px; background: var(--clario-surface); }
+        .customer-page__table tbody td { display: grid; min-width: 0; gap: 0.2rem; padding: 0 !important; border: 0 !important; font-size: 0.8rem; }
+        .customer-page__table tbody td:first-child, .customer-page__table tbody td:last-child { grid-column: 1 / -1; }
+        .customer-page__table tbody td:not(:first-child):not(:last-child)::before { color: var(--clario-muted); content: attr(data-label); font-size: 0.67rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+        .customer-page__table .customer-page__identity { min-width: 0; }
+        .customer-page__table .customer-page__contact { min-width: 0; }
+        .customer-page__table .customer-page__contact a { max-width: 100%; }
+        .customer-page__numeric { text-align: left; }
+        .customer-page .dt-container .dt-layout-row:first-child { align-items: stretch; flex-direction: column; }
+        .customer-page .dt-search input { width: min(100%, 280px); }
+    }
+    @media (max-width: 420px) {
+        .customer-page__summary { grid-template-columns: 1fr; }
+        .customer-page__stat:last-child { grid-column: auto; }
+        .customer-page__heading { margin-bottom: 1rem; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header">
-            <h5 class="card-title">Customer Analytics</h5>
+<main class="container-xxl flex-grow-1 container-p-y customer-page">
+    <header class="customer-page__heading">
+        <div>
+            <p class="customer-page__eyebrow">Sales relationships</p>
+            <h1>Customers</h1>
+            <p>Keep track of customer activity, purchases, and contact details.</p>
         </div>
-        <div class="table-responsive p-4">
-            <table class="table display" id="customerTable">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Total Orders</th>
-                        <th>Total Spent</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for customer in customers %}
-                    <tr>
-                        <td>{{ customer.name }}</td>
-                        <td>{{ customer.email|default:"N/A" }}</td>
-                        <td>{{ customer.phone|default:"N/A" }}</td>
-                        <td>{{ customer.total_orders|default:0 }}</td>
-                        <td>GHS {{ customer.total_spent|default:0 }}</td>
-                        <td>
-                            <a href="{% url 'sales:customer_detail' customer.pk %}" class="btn btn-sm btn-info">Details</a>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
+    </header>
+
+    <section class="customer-page__summary" aria-label="Customer summary">
+        <article class="customer-page__stat">
+            <span class="customer-page__stat-icon" aria-hidden="true"><i class="bx bx-group"></i></span>
+            <div class="customer-page__stat-copy">
+                <span>All customers</span>
+                <strong>{{ customer_count }}</strong>
+            </div>
+        </article>
+        <article class="customer-page__stat customer-page__stat--active">
+            <span class="customer-page__stat-icon" aria-hidden="true"><i class="bx bx-user-check"></i></span>
+            <div class="customer-page__stat-copy">
+                <span>With purchases</span>
+                <strong>{{ active_customer_count }}</strong>
+            </div>
+        </article>
+        <article class="customer-page__stat customer-page__stat--value">
+            <span class="customer-page__stat-icon" aria-hidden="true"><i class="bx bx-wallet"></i></span>
+            <div class="customer-page__stat-copy">
+                <span>Customer sales value</span>
+                <strong>GHS {{ lifetime_sales_value|floatformat:2|intcomma }}</strong>
+            </div>
+        </article>
+    </section>
+
+    <section class="customer-page__card" aria-labelledby="customer-directory-title">
+        <header class="customer-page__card-header">
+            <div>
+                <h2 id="customer-directory-title">Customer directory</h2>
+                <p>Search by name, email, or phone number.</p>
+            </div>
+            <span class="customer-page__count">{{ customer_count }} customer{{ customer_count|pluralize }}</span>
+        </header>
+
+        {% if customers %}
+            <div class="table-responsive customer-page__table-wrap">
+                <table class="table display customer-page__table" id="customerTable">
+                    <thead>
+                        <tr>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Contact</th>
+                            <th scope="col" class="customer-page__numeric">Orders</th>
+                            <th scope="col" class="customer-page__numeric">Lifetime spend</th>
+                            <th scope="col">Profile</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for customer in customers %}
+                            <tr>
+                                <td>
+                                    <div class="customer-page__identity">
+                                        <span class="customer-page__avatar" aria-hidden="true">{{ customer.name|slice:":1"|upper }}</span>
+                                        <span>
+                                            <a class="customer-page__name" href="{% url 'sales:customer_detail' customer.pk %}">{{ customer.name }}</a>
+                                            <span class="customer-page__joined">Added {{ customer.created_at|date:"M j, Y" }}</span>
+                                        </span>
+                                    </div>
+                                </td>
+                                <td data-label="Contact">
+                                    <div class="customer-page__contact">
+                                        {% if customer.email %}<a href="mailto:{{ customer.email }}">{{ customer.email }}</a>{% endif %}
+                                        {% if customer.phone %}<a href="tel:{{ customer.phone }}">{{ customer.phone }}</a>{% endif %}
+                                        {% if not customer.email and not customer.phone %}<span>No contact details</span>{% endif %}
+                                    </div>
+                                </td>
+                                <td class="customer-page__numeric" data-label="Orders" data-order="{{ customer.total_orders }}"><span class="customer-page__orders">{{ customer.total_orders }}</span></td>
+                                <td class="customer-page__numeric" data-label="Lifetime spend" data-order="{{ customer.total_spent|default:0 }}"><span class="customer-page__amount">GHS {{ customer.total_spent|default:0|floatformat:2|intcomma }}</span></td>
+                                <td><a href="{% url 'sales:customer_detail' customer.pk %}" class="customer-page__action">View profile <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="customer-page__empty" role="status">
+                <span class="customer-page__empty-icon" aria-hidden="true"><i class="bx bx-group"></i></span>
+                <h3>No customers yet</h3>
+                <p>Customers are added when you record a sale with their details. Their purchase history will appear here.</p>
+                {% if perms.sales.add_sale %}
+                    <a href="{% url 'sales:add' %}" class="btn btn-primary"><i class="bx bx-plus" aria-hidden="true"></i> Record a sale</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </section>
+</main>
 {% endblock %}
 
 {% block scripts %}
+{% if customers %}
 <script>
-    new DataTable("#customerTable");
+    new DataTable("#customerTable", {
+        order: [[0, "asc"]],
+        pageLength: 10,
+        language: {
+            search: "Search customers:",
+            lengthMenu: "Show _MENU_ customers"
+        }
+    });
 </script>
+{% endif %}
 {% endblock %}

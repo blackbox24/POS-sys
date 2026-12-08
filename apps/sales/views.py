@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Avg, Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -69,10 +69,15 @@ def send_invoice_email(request, sale_id):
 @permission_required("sales.view_customer", raise_exception=True)
 def customer_detail_view(request, pk: int) -> HttpResponse:
     customer = get_object_or_404(Customer, pk=pk, store=request.user.store)
-    sales = Sale.objects.filter(customer=customer).order_by("-created_at")
+    sales = Sale.objects.filter(customer=customer, store=request.user.store).order_by("-created_at")
 
     # Calculate lifetime metrics
-    stats = sales.aggregate(total_spent=Sum("total_amount"), total_orders=Count("id"))
+    stats = sales.aggregate(
+        total_spent=Sum("total_amount"),
+        total_orders=Count("id"),
+        average_order=Avg("total_amount"),
+        outstanding_balance=Sum("balance_due"),
+    )
     total_spent = stats["total_spent"] or 0
 
     # Simple Loyalty Tier Logic
@@ -86,7 +91,12 @@ def customer_detail_view(request, pk: int) -> HttpResponse:
         discount = "5%"
 
     # Top items
-    top_items = SaleItem.objects.filter(sale__customer=customer).values("product__name").annotate(total_qty=Sum("quantity")).order_by("-total_qty")[:5]
+    top_items = (
+        SaleItem.objects.filter(sale__customer=customer, sale__store=request.user.store)
+        .values("product__name")
+        .annotate(total_qty=Sum("quantity"))
+        .order_by("-total_qty")[:5]
+    )
 
     template_name = "sales/customer_detail.html"
     context = {
@@ -95,6 +105,9 @@ def customer_detail_view(request, pk: int) -> HttpResponse:
         "customer": customer,
         "sales": sales,
         "total_spent": total_spent,
+        "total_orders": stats["total_orders"],
+        "average_order": stats["average_order"] or 0,
+        "outstanding_balance": stats["outstanding_balance"] or 0,
         "tier": tier,
         "discount": discount,
         "top_items": top_items,
@@ -265,9 +278,29 @@ def sale_detail_view(request, pk: int) -> HttpResponse:
 @login_required
 @permission_required("sales.view_customer", raise_exception=True)
 def customer_list_view(request) -> HttpResponse:
-    customers = Customer.objects.filter(store=request.user.store).annotate(total_spent=Sum("sales__total_amount"), total_orders=Count("sales"))
+    store = request.user.store
+    customers = (
+        Customer.objects.filter(store=store)
+        .annotate(
+            total_spent=Sum("sales__total_amount", filter=Q(sales__store=store)),
+            total_orders=Count("sales", filter=Q(sales__store=store), distinct=True),
+        )
+        .order_by("name")
+    )
+    summary = Customer.objects.filter(store=store).aggregate(
+        customer_count=Count("pk", distinct=True),
+        active_customer_count=Count("pk", filter=Q(sales__store=store), distinct=True),
+        lifetime_sales_value=Sum("sales__total_amount", filter=Q(sales__store=store)),
+    )
     template_name = "sales/customers.html"
-    context = {"section": "sales", "subsection": "customers", "customers": customers}
+    context = {
+        "section": "sales",
+        "subsection": "customers",
+        "customers": customers,
+        "customer_count": summary["customer_count"],
+        "active_customer_count": summary["active_customer_count"],
+        "lifetime_sales_value": summary["lifetime_sales_value"] or 0,
+    }
     return render(request, template_name, context)
 
 

@@ -1,41 +1,135 @@
+{% load humanize %}
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
+    <title>{% if sale.balance_due > 0 %}Invoice{% else %}Receipt{% endif %} #{{ sale.pk }}</title>
     <style>
-        body { font-family: sans-serif; }
-        .invoice-box { max-width: 800px; margin: auto; padding: 30px; border: 1px solid #eee; }
-        table { width: 100%; line-height: inherit; text-align: left; border-collapse: collapse; }
-        table th { border-bottom: 1px solid #eee; padding: 10px; }
-        table td { padding: 10px; }
-        .total { font-weight: bold; border-top: 2px solid #000; }
+        @page { size: A4; margin: 17mm 16mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; color: #202a25; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.45; }
+        .invoice { max-width: 180mm; margin: 0 auto; }
+        .invoice-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18mm; padding-bottom: 8mm; border-bottom: 2px solid #26734d; }
+        .store-name { margin: 0; color: #202a25; font-size: 19pt; font-weight: 700; letter-spacing: -0.035em; }
+        .store-contact { margin: 2mm 0 0; color: #5c6961; font-size: 9pt; }
+        .document-type { flex: 0 0 auto; text-align: right; }
+        .document-type h1 { margin: 0; color: #26734d; font-size: 21pt; letter-spacing: 0.06em; }
+        .document-type p { margin: 1mm 0 0; color: #5c6961; font-size: 9pt; }
+        .meta-grid { display: flex; gap: 5mm; margin: 8mm 0; }
+        .meta-item { flex: 1; padding: 3mm 4mm; border: 1px solid #e1e7e2; border-radius: 2mm; }
+        .meta-label { display: block; color: #68756c; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+        .meta-value { display: block; margin-top: 1mm; color: #202a25; font-size: 9.5pt; font-weight: 700; }
+        .parties { display: flex; gap: 12mm; margin-bottom: 8mm; }
+        .party { flex: 1; min-width: 0; }
+        .section-label { margin: 0 0 2mm; color: #68756c; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+        .party-name { margin: 0; color: #202a25; font-size: 11pt; font-weight: 700; }
+        .party-detail { margin: 1mm 0 0; color: #5c6961; font-size: 9pt; overflow-wrap: anywhere; }
+        table { width: 100%; border-collapse: collapse; }
+        thead { display: table-header-group; }
+        thead th { padding: 3mm; background: #f2f6f3; color: #46534a; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; }
+        tbody td { padding: 3.5mm 3mm; border-bottom: 1px solid #e5e9e6; color: #202a25; font-size: 9pt; }
+        tbody tr { break-inside: avoid; }
+        .numeric { text-align: right; white-space: nowrap; }
+        .totals { width: 78mm; margin: 7mm 0 0 auto; }
+        .total-row { display: flex; justify-content: space-between; gap: 8mm; padding: 2mm 0; color: #5c6961; font-size: 9pt; }
+        .total-row strong { color: #202a25; font-weight: 700; text-align: right; white-space: nowrap; }
+        .total-row--due { margin-top: 2mm; padding-top: 3mm; border-top: 1px solid #cbd5ce; color: #202a25; font-size: 11pt; }
+        .total-row--due strong { color: #26734d; font-size: 12pt; }
+        .status { display: inline-block; padding: 1mm 2mm; border-radius: 10mm; background: #eaf5ee; color: #26734d; font-size: 8pt; font-weight: 700; }
+        .status--due { background: #fff4dc; color: #8a5b06; }
+        .invoice-footer { margin-top: 14mm; padding-top: 4mm; border-top: 1px solid #e1e7e2; color: #68756c; font-size: 8pt; text-align: center; }
+        @media print {
+            .invoice-header,
+            .parties,
+            .totals { break-inside: avoid; }
+        }
     </style>
 </head>
 <body>
-    <div class="invoice-box">
-        <h1 style="text-align: right; color: #777;">INVOICE</h1>
-        <h2>{{ store.name }}</h2>
-        <p>{{ store.address }}<br>Phone: {{ store.phone }}</p>
-        <hr>
-        <p><strong>To:</strong> {{ sale.customer.name|default:"Walk-in" }}</p>
-        <p><strong>Invoice #:</strong> {{ sale.id }}<br>
-           <strong>Date:</strong> {{ sale.created_at|date:"Y-m-d" }}<br>
-           <strong>Due Date:</strong> {{ sale.created_at|date:"Y-m-d" }} (Due on receipt)</p>
+    <main class="invoice">
+        <header class="invoice-header">
+            <div>
+                <h2 class="store-name">{{ store.name }}</h2>
+                {% if store.address or store.phone %}
+                    <p class="store-contact">
+                        {% if store.address %}{{ store.address }}{% endif %}
+                        {% if store.address and store.phone %}<br>{% endif %}
+                        {% if store.phone %}{{ store.phone }}{% endif %}
+                    </p>
+                {% endif %}
+            </div>
+            <div class="document-type">
+                <h1>{% if sale.balance_due > 0 %}INVOICE{% else %}RECEIPT{% endif %}</h1>
+                <p>Sale #{{ sale.pk }}</p>
+            </div>
+        </header>
+
+        <section class="meta-grid" aria-label="Transaction details">
+            <div class="meta-item">
+                <span class="meta-label">Date issued</span>
+                <span class="meta-value">{{ sale.created_at|date:"M j, Y" }}</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Payment method</span>
+                <span class="meta-value">{{ sale.get_payment_method_display }}</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Payment status</span>
+                <span class="meta-value"><span class="status {% if sale.balance_due > 0 %}status--due{% endif %}">{{ sale.get_status_display }}</span></span>
+            </div>
+        </section>
+
+        <section class="parties" aria-label="Customer details">
+            <div class="party">
+                <p class="section-label">Billed to</p>
+                <p class="party-name">{{ sale.customer.name|default:"Walk-in customer" }}</p>
+                {% if sale.customer.email %}<p class="party-detail">{{ sale.customer.email }}</p>{% endif %}
+                {% if sale.customer.phone %}<p class="party-detail">{{ sale.customer.phone }}</p>{% endif %}
+            </div>
+            <div class="party">
+                <p class="section-label">Served by</p>
+                <p class="party-name">{{ sale.cashier.get_full_name|default:sale.cashier.email|default:"Store team" }}</p>
+                <p class="party-detail">{{ store.name }}</p>
+            </div>
+        </section>
+
         <table>
             <thead>
-                <tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Subtotal</th></tr>
+                <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col" class="numeric">Qty</th>
+                    <th scope="col" class="numeric">Unit price</th>
+                    <th scope="col" class="numeric">Line total</th>
+                </tr>
             </thead>
             <tbody>
                 {% for item in sale.items.all %}
-                <tr>
-                    <td>{{ item.product.name }}</td>
-                    <td>{{ item.quantity }}</td>
-                    <td>{{ item.unit_price }}</td>
-                    <td>{{ item.subtotal }}</td>
-                </tr>
+                    <tr>
+                        <td>{{ item.product.name }}</td>
+                        <td class="numeric">{{ item.quantity }}</td>
+                        <td class="numeric">GHS {{ item.unit_price|floatformat:2|intcomma }}</td>
+                        <td class="numeric">GHS {{ item.subtotal|floatformat:2|intcomma }}</td>
+                    </tr>
                 {% endfor %}
             </tbody>
         </table>
-        <p class="total" style="text-align: right;">Total Amount Due: {{ sale.total_amount }}</p>
-    </div>
+
+        <section class="totals" aria-label="Payment totals">
+            <div class="total-row">
+                <span>Sale total</span>
+                <strong>GHS {{ sale.total_amount|floatformat:2|intcomma }}</strong>
+            </div>
+            <div class="total-row">
+                <span>Amount paid</span>
+                <strong>GHS {{ sale.paid_amount|floatformat:2|intcomma }}</strong>
+            </div>
+            <div class="total-row total-row--due">
+                <span>Balance due</span>
+                <strong>GHS {{ sale.balance_due|floatformat:2|intcomma }}</strong>
+            </div>
+        </section>
+
+        <footer class="invoice-footer">Thank you for your business. Please keep this document for your records.</footer>
+    </main>
 </body>
 </html>
