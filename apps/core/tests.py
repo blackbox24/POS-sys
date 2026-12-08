@@ -2,10 +2,11 @@ from django.contrib.auth.models import Permission
 from django.contrib.messages import constants
 from django.contrib.messages.storage.base import Message
 from django.template.loader import render_to_string
-from django.test import TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from apps.billings.models import ManualPaymentDetails, Payment, TierConfig
+from apps.core.views import server_error
 from apps.sales.models import Sale
 from apps.users.models import CustomUser, Store
 
@@ -37,6 +38,28 @@ class FlashMessageTests(TestCase):
 
         self.assertNotIn("<script>", rendered)
         self.assertIn("&lt;script&gt;unsafe()&lt;/script&gt;", rendered)
+
+
+class ErrorPageTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_not_found_page_explains_the_error_and_shows_requested_path(self):
+        response = self.client.get("/missing/example/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "We couldn't find that page", status_code=404)
+        self.assertContains(response, "/missing/example/", status_code=404)
+        self.assertNotContains(response, "Traceback", status_code=404)
+
+    def test_server_error_page_shows_safe_diagnostics_without_exception_details(self):
+        request = RequestFactory().get("/explode/")
+
+        response = server_error(request)
+
+        self.assertEqual(response.status_code, 500)
+        self.assertContains(response, "Something went wrong on our end", status_code=500)
+        self.assertContains(response, "500 Internal Server Error", status_code=500)
+        self.assertContains(response, "/explode/", status_code=500)
+        self.assertNotContains(response, "Traceback", status_code=500)
 
 
 class WizardPaymentInstructionsTests(TestCase):

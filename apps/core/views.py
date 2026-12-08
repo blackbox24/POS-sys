@@ -5,6 +5,7 @@ from django.db.models import Count, F, Sum
 from django.db.models.functions import TruncDate
 from django.http.response import HttpResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 from apps.billings.models import TierConfig
@@ -12,6 +13,11 @@ from apps.inventory.models import Product
 from apps.sales.models import Sale
 
 # Create your views here.
+
+
+def server_error(request) -> HttpResponse:
+    page = render_to_string("500.html", {"request_path": request.path})
+    return HttpResponse(page, status=500)
 
 
 def index(request):
