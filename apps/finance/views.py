@@ -52,11 +52,7 @@ def finance_dashboard(request) -> HttpResponse:
     expenses = Expense.objects.filter(store=store, expense_date__range=(period_start, today))
     expense_summary = expenses.aggregate(total=Sum("amount"), count=Count("pk"))
 
-    budgets = list(
-        Budget.objects.filter(department__store=store, fiscal_year=today.year)
-        .select_related("department")
-        .order_by("department__name", "budget_type")
-    )
+    budgets = list(Budget.objects.filter(department__store=store, fiscal_year=today.year).select_related("department").order_by("department__name", "budget_type"))
     overspending_alerts = []
     budget_rows = []
     budget_chart_data: dict[str, list[float | str]] = {"labels": [], "allocated": [], "committed": []}

@@ -37,16 +37,15 @@ def backwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('finance', '0002_alter_capitalproject_options'),
+        ("finance", "0002_alter_capitalproject_options"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='expense',
-            name='category',
-            field=models.CharField(choices=[('inventory', 'Inventory / Stock Purchases'), ('payroll', 'Salaries & Wages'), ('rent', 'Rent & Occupancy'), ('utilities', 'Utilities'), ('communications', 'Communications & Internet'), ('supplies', 'Supplies & Consumables'), ('maintenance', 'Repairs & Maintenance'), ('travel', 'Travel & Transport'), ('marketing', 'Marketing & Advertising'), ('professional', 'Professional Services'), ('insurance', 'Insurance'), ('taxes', 'Taxes & Licenses'), ('bank_fees', 'Bank & Payment Fees'), ('logistics', 'Delivery & Logistics'), ('software', 'Software & Subscriptions'), ('training', 'Training & Development'), ('staff_welfare', 'Employee Benefits & Welfare'), ('other', 'Other')], default='other', max_length=20),
+            model_name="expense",
+            name="category",
+            field=models.CharField(choices=[("inventory", "Inventory / Stock Purchases"), ("payroll", "Salaries & Wages"), ("rent", "Rent & Occupancy"), ("utilities", "Utilities"), ("communications", "Communications & Internet"), ("supplies", "Supplies & Consumables"), ("maintenance", "Repairs & Maintenance"), ("travel", "Travel & Transport"), ("marketing", "Marketing & Advertising"), ("professional", "Professional Services"), ("insurance", "Insurance"), ("taxes", "Taxes & Licenses"), ("bank_fees", "Bank & Payment Fees"), ("logistics", "Delivery & Logistics"), ("software", "Software & Subscriptions"), ("training", "Training & Development"), ("staff_welfare", "Employee Benefits & Welfare"), ("other", "Other")], default="other", max_length=20),
         ),
         migrations.RunPython(forwards, backwards),
     ]

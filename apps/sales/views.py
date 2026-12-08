@@ -91,12 +91,7 @@ def customer_detail_view(request, pk: int) -> HttpResponse:
         discount = "5%"
 
     # Top items
-    top_items = (
-        SaleItem.objects.filter(sale__customer=customer, sale__store=request.user.store)
-        .values("product__name")
-        .annotate(total_qty=Sum("quantity"))
-        .order_by("-total_qty")[:5]
-    )
+    top_items = SaleItem.objects.filter(sale__customer=customer, sale__store=request.user.store).values("product__name").annotate(total_qty=Sum("quantity")).order_by("-total_qty")[:5]
 
     template_name = "sales/customer_detail.html"
     context = {
@@ -194,10 +189,14 @@ def add_sale_view(request) -> HttpResponse:
                     requested_quantities[product.pk] = requested_quantities.get(product.pk, 0) + quantity
 
             with transaction.atomic():
-                products = Product.objects.select_for_update().filter(
-                    store=request.user.store,
-                    pk__in=requested_quantities,
-                ).in_bulk()
+                products = (
+                    Product.objects.select_for_update()
+                    .filter(
+                        store=request.user.store,
+                        pk__in=requested_quantities,
+                    )
+                    .in_bulk()
+                )
                 stock_error = None
                 for product_id, requested_quantity in requested_quantities.items():
                     product = products.get(product_id)

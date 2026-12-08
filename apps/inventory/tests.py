@@ -235,11 +235,13 @@ class InventoryTests(TestCase):
             "items-MAX_NUM_FORMS": "1000",
         }
         for index, (product, quantity, cost_price, deleted) in enumerate(items):
-            data.update({
-                f"items-{index}-product": str(product.pk),
-                f"items-{index}-quantity": str(quantity),
-                f"items-{index}-cost_price": str(cost_price),
-            })
+            data.update(
+                {
+                    f"items-{index}-product": str(product.pk),
+                    f"items-{index}-quantity": str(quantity),
+                    f"items-{index}-cost_price": str(cost_price),
+                }
+            )
             if deleted:
                 data[f"items-{index}-DELETE"] = "on"
         return data
@@ -344,10 +346,12 @@ class InventoryTests(TestCase):
 
         response = self.client.post(
             reverse("inventory:add_purchase"),
-            self.build_purchase_data([
-                (first_product, 2, "3.00", False),
-                (deleted_product, 8, "10.00", True),
-            ]),
+            self.build_purchase_data(
+                [
+                    (first_product, 2, "3.00", False),
+                    (deleted_product, 8, "10.00", True),
+                ]
+            ),
         )
 
         self.assertRedirects(response, reverse("inventory:list_purchases"))
