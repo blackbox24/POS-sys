@@ -64,7 +64,10 @@ class Budget(models.Model):
         to guarantee accuracy and prevent data drift.
         """
         # Sum estimated_cost of APPROVED projects
-        self.reserved_amount = self.capital_projects.filter(approval_status=CapitalProject.ApprovalStatus.APPROVED).aggregate(total=Sum("estimated_cost"))["total"] or Decimal("0.00")
+        approved_projects_total = (
+            self.capital_projects.filter(approval_status=CapitalProject.ApprovalStatus.APPROVED).aggregate(total=Sum("estimated_cost"))["total"]
+            or Decimal("0.00")
+        )
 
         # Sum estimated_cost of COMPLETED projects
         completed_projects_total = self.capital_projects.filter(approval_status=CapitalProject.ApprovalStatus.COMPLETED).aggregate(total=Sum("estimated_cost"))["total"] or Decimal("0.00")
@@ -75,7 +78,7 @@ class Budget(models.Model):
         # Sum amount of expenses linked to this budget
         expenses_total = self.expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
-        self.reserved_amount += approved_requests_total
+        self.reserved_amount = approved_projects_total + approved_requests_total
         self.used_amount = completed_projects_total + expenses_total
         self.save(update_fields=["reserved_amount", "used_amount"])
 
@@ -273,8 +276,9 @@ class SpendRequest(models.Model):
     def save(self, *args, **kwargs):
         old_budget = None
         if self.pk:
-            old_request = SpendRequest.objects.get(pk=self.pk)
-            old_budget = old_request.budget
+            old_request = SpendRequest.objects.filter(pk=self.pk).first()
+            if old_request:
+                old_budget = old_request.budget
 
         super().save(*args, **kwargs)
 

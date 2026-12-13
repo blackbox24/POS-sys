@@ -29,6 +29,47 @@ class FinanceTests(TestCase):
         self.dept = Department.objects.create(store=self.store, name="Operations", code="OPS")
         self.budget = Budget.objects.create(department=self.dept, fiscal_year=2026, budget_type=Budget.BudgetType.CAPITAL, allocated_amount=Decimal("1000000.00"))
 
+    def test_budget_reservations_are_recomputed_from_approved_projects_and_requests(self):
+        CapitalProject.objects.create(
+            department=self.dept,
+            budget=self.budget,
+            title="Equipment",
+            estimated_cost=Decimal("75.00"),
+            approval_status=CapitalProject.ApprovalStatus.APPROVED,
+        )
+        SpendRequest.objects.create(
+            store=self.store,
+            department=self.dept,
+            budget=self.budget,
+            requested_by=self.user,
+            amount=Decimal("125.00"),
+            expected_date=timezone.localdate(),
+            category=Expense.Category.SUPPLIES,
+            description="Office supplies",
+            status=SpendRequest.Status.APPROVED,
+        )
+
+        for _ in range(3):
+            self.budget.recalculate_totals()
+            self.budget.refresh_from_db()
+            self.assertEqual(self.budget.reserved_amount, Decimal("200.00"))
+
+    def test_spend_request_with_an_explicit_new_primary_key_can_be_saved(self):
+        spend_request = SpendRequest(
+            pk=9001,
+            store=self.store,
+            department=self.dept,
+            requested_by=self.user,
+            amount=Decimal("50.00"),
+            expected_date=timezone.localdate(),
+            category=Expense.Category.SUPPLIES,
+            description="Office supplies",
+        )
+
+        spend_request.save()
+
+        self.assertTrue(SpendRequest.objects.filter(pk=9001).exists())
+
     def test_capital_project_lifecycle(self):
         # 1. Create Project
         project = CapitalProject.objects.create(department=self.dept, budget=self.budget, title="Industrial Freezer", estimated_cost=Decimal("450000.00"))
