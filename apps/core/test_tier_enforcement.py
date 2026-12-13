@@ -1,5 +1,6 @@
-import pytest
 from datetime import timedelta
+
+import pytest
 from django.contrib.auth.models import Group
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -239,14 +240,14 @@ class TierEnforcementTestCase(TestCase):
         for url in finance_urls:
             response = self.starter_client.get(url)
             self.assertEqual(response.status_code, 302)
-            if hasattr(response, 'url'):
+            if hasattr(response, "url"):
                 self.assertEqual(response.url, reverse("billings:subscription"))
 
         # Test Professional tier
         for url in finance_urls:
             response = self.professional_client.get(url)
             self.assertEqual(response.status_code, 302)
-            if hasattr(response, 'url'):
+            if hasattr(response, "url"):
                 self.assertEqual(response.url, reverse("billings:subscription"))
 
     def test_finance_views_allowed_on_enterprise(self):
@@ -325,7 +326,7 @@ class TierEnforcementTestCase(TestCase):
             reverse("finance:add_expense"),
             {
                 "amount": "100.00",
-                "category": "SUPPLIES",
+                "category": "supplies",
                 "description": "Test expense",
                 "expense_date": timezone.now().date(),
             },
@@ -333,7 +334,7 @@ class TierEnforcementTestCase(TestCase):
 
         # Should be redirected to subscription page
         self.assertEqual(response.status_code, 302)
-        if hasattr(response, 'url'):
+        if hasattr(response, "url"):
             self.assertEqual(response.url, reverse("billings:subscription"))
 
     def test_expense_creation_allowed_on_enterprise(self):
@@ -349,7 +350,7 @@ class TierEnforcementTestCase(TestCase):
         Expense.objects.create(
             store=self.enterprise_store,
             amount=100.00,
-            category="SUPPLIES",
+            category="supplies",
             description="Test expense",
             expense_date=timezone.now().date(),
             department=department,

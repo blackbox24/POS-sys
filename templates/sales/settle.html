@@ -1,24 +1,191 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Settle Credit{% endblock %}
+{% block title %}Settle Sale #{{ sale.pk }}{% endblock %}
+
+{% block styles %}
+<style>
+    .settle-page { --settle-accent: var(--clario-primary); }
+    .settle-page__header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .settle-page__eyebrow { margin: 0 0 0.3rem; color: var(--clario-primary); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .settle-page__header h1 { margin: 0; color: var(--clario-ink); font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -0.035em; }
+    .settle-page__header p:last-child { margin: 0.4rem 0 0; color: var(--clario-muted); font-size: 0.88rem; }
+    .settle-page__back { display: inline-flex; min-height: 42px; align-items: center; gap: 0.45rem; padding: 0.55rem 0.8rem; border: 1px solid var(--clario-border); border-radius: 9px; background: var(--clario-surface); color: var(--clario-ink); font-size: 0.82rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
+    .settle-page__back:hover { border-color: var(--clario-primary); background: var(--clario-primary-soft); color: var(--clario-primary); }
+    .settle-page__back svg { width: 1rem; height: 1rem; }
+    .settle-page__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); align-items: start; gap: 1rem; }
+    .settle-page__main,
+    .settle-page__aside { display: grid; min-width: 0; gap: 1rem; }
+    .settle-page__card { min-width: 0; overflow: hidden; border: 1px solid var(--clario-border); border-radius: 13px; background: var(--clario-surface); box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035); }
+    .settle-page__card-header { padding: 1.15rem 1.2rem 0; }
+    .settle-page__card-header h2 { margin: 0; color: var(--clario-ink); font-size: 0.98rem; font-weight: 750; }
+    .settle-page__card-header p { margin: 0.25rem 0 0; color: var(--clario-muted); font-size: 0.78rem; }
+    .settle-page__form { padding: 1.1rem 1.2rem 1.2rem; }
+    .settle-page__label { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.45rem; color: var(--clario-ink); font-size: 0.82rem; font-weight: 700; }
+    .settle-page__remaining { color: var(--clario-muted); font-size: 0.72rem; font-weight: 600; }
+    .settle-page__amount-wrap { display: flex; min-height: 52px; align-items: center; overflow: hidden; border: 1px solid var(--clario-border); border-radius: 9px; background: var(--clario-surface); transition: border-color 150ms ease, box-shadow 150ms ease; }
+    .settle-page__amount-wrap:focus-within { border-color: var(--clario-primary); box-shadow: 0 0 0 3px rgba(37, 116, 75, 0.12); }
+    .settle-page__currency { padding: 0 0.8rem; color: var(--clario-muted); font-size: 0.82rem; font-weight: 700; }
+    .settle-page__amount { min-width: 0; min-height: 50px; flex: 1; padding: 0.65rem 0.8rem 0.65rem 0; border: 0; outline: 0; background: transparent; color: var(--clario-ink); font-size: 1.05rem; font-weight: 700; }
+    .settle-page__amount:focus { box-shadow: none; }
+    .settle-page__amount-help { margin: 0.45rem 0 0; color: var(--clario-muted); font-size: 0.75rem; line-height: 1.5; }
+    .settle-page__use-full { display: inline-flex; min-height: 34px; align-items: center; margin-top: 0.45rem; padding: 0.3rem 0; border: 0; background: transparent; color: var(--clario-primary); font-size: 0.75rem; font-weight: 700; text-decoration: underline; text-underline-offset: 0.15rem; }
+    .settle-page__preview { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; padding: 0.75rem 0.85rem; border: 1px solid var(--clario-border); border-radius: 9px; background: #f8faf8; }
+    .settle-page__preview span { color: var(--clario-muted); font-size: 0.77rem; }
+    .settle-page__preview strong { color: var(--clario-ink); font-size: 0.9rem; white-space: nowrap; }
+    .settle-page__form-actions { display: flex; gap: 0.65rem; margin-top: 1rem; }
+    .settle-page__form-actions .btn { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; }
+    .settle-page__submit { flex: 1; }
+    .settle-page__summary { padding: 1.15rem 1.2rem; }
+    .settle-page__sale-ref { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+    .settle-page__sale-ref h2 { margin: 0; color: var(--clario-ink); font-size: 0.95rem; }
+    .settle-page__sale-ref p { margin: 0.25rem 0 0; color: var(--clario-muted); font-size: 0.76rem; }
+    .settle-page__status { flex: 0 0 auto; padding: 0.3rem 0.55rem; border-radius: 999px; background: #fff5df; color: #94620c; font-size: 0.68rem; font-weight: 750; }
+    .settle-page__due-label { margin: 0; color: var(--clario-muted); font-size: 0.76rem; font-weight: 650; }
+    .settle-page__due { display: block; margin-top: 0.2rem; color: var(--clario-ink); font-size: clamp(1.55rem, 4vw, 1.9rem); font-weight: 800; letter-spacing: -0.04em; }
+    .settle-page__rows { display: grid; gap: 0.65rem; margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--clario-border); }
+    .settle-page__row { display: flex; justify-content: space-between; gap: 0.75rem; color: var(--clario-muted); font-size: 0.78rem; }
+    .settle-page__row strong { color: var(--clario-ink); font-weight: 700; text-align: right; white-space: nowrap; }
+    .settle-page__note { margin: 0; padding: 1rem 1.2rem; border-top: 1px solid var(--clario-border); color: var(--clario-muted); font-size: 0.76rem; line-height: 1.5; }
+    .settle-page__empty { padding: 1.1rem 1.2rem 1.2rem; color: var(--clario-muted); font-size: 0.86rem; }
+    .settle-page__empty p { margin: 0 0 0.85rem; }
+    @media (max-width: 767.98px) {
+        .settle-page__layout { grid-template-columns: minmax(0, 1fr); }
+        .settle-page__aside { grid-row: 1; }
+    }
+    @media (max-width: 520px) {
+        .settle-page__header { align-items: flex-start; flex-direction: column; }
+        .settle-page__back { align-self: flex-start; }
+        .settle-page__form,
+        .settle-page__summary { padding-right: 1rem; padding-left: 1rem; }
+        .settle-page__card-header { padding-right: 1rem; padding-left: 1rem; }
+        .settle-page__note { padding-right: 1rem; padding-left: 1rem; }
+        .settle-page__form-actions { flex-direction: column; }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header"><h5 class="card-title">Settle Credit for Sale #{{ sale.pk }}</h5></div>
-        <div class="card-body">
-            <p><strong>Total Amount:</strong> GHS {{ sale.total_amount }}</p>
-            <p><strong>Balance Due:</strong> GHS {{ sale.balance_due }}</p>
-            <form method="post">
-                {% csrf_token %}
-                <div class="mb-3">
-                    <label class="form-label">Payment Amount</label>
-                    <input type="number" step="0.01" name="amount" class="form-control" max="{{ sale.balance_due }}" required>
-                </div>
-                <button type="submit" class="btn btn-primary">Record Payment</button>
-                <a href="{% url 'sales:detail' sale.pk %}" class="btn btn-secondary">Cancel</a>
-            </form>
+<main class="container-xxl flex-grow-1 container-p-y settle-page">
+    <header class="settle-page__header">
+        <div>
+            <p class="settle-page__eyebrow">Payment collection</p>
+            <h1>Settle outstanding balance</h1>
+            <p>Record a full or partial payment for this sale.</p>
         </div>
+        <a href="{% url 'sales:detail' sale.pk %}" class="settle-page__back">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5M7.5 10H17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Back to sale
+        </a>
+    </header>
+
+    <div class="settle-page__layout">
+        <section class="settle-page__card settle-page__main" aria-labelledby="payment-entry-heading">
+            <div class="settle-page__card-header">
+                <h2 id="payment-entry-heading">Payment amount</h2>
+                <p>Enter the amount received from the customer.</p>
+            </div>
+            {% if sale.balance_due > 0 %}
+                <form method="post" class="settle-page__form" id="settlement-form">
+                    {% csrf_token %}
+                    <label class="settle-page__label" for="settlement-amount">
+                        <span>Amount received</span>
+                        <span class="settle-page__remaining">Up to GHS {{ sale.balance_due|floatformat:2 }}</span>
+                    </label>
+                    <div class="settle-page__amount-wrap">
+                        <span class="settle-page__currency" aria-hidden="true">GHS</span>
+                        <input
+                            type="number"
+                            id="settlement-amount"
+                            name="amount"
+                            class="settle-page__amount"
+                            min="0.01"
+                            max="{{ sale.balance_due }}"
+                            step="0.01"
+                            inputmode="decimal"
+                            placeholder="0.00"
+                            value="{{ request.POST.amount|default:'' }}"
+                            aria-describedby="settlement-help"
+                            required
+                        >
+                    </div>
+                    <p class="settle-page__amount-help" id="settlement-help">You can enter a partial payment. The amount cannot exceed the outstanding balance.</p>
+                    <button type="button" class="settle-page__use-full" data-use-full-balance>Use full balance</button>
+                    <div class="settle-page__preview" aria-live="polite">
+                        <span>Balance after payment</span>
+                        <strong data-balance-after>Enter an amount</strong>
+                    </div>
+                    <div class="settle-page__form-actions">
+                        <button type="submit" class="btn btn-primary settle-page__submit">Record payment</button>
+                        <a href="{% url 'sales:detail' sale.pk %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            {% else %}
+                <div class="settle-page__empty" role="status">
+                    <p>This sale has no outstanding balance.</p>
+                    <a href="{% url 'sales:detail' sale.pk %}" class="btn btn-outline-secondary">Return to sale</a>
+                </div>
+            {% endif %}
+        </section>
+
+        <aside class="settle-page__aside" aria-label="Sale balance summary">
+            <section class="settle-page__card">
+                <div class="settle-page__summary">
+                    <div class="settle-page__sale-ref">
+                        <div>
+                            <h2>Sale #{{ sale.pk }}</h2>
+                            <p>{{ sale.customer.name|default:"Walk-in customer" }}</p>
+                        </div>
+                        <span class="settle-page__status">{{ sale.get_status_display }}</span>
+                    </div>
+                    <p class="settle-page__due-label">Outstanding balance</p>
+                    <strong class="settle-page__due">GHS {{ sale.balance_due|floatformat:2 }}</strong>
+                    <div class="settle-page__rows">
+                        <div class="settle-page__row">
+                            <span>Sale total</span>
+                            <strong>GHS {{ sale.total_amount|floatformat:2 }}</strong>
+                        </div>
+                        <div class="settle-page__row">
+                            <span>Already paid</span>
+                            <strong>GHS {{ sale.paid_amount|floatformat:2 }}</strong>
+                        </div>
+                        <div class="settle-page__row">
+                            <span>Payment method</span>
+                            <strong>{{ sale.get_payment_method_display }}</strong>
+                        </div>
+                    </div>
+                </div>
+                <p class="settle-page__note">This payment will be added to the amount already paid. Any remaining balance stays on the sale.</p>
+            </section>
+        </aside>
     </div>
-</div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const amountInput = document.getElementById("settlement-amount");
+        const balanceAfter = document.querySelector("[data-balance-after]");
+        const useFullBalance = document.querySelector("[data-use-full-balance]");
+        if (!amountInput || !balanceAfter || !useFullBalance) return;
+
+        const outstanding = Number(amountInput.max);
+        const formatCurrency = (amount) => `GHS ${amount.toFixed(2)}`;
+        const updateBalance = () => {
+            const amount = Number(amountInput.value);
+            if (!amountInput.value || !Number.isFinite(amount) || amount <= 0 || amount > outstanding) {
+                balanceAfter.textContent = "Enter a valid amount";
+                return;
+            }
+            balanceAfter.textContent = formatCurrency(Math.max(outstanding - amount, 0));
+        };
+
+        amountInput.addEventListener("input", updateBalance);
+        useFullBalance.addEventListener("click", () => {
+            amountInput.value = outstanding.toFixed(2);
+            updateBalance();
+            amountInput.focus();
+        });
+        updateBalance();
+    });
+</script>
 {% endblock %}

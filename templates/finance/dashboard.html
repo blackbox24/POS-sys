@@ -1,217 +1,479 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Finance Dashboard{% endblock %}
+{% block title %}Finance Overview{% endblock %}
+
+{% block styles %}
+<style>
+    .finance-overview {
+        --finance-ink: #202a24;
+        --finance-muted: #637067;
+        --finance-line: #e1e8e1;
+        --finance-green: #287a3f;
+        --finance-green-soft: #eaf4ec;
+        color: var(--finance-ink);
+    }
+    .finance-page-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+    }
+    .finance-eyebrow {
+        margin-bottom: 0.3rem;
+        color: var(--finance-green);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+    }
+    .finance-page-title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-page-subtitle { margin: 0.35rem 0 0; color: var(--finance-muted); font-size: 0.9rem; }
+    .finance-header-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+    .finance-period-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        padding: 0.7rem 0.85rem;
+        border: 1px solid var(--finance-line);
+        border-radius: 12px;
+        background: #fff;
+    }
+    .finance-period-tabs { display: flex; gap: 0.35rem; overflow-x: auto; }
+    .finance-period-link {
+        display: inline-flex;
+        min-height: 38px;
+        align-items: center;
+        padding: 0.45rem 0.7rem;
+        border-radius: 8px;
+        color: var(--finance-muted);
+        font-size: 0.82rem;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .finance-period-link:hover { background: #f5f8f5; color: var(--finance-ink); }
+    .finance-period-link[aria-current="page"] { background: var(--finance-green-soft); color: var(--finance-green); }
+    .finance-period-dates { color: var(--finance-muted); font-size: 0.78rem; text-align: right; white-space: nowrap; }
+    .finance-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    .finance-stat-card, .finance-panel, .finance-support-card {
+        min-width: 0;
+        border: 1px solid var(--finance-line);
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045);
+    }
+    .finance-stat-card { position: relative; padding: 1rem; overflow: hidden; }
+    .finance-stat-card::after {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 4px;
+        height: 100%;
+        background: var(--finance-green);
+        content: "";
+    }
+    .finance-stat-card--amber::after { background: #d59228; }
+    .finance-stat-card--red::after { background: #c44536; }
+    .finance-stat-label { margin: 0 0 0.35rem; color: var(--finance-muted); font-size: 0.78rem; font-weight: 650; }
+    .finance-stat-value { margin: 0; font-size: clamp(1.1rem, 2.5vw, 1.55rem); font-weight: 800; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+    .finance-stat-note { margin: 0.35rem 0 0; color: var(--finance-muted); font-size: 0.72rem; line-height: 1.4; }
+    .finance-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        margin: 1rem 0;
+        padding: 0.8rem 0.95rem;
+        border: 1px solid #dfe8df;
+        border-radius: 10px;
+        background: #f8faf8;
+        color: #536157;
+        font-size: 0.78rem;
+        line-height: 1.5;
+    }
+    .finance-note i { margin-top: 0.08rem; color: var(--finance-green); }
+    .finance-alert {
+        margin: 0 0 1rem;
+        padding: 1rem;
+        border: 1px solid #f1d2b4;
+        border-radius: 12px;
+        background: #fff9f2;
+        color: #71410d;
+    }
+    .finance-alert h2 { margin: 0 0 0.65rem; color: #71410d; font-size: 0.95rem; }
+    .finance-alert-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+    .finance-alert-list li { font-size: 0.8rem; }
+    .finance-support-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+    .finance-support-card { padding: 0.9rem 1rem; }
+    .finance-support-label { margin: 0; color: var(--finance-muted); font-size: 0.75rem; font-weight: 650; }
+    .finance-support-value { margin: 0.25rem 0 0; font-size: 1.08rem; font-weight: 800; }
+    .finance-support-note { margin: 0.2rem 0 0; color: var(--finance-muted); font-size: 0.7rem; }
+    .finance-panel-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr); gap: 1rem; margin-bottom: 1rem; }
+    .finance-panel { overflow: hidden; }
+    .finance-panel-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 1rem 1rem 0.75rem;
+    }
+    .finance-panel-header h2 { margin: 0; font-size: 0.98rem; }
+    .finance-panel-header p { margin: 0.25rem 0 0; color: var(--finance-muted); font-size: 0.72rem; }
+    .finance-panel-body { padding: 0 1rem 1rem; }
+    .finance-chart-wrap { position: relative; height: 290px; }
+    .finance-empty-state {
+        display: grid;
+        min-height: 170px;
+        place-items: center;
+        padding: 1rem;
+        border: 1px dashed var(--finance-line);
+        border-radius: 10px;
+        color: var(--finance-muted);
+        font-size: 0.82rem;
+        text-align: center;
+    }
+    .finance-activity-list { display: grid; margin: 0; padding: 0; list-style: none; }
+    .finance-activity-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.8rem 1rem;
+        border-top: 1px solid #edf1ed;
+    }
+    .finance-activity-primary { min-width: 0; }
+    .finance-activity-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.55rem; margin-bottom: 0.15rem; color: var(--finance-muted); font-size: 0.68rem; }
+    .finance-activity-kind { color: var(--finance-green); font-weight: 750; }
+    .finance-activity-title { display: block; overflow: hidden; font-size: 0.8rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .finance-activity-detail { display: block; overflow: hidden; color: var(--finance-muted); font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
+    .finance-activity-amount { text-align: right; white-space: nowrap; }
+    .finance-activity-amount strong { display: block; font-size: 0.8rem; }
+    .finance-badge { display: inline-block; margin-bottom: 0.15rem; padding: 0.18rem 0.45rem; border-radius: 999px; background: #f0f3f0; color: #566158; font-size: 0.62rem; font-weight: 700; }
+    .finance-budget-list { display: grid; gap: 0.9rem; }
+    .finance-budget-item { padding: 0.85rem 0; border-top: 1px solid #edf1ed; }
+    .finance-budget-heading { display: flex; justify-content: space-between; gap: 0.75rem; }
+    .finance-budget-heading strong { display: block; font-size: 0.8rem; }
+    .finance-budget-heading small, .finance-budget-caption { color: var(--finance-muted); font-size: 0.68rem; }
+    .finance-budget-remaining { text-align: right; white-space: nowrap; }
+    .finance-budget-remaining strong { display: block; color: var(--finance-green); font-size: 0.77rem; }
+    .finance-budget-remaining--over strong { color: #b54735; }
+    .finance-budget-progress { height: 7px; margin: 0.55rem 0 0.35rem; overflow: hidden; border-radius: 999px; background: #edf1ed; }
+    .finance-budget-progress span { display: block; height: 100%; border-radius: inherit; background: var(--finance-green); }
+    .finance-budget-progress--warning span { background: #d59228; }
+    .finance-budget-progress--over span { background: #c44536; }
+    .finance-subsection-heading { margin: 1.35rem 0 0.65rem; font-size: 0.96rem; }
+    @media (min-width: 768px) {
+        .finance-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+        .finance-stat-card { padding: 1.15rem; }
+    }
+    @media (max-width: 767.98px) {
+        .finance-page-header { flex-direction: column; }
+        .finance-header-actions { width: 100%; }
+        .finance-header-actions .btn { flex: 1; }
+        .finance-support-grid { grid-template-columns: 1fr; }
+        .finance-panel-grid { grid-template-columns: 1fr; }
+        .finance-period-bar { align-items: flex-start; flex-direction: column; }
+        .finance-period-dates { text-align: left; }
+    }
+    @media (max-width: 380px) {
+        .finance-stat-grid { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .finance-overview *, .finance-overview *::before, .finance-overview *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <h4 class="fw-bold py-3 mb-4">Finance Dashboard</h4>
-
-    <!-- Alerts -->
-    {% if overspending_alerts %}
-    <div class="row">
-        <div class="col-12">
-            <div class="card bg-danger text-white mb-4">
-                <div class="card-body">
-                    <h5 class="card-title text-white mb-2"><i class="bx bx-error-circle"></i> Budget Overspending Warnings</h5>
-                    <p class="mb-2">The following departments have exceeded 90% of their allocated budget:</p>
-                    <ul class="mb-0">
-                        {% for alert in overspending_alerts %}
-                        <li><strong>{{ alert.department }} ({{ alert.budget_type }})</strong>: <strong>{{ alert.percentage }}%</strong> utilization (GH₵ {{ alert.used }} / GH₵ {{ alert.allocated }})</li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
+<main class="container-xxl flex-grow-1 container-p-y finance-overview">
+    <header class="finance-page-header">
+        <div>
+            <p class="finance-eyebrow">Finance / Overview</p>
+            <h1 class="finance-page-title">Finance overview</h1>
+            <p class="finance-page-subtitle">A clear view of recorded sales, collections, expenses, and budget commitments.</p>
         </div>
-    </div>
+        <div class="finance-header-actions">
+            {% if perms.finance.add_expense %}
+            <a href="{% url 'finance:add_expense' %}" class="btn btn-primary"><i class="bx bx-plus" aria-hidden="true"></i> Record expense</a>
+            {% endif %}
+            {% if perms.sales.add_sale %}
+            <a href="{% url 'sales:add' %}" class="btn btn-outline-primary"><i class="bx bx-receipt" aria-hidden="true"></i> Record sale</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <nav class="finance-period-bar" aria-label="Reporting period">
+        <div class="finance-period-tabs">
+            <a class="finance-period-link" href="?period=month" {% if period == "month" %}aria-current="page"{% endif %}>Month to date</a>
+            <a class="finance-period-link" href="?period=quarter" {% if period == "quarter" %}aria-current="page"{% endif %}>Quarter to date</a>
+            <a class="finance-period-link" href="?period=year" {% if period == "year" %}aria-current="page"{% endif %}>Year to date</a>
+        </div>
+        <span class="finance-period-dates">{{ period_start|date:"M j, Y" }} - {{ period_end|date:"M j, Y" }}</span>
+    </nav>
+
+    {% if overspending_alerts %}
+    <section class="finance-alert" role="alert" aria-labelledby="finance-budget-alert-title">
+        <h2 id="finance-budget-alert-title"><i class="bx bx-error-circle" aria-hidden="true"></i> Budget attention needed</h2>
+        <ul class="finance-alert-list">
+            {% for alert in overspending_alerts %}
+            <li>
+                <strong>{{ alert.department }} / {{ alert.budget_type }}</strong>
+                {% if alert.is_unbudgeted %}
+                has commitments without an allocation (GH₵ {{ alert.committed|floatformat:2 }} committed; GH₵ 0.00 allocated).
+                {% else %}
+                {% if alert.is_over %}is over budget{% elif alert.at_limit %}is fully committed{% else %}is nearing its limit{% endif %}
+                ({{ alert.percentage }}% committed; GH₵ {{ alert.used|floatformat:2 }} spent and GH₵ {{ alert.reserved|floatformat:2 }} reserved of GH₵ {{ alert.allocated|floatformat:2 }}).
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
     {% endif %}
 
-    <!-- Top Cards -->
-    <div class="row mb-4">
-        <div class="col-md-6 col-lg-6 mb-4">
-            <div class="card bg-primary text-white">
-                <div class="card-body">
-                    <h5 class="card-title text-white">Total Asset Value</h5>
-                    <h2 class="text-white mb-0">GH₵ {{ total_asset_value|floatformat:2 }}</h2>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-lg-6 mb-4">
-            <div class="card bg-success text-white">
-                <div class="card-body">
-                    <h5 class="card-title text-white">Current Month Expenses</h5>
-                    <h2 class="text-white mb-0">GH₵ {{ current_month_expenses|floatformat:2 }}</h2>
-                </div>
-            </div>
-        </div>
-    </div>
+    <section class="finance-stat-grid" aria-label="Financial summary for {{ period_label|lower }}">
+        <article class="finance-stat-card">
+            <p class="finance-stat-label">Sales recorded</p>
+            <p class="finance-stat-value">GH₵ {{ sales_total|floatformat:2 }}</p>
+            <p class="finance-stat-note">{{ sales_count }} transaction{{ sales_count|pluralize }} | {{ period_label|lower }}</p>
+        </article>
+        <article class="finance-stat-card">
+            <p class="finance-stat-label">Collected on these sales</p>
+            <p class="finance-stat-value">GH₵ {{ sales_collected|floatformat:2 }}</p>
+            <p class="finance-stat-note">Paid amounts recorded against sales in this period</p>
+        </article>
+        <article class="finance-stat-card finance-stat-card--amber">
+            <p class="finance-stat-label">Open customer balances</p>
+            <p class="finance-stat-value">GH₵ {{ open_receivables|floatformat:2 }}</p>
+            <p class="finance-stat-note">Outstanding across all recorded sales</p>
+        </article>
+        <article class="finance-stat-card finance-stat-card--red">
+            <p class="finance-stat-label">Expense entries</p>
+            <p class="finance-stat-value">GH₵ {{ expense_total|floatformat:2 }}</p>
+            <p class="finance-stat-note">{{ expense_count }} record{{ expense_count|pluralize }} dated in {{ period_label|lower }}</p>
+        </article>
+    </section>
 
-    <!-- Charts -->
-    <div class="row mb-4">
-        <div class="col-lg-8 mb-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h5 class="mb-0">Budget vs Actual by Department</h5>
-                </div>
-                <div class="card-body">
-                    <canvas id="budgetChart" style="max-height: 300px;"></canvas>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4 mb-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h5 class="mb-0">Expense Breakdown</h5>
-                </div>
-                <div class="card-body">
-                    <canvas id="expenseChart" style="max-height: 300px;"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
+    <aside class="finance-note" aria-label="How to interpret these figures">
+        <i class="bx bx-info-circle" aria-hidden="true"></i>
+        <span>Figures reflect records entered in Clario. Collections are paid amounts on sales created in this period, not a bank reconciliation. Expense totals are entry totals and may include stock purchases or items later capitalized as assets. Historical product costs and separate payment events are not tracked here, so profit and cash flow are not estimated.</span>
+    </aside>
 
-    <!-- Tables -->
-    <div class="row">
-        <!-- Pending Projects -->
-        <div class="col-lg-6 mb-4">
-            <div class="card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Pending Capital Requests</h5>
-                    <a href="{% url 'finance:projects' %}" class="btn btn-sm btn-primary">View All</a>
-                </div>
-                <div class="table-responsive text-nowrap">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Project</th>
-                                <th>Dept</th>
-                                <th>Cost</th>
-                            </tr>
-                        </thead>
-                        <tbody class="table-border-bottom-0">
-                            {% for p in pending_projects %}
-                            <tr>
-                                <td><strong>{{ p.title }}</strong></td>
-                                <td>{{ p.department.name }}</td>
-                                <td>GH₵ {{ p.estimated_cost|floatformat:2 }}</td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="3" class="text-center">No pending requests</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+    <section class="finance-support-grid" aria-label="Additional finance indicators">
+        <article class="finance-support-card">
+            <p class="finance-support-label">Asset register value</p>
+            <p class="finance-support-value">GH₵ {{ total_asset_value|floatformat:2 }}</p>
+            <p class="finance-support-note">Current values recorded for all assets</p>
+        </article>
+        <article class="finance-support-card">
+            <p class="finance-support-label">{{ fiscal_year }} net budget balance</p>
+            <p class="finance-support-value">GH₵ {{ total_budget_remaining|floatformat:2 }}</p>
+            <p class="finance-support-note">Combined remaining across budgets; department limits still apply</p>
+        </article>
+        <article class="finance-support-card">
+            <p class="finance-support-label">Pending capital requests</p>
+            <p class="finance-support-value">{{ pending_project_count }} request{{ pending_project_count|pluralize }}</p>
+            <p class="finance-support-note">GH₵ {{ pending_project_total|floatformat:2 }} requested</p>
+        </article>
+    </section>
 
-        <!-- Budget Table -->
-        <div class="col-lg-6 mb-4">
-            <div class="card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Remaining Budgets</h5>
-                    <a href="{% url 'finance:budgets' %}" class="btn btn-sm btn-primary">Manage</a>
+    <section class="finance-panel-grid" aria-label="Finance charts">
+        <article class="finance-panel">
+            <header class="finance-panel-header">
+                <div>
+                    <h2>Budget allocation vs committed</h2>
+                    <p>{{ fiscal_year }} budgets - committed includes spend and approved project reservations</p>
                 </div>
-                <div class="table-responsive text-nowrap">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Department</th>
-                                <th>Type</th>
-                                <th>Remaining</th>
-                            </tr>
-                        </thead>
-                        <tbody class="table-border-bottom-0">
-                            {% for b in budgets %}
-                            <tr>
-                                <td>{{ b.department.name }}</td>
-                                <td><span class="badge bg-label-info">{{ b.get_budget_type_display }}</span></td>
-                                <td>GH₵ {{ b.remaining_amount|floatformat:2 }}</td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="3" class="text-center">No budgets configured</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <a href="{% url 'finance:budgets' %}" class="btn btn-sm btn-outline-primary">Budgets</a>
+            </header>
+            <div class="finance-panel-body">
+                {% if has_budget_chart_data %}
+                <div class="finance-chart-wrap">
+                    <canvas id="budgetChart" role="img" aria-label="Horizontal comparison of allocated budget and committed budget by department"></canvas>
                 </div>
+                {% else %}
+                <div class="finance-empty-state">No budgets are configured for {{ fiscal_year }} yet. Add a budget to track spend and commitments.</div>
+                {% endif %}
             </div>
+        </article>
+        <article class="finance-panel">
+            <header class="finance-panel-header">
+                <div>
+                    <h2>Expense entries by category</h2>
+                    <p>{{ period_label }} - based on expense dates</p>
+                </div>
+                <a href="{% url 'finance:expenses' %}" class="btn btn-sm btn-outline-primary">Expenses</a>
+            </header>
+            <div class="finance-panel-body">
+                {% if has_expense_chart_data %}
+                <div class="finance-chart-wrap">
+                    <canvas id="expenseChart" role="img" aria-label="Expense amounts by category for the selected period"></canvas>
+                </div>
+                {% else %}
+                <div class="finance-empty-state">No expense entries were recorded for this period.</div>
+                {% endif %}
+            </div>
+        </article>
+    </section>
+
+    <section class="finance-panel-grid" aria-label="Recent activity and capital requests">
+        <article class="finance-panel">
+            <header class="finance-panel-header">
+                <div>
+                    <h2>Recent financial activity</h2>
+                    <p>Sales and expense records in {{ period_label|lower }} - not a change audit log</p>
+                </div>
+                <div class="finance-header-actions">
+                    {% if perms.sales.view_sale %}<a href="{% url 'sales:list' %}" class="btn btn-sm btn-outline-primary">Sales</a>{% endif %}
+                    {% if perms.finance.view_expense %}<a href="{% url 'finance:expenses' %}" class="btn btn-sm btn-outline-primary">Expenses</a>{% endif %}
+                </div>
+            </header>
+            <ul class="finance-activity-list">
+                {% for item in activity %}
+                <li class="finance-activity-row">
+                    <div class="finance-activity-primary">
+                        <div class="finance-activity-meta">
+                            <span class="finance-activity-kind">{{ item.type }}</span>
+                            <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"M j, Y" }}</time>
+                        </div>
+                        <strong class="finance-activity-title">{{ item.title }}</strong>
+                        <span class="finance-activity-detail">{{ item.detail }}</span>
+                    </div>
+                    <div class="finance-activity-amount">
+                        <span class="finance-badge">{{ item.status }}</span>
+                        <strong>GH₵ {{ item.amount|floatformat:2 }}</strong>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="finance-empty-state">No sales or expense records in this reporting period.</li>
+                {% endfor %}
+            </ul>
+        </article>
+
+        <article class="finance-panel">
+            <header class="finance-panel-header">
+                <div>
+                    <h2>Pending capital requests</h2>
+                    <p>Review and approve planned investment</p>
+                </div>
+                <a href="{% url 'finance:projects' %}" class="btn btn-sm btn-outline-primary">View all</a>
+            </header>
+            <ul class="finance-activity-list">
+                {% for project in pending_projects %}
+                <li class="finance-activity-row">
+                    <div class="finance-activity-primary">
+                        <span class="finance-activity-meta">{{ project.department.name }}</span>
+                        <strong class="finance-activity-title">{{ project.title }}</strong>
+                        <span class="finance-activity-detail">Requested {{ project.created_at|date:"M j, Y" }}</span>
+                    </div>
+                    <div class="finance-activity-amount">
+                        <span class="finance-badge">Pending</span>
+                        <strong>GH₵ {{ project.estimated_cost|floatformat:2 }}</strong>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="finance-empty-state">No capital requests are waiting for review.</li>
+                {% endfor %}
+            </ul>
+        </article>
+    </section>
+
+    <section class="finance-panel">
+        <header class="finance-panel-header">
+            <div>
+                <h2>Budget health</h2>
+                <p>Remaining amounts deduct recorded spend and approved project reservations; they are not bank cash.</p>
+            </div>
+            <a href="{% url 'finance:budgets' %}" class="btn btn-sm btn-outline-primary">Manage budgets</a>
+        </header>
+        <div class="finance-panel-body">
+            {% if budget_rows %}
+            <div class="finance-budget-list">
+                {% for row in budget_rows %}
+                <article class="finance-budget-item">
+                    <div class="finance-budget-heading">
+                        <div>
+                            <strong>{{ row.budget.department.name }}</strong>
+                            <small>{{ row.budget.get_budget_type_display }} budget · {{ row.budget.fiscal_year }}</small>
+                        </div>
+                        <div class="finance-budget-remaining{% if row.is_over %} finance-budget-remaining--over{% endif %}">
+                            {% if row.budget.remaining_amount < 0 %}
+                            <strong>Over by GH₵ {{ row.over_amount|floatformat:2 }}</strong>
+                            {% else %}
+                            <strong>GH₵ {{ row.budget.remaining_amount|floatformat:2 }} left</strong>
+                            {% endif %}
+                            <small>{{ row.usage_label }}</small>
+                        </div>
+                    </div>
+                    <div class="finance-budget-progress{% if row.is_unbudgeted or row.is_over %} finance-budget-progress--over{% elif row.usage_pct >= 90 %} finance-budget-progress--warning{% endif %}" role="progressbar" aria-label="{{ row.budget.department.name }} budget committed" aria-valuenow="{{ row.progress }}" aria-valuemin="0" aria-valuemax="100">
+                        <span style="width: {{ row.progress }}%"></span>
+                    </div>
+                    <p class="finance-budget-caption">GH₵ {{ row.committed_amount|floatformat:2 }} committed of GH₵ {{ row.budget.allocated_amount|floatformat:2 }} allocated (GH₵ {{ row.budget.used_amount|floatformat:2 }} spent | GH₵ {{ row.budget.reserved_amount|floatformat:2 }} reserved)</p>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="finance-empty-state">No budgets configured for {{ fiscal_year }}.</div>
+            {% endif %}
         </div>
-    </div>
-</div>
+    </section>
+</main>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% if has_budget_chart_data or has_expense_chart_data %}
+{{ budget_chart_data|json_script:"budget-chart-data" }}
+{{ expense_chart_data|json_script:"expense-chart-data" }}
 <script>
-document.addEventListener("DOMContentLoaded", function() {
-    // Budget Chart Data
-    const budgetData = JSON.parse('{{ budget_chart_data|escapejs }}');
-    console.log(budgetData);
-    if (budgetData.labels.length > 0) {
-        const ctxBudget = document.getElementById('budgetChart').getContext('2d');
-        new Chart(ctxBudget, {
-            type: 'bar',
+document.addEventListener("DOMContentLoaded", function () {
+    const formatCurrency = (value) => `GH₵ ${new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}`;
+    const formatAxisCurrency = (value) => `GH₵ ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)}`;
+    const budgetDataElement = document.getElementById("budget-chart-data");
+    const budgetCanvas = document.getElementById("budgetChart");
+    if (budgetDataElement && budgetCanvas && typeof Chart !== "undefined") {
+        const budgetData = JSON.parse(budgetDataElement.textContent);
+        new Chart(budgetCanvas, {
+            type: "bar",
             data: {
                 labels: budgetData.labels,
                 datasets: [
-                    {
-                        label: 'Allocated Budget',
-                        data: budgetData.allocated,
-                        backgroundColor: 'rgba(13, 110, 253, 0.7)', // Primary Blue
-                        borderColor: 'rgba(13, 110, 253, 1)',
-                        borderWidth: 1
-                    },
-                    {
-                        label: 'Used Amount',
-                        data: budgetData.used,
-                        backgroundColor: 'rgba(220, 53, 69, 0.7)', // Danger Red for contrast
-                        borderColor: 'rgba(220, 53, 69, 1)',
-                        borderWidth: 1
-                    }
+                    { label: "Allocated", data: budgetData.allocated, backgroundColor: "rgba(40, 122, 63, 0.22)", borderColor: "#287a3f", borderWidth: 1, borderRadius: 5 },
+                    { label: "Committed", data: budgetData.committed, backgroundColor: "rgba(214, 150, 43, 0.72)", borderColor: "#c1841d", borderWidth: 1, borderRadius: 5 }
                 ]
             },
             options: {
+                indexAxis: "y",
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    y: {
-                        beginAtZero: true
-                    }
-                }
+                    x: { beginAtZero: true, ticks: { callback: (value) => formatAxisCurrency(value) } },
+                    y: { grid: { display: false } }
+                },
+                plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${formatCurrency(context.parsed.x)}` } } }
             }
         });
     }
 
-    // Expense Chart Data
-    const expenseData = JSON.parse('{{ expense_chart_data|escapejs }}');
-    
-    if (expenseData.labels.length > 0) {
-        const ctxExpense = document.getElementById('expenseChart').getContext('2d');
-        new Chart(ctxExpense, {
-            type: 'doughnut',
+    const expenseDataElement = document.getElementById("expense-chart-data");
+    const expenseCanvas = document.getElementById("expenseChart");
+    if (expenseDataElement && expenseCanvas && typeof Chart !== "undefined") {
+        const expenseData = JSON.parse(expenseDataElement.textContent);
+        new Chart(expenseCanvas, {
+            type: "doughnut",
             data: {
                 labels: expenseData.labels,
-                datasets: [{
-                    data: expenseData.data,
-                    backgroundColor: [
-                        '#0d6efd', '#6f42c1', '#d63384', '#fd7e14', '#ffc107', '#20c997', '#0dcaf0', '#198754'
-                    ],
-                    borderWidth: 1
-                }]
+                datasets: [{ data: expenseData.data, backgroundColor: ["#287a3f", "#d6962b", "#4378a8", "#9a6ec2", "#cb7058"], borderColor: "#fff", borderWidth: 3 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom'
-                    }
-                }
+                cutout: "64%",
+                plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (context) => `${context.label}: ${formatCurrency(context.parsed)}` } } }
             }
         });
     }
 });
 </script>
+{% endif %}
 {% endblock %}

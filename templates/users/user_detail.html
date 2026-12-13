@@ -1,0 +1,141 @@
+{% extends 'apps/adminbase.html' %}
+{% load humanize %}
+{% block title %}{{ user_obj.display_name }}{% endblock %}
+
+{% block content %}
+<style>
+    .team-detail { max-width: 1160px; margin: 0 auto; }
+    .team-detail__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.15rem; }
+    .team-detail__back { display: inline-flex; align-items: center; gap: .45rem; color: #526174; font-size: .88rem; font-weight: 600; text-decoration: none; }
+    .team-detail__back:hover { color: #233044; }
+    .team-detail__top-actions { display: flex; gap: .55rem; }
+    .team-detail__top-actions .btn { min-height: 40px; display: inline-flex; align-items: center; border-radius: 8px; font-weight: 600; }
+    .team-detail__hero { display: flex; align-items: center; gap: 1rem; padding: 1.35rem; margin-bottom: 1rem; border: 1px solid #e6eaf0; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .team-detail__avatar { flex: 0 0 60px; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; background: #edf4ee; color: #326343; font-size: 1.3rem; font-weight: 700; }
+    .team-detail__identity { min-width: 0; flex: 1; }
+    .team-detail__identity h1 { margin: 0 0 .25rem; color: #233044; font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 750; }
+    .team-detail__identity p { margin: 0; color: #697586; overflow-wrap: anywhere; }
+    .team-detail__badges { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
+    .team-detail__role, .team-detail__status { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .6rem; border-radius: 7px; font-size: .77rem; font-weight: 650; }
+    .team-detail__role { background: #f1f4f8; color: #526174; }
+    .team-detail__status::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+    .team-detail__status--active { background: #edf8f0; color: #28834f; }
+    .team-detail__status--inactive { background: #fff6e8; color: #9a6b22; }
+    .team-detail__summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1rem; }
+    .team-detail__summary-item { padding: .9rem 1rem; border: 1px solid #e6eaf0; border-radius: 11px; background: #fff; }
+    .team-detail__summary-item span { display: block; color: #778395; font-size: .78rem; }
+    .team-detail__summary-item strong { display: block; margin-top: .25rem; color: #354357; font-size: .96rem; font-weight: 700; }
+    .team-detail__layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 1rem; align-items: start; }
+    .team-detail__main { display: grid; gap: 1rem; min-width: 0; }
+    .team-detail__card { overflow: hidden; border: 1px solid #e6eaf0; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .team-detail__card-head { padding: 1rem 1.15rem; border-bottom: 1px solid #edf0f4; }
+    .team-detail__card-head h2 { margin: 0; color: #354357; font-size: .98rem; font-weight: 700; }
+    .team-detail__card-body { margin: 0; padding: .3rem 1.15rem; }
+    .team-detail__field { display: grid; grid-template-columns: minmax(125px, .7fr) minmax(0, 1.3fr); gap: 1rem; padding: .85rem 0; border-bottom: 1px solid #f0f2f5; }
+    .team-detail__field:last-child { border-bottom: 0; }
+    .team-detail__field dt { color: #778395; font-size: .82rem; font-weight: 500; }
+    .team-detail__field dd { margin: 0; color: #354357; font-size: .86rem; font-weight: 600; overflow-wrap: anywhere; }
+    .team-detail__actions { padding: 1.1rem; }
+    .team-detail__actions h2 { margin: 0 0 .35rem; color: #354357; font-size: .98rem; font-weight: 700; }
+    .team-detail__actions > p { margin: 0 0 .9rem; color: #778395; font-size: .79rem; line-height: 1.45; }
+    .team-detail__action { display: flex; align-items: flex-start; gap: .65rem; width: 100%; padding: .8rem 0; border: 0; border-top: 1px solid #edf0f4; background: transparent; color: #40536b; text-align: left; text-decoration: none; font-size: .84rem; font-weight: 600; }
+    .team-detail__action:hover { color: #247342; }
+    .team-detail__action--danger { color: #a63c3c; }
+    .team-detail__action--danger:hover { color: #7e2020; }
+    .team-detail__action span { display: block; }
+    .team-detail__action small { display: block; margin-top: .18rem; color: #8792a0; font-size: .75rem; font-weight: 400; line-height: 1.4; }
+    .team-detail__action-form { margin: 0; }
+    .team-detail__action-form button { cursor: pointer; }
+    .team-detail__action-form button:hover small { color: #687586; }
+    .team-detail__self-note { padding: .85rem; border: 1px solid #e6eaf0; border-radius: 9px; background: #f7f9fc; color: #697586; font-size: .8rem; line-height: 1.45; }
+    @media (max-width: 900px) { .team-detail__layout { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+        .team-detail__top { display: block; }
+        .team-detail__top-actions { margin-top: .8rem; }
+        .team-detail__hero { align-items: flex-start; padding: 1rem; }
+        .team-detail__avatar { flex-basis: 48px; width: 48px; height: 48px; font-size: 1.05rem; }
+        .team-detail__summary { grid-template-columns: 1fr; gap: .55rem; }
+        .team-detail__summary-item { padding: .75rem .9rem; }
+        .team-detail__field { grid-template-columns: 1fr; gap: .22rem; padding: .75rem 0; }
+        .team-detail__card-head { padding: .9rem 1rem; }
+        .team-detail__card-body { padding: .25rem 1rem; }
+    }
+</style>
+
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="team-detail">
+        <div class="team-detail__top">
+            <a class="team-detail__back" href="{% url 'users:index' %}"><span aria-hidden="true">&larr;</span> Team members</a>
+            <div class="team-detail__top-actions">
+                {% if perms.users.change_customuser %}<a href="{% url 'users:edit_user' user_obj.pk %}" class="btn btn-primary">Edit details</a>{% endif %}
+            </div>
+        </div>
+
+        <section class="team-detail__hero" aria-labelledby="team-member-name">
+            <span class="team-detail__avatar" aria-hidden="true">{{ user_obj.first_name|default:user_obj.email|first|upper }}</span>
+            <div class="team-detail__identity">
+                <h1 id="team-member-name">{{ user_obj.display_name }}</h1>
+                <p>{{ user_obj.email }}</p>
+                <div class="team-detail__badges">
+                    <span class="team-detail__role">{{ user_obj.get_role_display|title }}</span>
+                    {% if user_obj.is_active %}<span class="team-detail__status team-detail__status--active">Active</span>
+                    {% else %}<span class="team-detail__status team-detail__status--inactive">Inactive</span>{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="team-detail__summary" aria-label="Account overview">
+            <div class="team-detail__summary-item"><span>Account created</span><strong>{{ user_obj.created_at|date:"M j, Y" }}</strong></div>
+            <div class="team-detail__summary-item"><span>Last sign-in</span><strong>{% if user_obj.last_login %}{{ user_obj.last_login|date:"M j, Y" }}{% else %}Never signed in{% endif %}</strong></div>
+            <div class="team-detail__summary-item"><span>Current role</span><strong>{{ user_obj.get_role_display|title }}</strong></div>
+        </section>
+
+        <div class="team-detail__layout">
+            <div class="team-detail__main">
+                <section class="team-detail__card" aria-labelledby="team-member-personal-heading">
+                    <div class="team-detail__card-head"><h2 id="team-member-personal-heading">Personal information</h2></div>
+                    <dl class="team-detail__card-body">
+                        <div class="team-detail__field"><dt>First name</dt><dd>{{ user_obj.first_name|default:"Not provided" }}</dd></div>
+                        <div class="team-detail__field"><dt>Middle name</dt><dd>{{ user_obj.middle_name|default:"Not provided" }}</dd></div>
+                        <div class="team-detail__field"><dt>Last name</dt><dd>{{ user_obj.last_name|default:"Not provided" }}</dd></div>
+                    </dl>
+                </section>
+
+                <section class="team-detail__card" aria-labelledby="team-member-contact-heading">
+                    <div class="team-detail__card-head"><h2 id="team-member-contact-heading">Contact and access</h2></div>
+                    <dl class="team-detail__card-body">
+                        <div class="team-detail__field"><dt>Email address</dt><dd>{{ user_obj.email }}</dd></div>
+                        <div class="team-detail__field"><dt>Phone number</dt><dd>{{ user_obj.phone_number|default:"Not provided" }}</dd></div>
+                        <div class="team-detail__field"><dt>Role</dt><dd>{{ user_obj.get_role_display|title }}</dd></div>
+                        <div class="team-detail__field"><dt>Last sign-in</dt><dd>{% if user_obj.last_login %}{{ user_obj.last_login|date:"M j, Y, g:i A" }}{% else %}This member has not signed in yet{% endif %}</dd></div>
+                    </dl>
+                </section>
+            </div>
+
+            <aside class="team-detail__card team-detail__actions" aria-label="Account actions">
+                <h2>Account actions</h2>
+                <p>Manage sign-in access and account security for this member.</p>
+                {% if not is_self and perms.users.reset_password_customuser %}
+                    <form class="team-detail__action-form" method="post" action="{% url 'users:reset_password' user_obj.pk %}">
+                        {% csrf_token %}<input type="hidden" name="return_to_detail" value="1">
+                        <button class="team-detail__action" type="submit"><span>Reset password<small>Send new sign-in details by email.</small></span></button>
+                    </form>
+                {% endif %}
+                {% if not is_self and perms.users.toggle_activity_customuser %}
+                    <form class="team-detail__action-form" method="post" action="{% url 'users:toggle_activity' user_obj.pk %}">
+                        {% csrf_token %}<input type="hidden" name="return_to_detail" value="1">
+                        <button class="team-detail__action" type="submit"><span>{% if user_obj.is_active %}Deactivate account{% else %}Activate account{% endif %}<small>{% if user_obj.is_active %}Block this member from signing in.{% else %}Restore this member's sign-in access.{% endif %}</small></span></button>
+                    </form>
+                {% endif %}
+                {% if not is_self and perms.users.delete_customuser %}
+                    <a class="team-detail__action team-detail__action--danger" href="{% url 'users:delete_user' user_obj.pk %}"><span>Remove team member<small>Delete this account after confirmation.</small></span></a>
+                {% endif %}
+                {% if is_self %}<div class="team-detail__self-note">Your own sign-in and profile settings are managed from Profile.</div>{% endif %}
+                {% if not is_self and not perms.users.reset_password_customuser and not perms.users.toggle_activity_customuser and not perms.users.delete_customuser %}
+                    <div class="team-detail__self-note">Your role does not include additional account-management actions.</div>
+                {% endif %}
+            </aside>
+        </div>
+    </div>
+</div>
+{% endblock %}

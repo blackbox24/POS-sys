@@ -1,11 +1,11 @@
-import logging
+from typing import cast
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.db.models import Count, Q
 from django.http import HttpRequest
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.views.decorators.http import require_POST
@@ -18,8 +18,6 @@ from .forms import ProfileForm, StoreForm, UserForm
 from .models import CustomUser as User
 from .models import Profile
 from .utils import _sync_user_group, send_password_reset_email, send_welcome_email
-
-logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -40,24 +38,26 @@ def edit_store_view(request) -> HttpResponse:
 
 @login_required
 def profile_view(request: HttpRequest) -> HttpResponse:
-    template_name = "account/profile.html"
-    user = request.user
+    user = cast("User", request.user)
+    profile = Profile.objects.filter(user=user).first()
+    context = {
+        "section": "profile",
+        "profile_obj": profile,
+    }
+    return render(request, "account/profile.html", context)
 
-    # Always get or create a profile – never None
-    profile, _ = Profile.objects.get_or_create(user=user)  # type: ignore
 
+@login_required
+def edit_profile_view(request: HttpRequest) -> HttpResponse:
+    user = cast("User", request.user)
+    profile, _ = Profile.objects.get_or_create(user=user)
     if request.method == "POST":
         form = ProfileForm(request.POST, instance=user, profile=profile)
 
         if form.is_valid():
-            try:
-                # pass user object to save method
-                form.save(user=user, commit=True)
-                messages.success(request, "Hooray! Your profile has been updated.")
-            except Exception as e:
-                logger.exception(f"Error saving profile: {e}")
-                messages.error(request, "Something went wrong. Please try again.")
-            return redirect(reverse("users:profile_view"))
+            form.save(user=user, commit=True)
+            messages.success(request, "Your profile has been updated.")
+            return redirect("users:profile_view")
         else:
             messages.error(request, "Please correct the errors below.")
     else:
@@ -66,17 +66,41 @@ def profile_view(request: HttpRequest) -> HttpResponse:
     context = {
         "section": "profile",
         "form": form,
-        "profile_obj": profile,  # optional: to display current photo
+        "profile_obj": profile,
+    }
+    return render(request, "account/edit_profile.html", context)
+
+
+@login_required
+@permission_required("users.view_customuser", raise_exception=True)
+def index(request) -> HttpResponse:
+    users = User.objects.filter(store=request.user.store).exclude(pk=request.user.pk)
+    summary = users.aggregate(
+        total=Count("pk"),
+        active=Count("pk", filter=Q(is_active=True)),
+        inactive=Count("pk", filter=Q(is_active=False)),
+    )
+    template_name = "users/index.html"
+    context = {
+        "section": "users",
+        "users": users,
+        "member_count": summary["total"],
+        "active_member_count": summary["active"],
+        "inactive_member_count": summary["inactive"],
     }
     return render(request, template_name, context)
 
 
 @login_required
 @permission_required("users.view_customuser", raise_exception=True)
-def index(request) -> HttpResponse:
-    users = User.objects.filter(store=request.user.store).exclude(email=request.user.email)
-    template_name = "users/index.html"
-    context = {"section": "users", "users": users}
+def user_detail_view(request, pk: int) -> HttpResponse:
+    user_obj = get_object_or_404(User, pk=pk, store=request.user.store)
+    template_name = "users/user_detail.html"
+    context = {
+        "section": "users",
+        "user_obj": user_obj,
+        "is_self": user_obj.pk == request.user.pk,
+    }
     return render(request, template_name, context)
 
 
@@ -111,7 +135,14 @@ def add_user_view(request) -> HttpResponse:
         form = UserForm()
 
     template_name = "users/add_user.html"
-    context = {"section": "users", "form": form}
+    context = {
+        "section": "users",
+        "form": form,
+        "is_editing": False,
+        "page_title": "Add team member",
+        "page_description": "Create a staff account and choose the level of access it needs.",
+        "submit_label": "Create team member",
+    }
     return render(request, template_name, context)
 
 
@@ -127,14 +158,22 @@ def edit_user_view(request, pk: int) -> HttpResponse:
             user, _ = form.save()
             _sync_user_group(user)
             messages.success(request, f"User {user.email} updated successfully.")
-            return redirect("users:index")
+            return redirect("users:detail_user", pk=user.pk)
         else:
             messages.error(request, "Failed to update user. Please check the form fields.")
     else:
         form = UserForm(instance=user)
 
     template_name = "users/edit_user.html"
-    context = {"section": "users", "form": form, "user_obj": user}
+    context = {
+        "section": "users",
+        "form": form,
+        "user_obj": user,
+        "is_editing": True,
+        "page_title": "Edit team member",
+        "page_description": "Update this team member's contact details and access role.",
+        "submit_label": "Save changes",
+    }
     return render(request, template_name, context)
 
 
@@ -167,6 +206,8 @@ def reset_user_password_view(request, pk: int) -> HttpResponse:
     send_password_reset_email(user, new_password)
 
     messages.success(request, f"Password for {user.email} has been reset and emailed.")
+    if request.POST.get("return_to_detail") == "1":
+        return redirect("users:detail_user", pk=user.pk)
     return redirect("users:index")
 
 
@@ -180,4 +221,6 @@ def toggle_user_activity_view(request, pk: int) -> HttpResponse:
 
     status = "activated" if user.is_active else "deactivated"
     messages.success(request, f"User {user.email} has been {status}.")
+    if request.POST.get("return_to_detail") == "1":
+        return redirect("users:detail_user", pk=user.pk)
     return redirect("users:index")

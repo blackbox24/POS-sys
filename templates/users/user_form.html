@@ -1,0 +1,253 @@
+{% extends 'apps/adminbase.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<style>
+    .user-form-page { max-width: 1160px; margin: 0 auto; }
+    .user-form-page__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.4rem; }
+    .user-form-page__header h1 { margin: 0 0 .4rem; color: #233044; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 700; }
+    .user-form-page__header p { margin: 0; color: #697586; }
+    .user-form-page__back { display: inline-flex; align-items: center; gap: .45rem; color: #526174; font-size: .88rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .user-form-page__back:hover { color: #233044; }
+    .user-form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 1.15rem; align-items: start; }
+    .user-form-main { display: grid; gap: 1rem; min-width: 0; }
+    .user-form-card, .user-form-guide { border: 1px solid #e6eaf0; border-radius: 13px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .user-form-card__header { padding: 1.05rem 1.25rem; border-bottom: 1px solid #edf0f4; }
+    .user-form-card__header h2 { margin: 0; color: #354357; font-size: 1rem; font-weight: 700; }
+    .user-form-card__header p { margin: .25rem 0 0; color: #778395; font-size: .84rem; }
+    .user-form-card__body { padding: 1.25rem; }
+    .user-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .user-form-grid--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .user-form-field { min-width: 0; }
+    .user-form-field label { display: block; margin-bottom: .4rem; color: #354357; font-size: .86rem; font-weight: 600; }
+    .user-form-field label small { margin-left: .35rem; color: #7a8798; font-size: .74rem; font-weight: 500; }
+    .user-form-field .form-control, .user-form-field .form-select { min-height: 44px; border-color: #dce2e9; border-radius: 8px; }
+    .user-form-field .form-control:focus, .user-form-field .form-select:focus { border-color: #4263eb; box-shadow: 0 0 0 3px rgba(66, 99, 235, .12); }
+    .user-form-field.has-error .form-control, .user-form-field.has-error .form-select { border-color: #d64545; }
+    .user-form-field__help { display: block; margin-top: .35rem; color: #7a8798; font-size: .78rem; line-height: 1.45; }
+    .user-form-field .errorlist, .user-form-alert .errorlist { margin: .35rem 0 0; padding: 0; list-style: none; color: #b42318; font-size: .8rem; }
+    .user-password-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .55rem; }
+    .user-password-control__display:disabled { background: #f3f5f8; color: #354357; opacity: 1; cursor: default; }
+    .user-password-control__copy { min-width: 82px; border-radius: 8px; font-size: .84rem; font-weight: 600; }
+    .user-password-control__status { display: block; min-height: 1.2em; margin-top: .35rem; color: #28834f; font-size: .78rem; }
+    .user-form-alert { margin-bottom: 1rem; padding: .85rem 1rem; border: 1px solid #f1c7c5; border-radius: 9px; background: #fff6f5; color: #8e2924; }
+    .user-form-alert p { margin: 0; }
+    .user-form-guide { padding: 1.15rem; }
+    .user-form-guide h2 { margin: 0 0 .8rem; color: #233044; font-size: 1rem; font-weight: 700; }
+    .user-form-guide__item { display: flex; gap: .65rem; padding: .8rem 0; border-top: 1px solid #edf0f4; }
+    .user-form-guide__item:first-of-type { padding-top: 0; border-top: 0; }
+    .user-form-guide__icon { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: #eef4ef; color: #326343; font-size: .82rem; font-weight: 700; }
+    .user-form-guide__item strong { display: block; margin: 0 0 .18rem; color: #354357; font-size: .83rem; }
+    .user-form-guide__item span { display: block; color: #778395; font-size: .78rem; line-height: 1.45; }
+    .user-form-actions { display: flex; justify-content: flex-end; gap: .6rem; padding: 1rem 1.25rem; border-top: 1px solid #edf0f4; }
+    .user-form-actions .btn { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; padding-inline: 1rem; border-radius: 8px; font-weight: 600; }
+    @media (max-width: 900px) { .user-form-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+        .user-form-page__header { display: block; }
+        .user-form-page__back { margin-top: .85rem; }
+        .user-form-card__header, .user-form-card__body { padding: 1rem; }
+        .user-form-grid, .user-form-grid--two { grid-template-columns: 1fr; gap: .85rem; }
+        .user-form-actions { padding: .9rem 1rem; }
+        .user-form-actions .btn { flex: 1; padding-inline: .5rem; }
+    }
+</style>
+
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="user-form-page">
+        <header class="user-form-page__header">
+            <div>
+                <h1>{{ page_title }}</h1>
+                <p>{{ page_description }}</p>
+            </div>
+            <a class="user-form-page__back" href="{% url 'users:index' %}"><span aria-hidden="true">&larr;</span> Team members</a>
+        </header>
+
+        <form method="post" id="userForm" novalidate>
+            {% csrf_token %}
+            {% if form.password.is_hidden %}{{ form.password }}{% endif %}
+            {% if form.errors %}
+                <div class="user-form-alert" role="alert">
+                    <p><strong>Please review the highlighted fields.</strong></p>
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="user-form-layout">
+                <div class="user-form-main">
+                    <section class="user-form-card" aria-labelledby="team-member-personal-heading">
+                        <div class="user-form-card__header">
+                            <h2 id="team-member-personal-heading">Personal details</h2>
+                            <p>Use the name this team member is known by at work.</p>
+                        </div>
+                        <div class="user-form-card__body">
+                            <div class="user-form-grid">
+                                {% for field in form %}
+                                    {% if field.name == "first_name" or field.name == "middle_name" or field.name == "last_name" %}
+                                        <div class="user-form-field{% if field.errors %} has-error{% endif %}">
+                                            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<small>Required</small>{% else %}<small>Optional</small>{% endif %}</label>
+                                            {{ field }}
+                                            {% if field.help_text and field.help_text != "Optional" %}<span class="user-form-field__help">{{ field.help_text }}</span>{% endif %}
+                                            {{ field.errors }}
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="user-form-card" aria-labelledby="team-member-access-heading">
+                        <div class="user-form-card__header">
+                            <h2 id="team-member-access-heading">Contact and access</h2>
+                            <p>Login email and role determine how this person accesses the store.</p>
+                        </div>
+                        <div class="user-form-card__body">
+                            <div class="user-form-grid user-form-grid--two">
+                                {% for field in form %}
+                                    {% if field.name == "email" or field.name == "phone_number" or field.name == "role" %}
+                                        <div class="user-form-field{% if field.errors %} has-error{% endif %}">
+                                            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<small>Required</small>{% else %}<small>Optional</small>{% endif %}</label>
+                                            {{ field }}
+                                            {% if field.help_text and field.help_text != "Optional" %}<span class="user-form-field__help">{{ field.help_text }}</span>{% endif %}
+                                            {{ field.errors }}
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </section>
+
+                    {% if not is_editing %}
+                        <section class="user-form-card" aria-labelledby="team-member-password-heading">
+                            <div class="user-form-card__header">
+                                <h2 id="team-member-password-heading">Sign-in setup</h2>
+                                <p>Set an initial password or let Clario generate one.</p>
+                            </div>
+                            <div class="user-form-card__body">
+                                {% with field=form.password %}
+                                    <div class="user-form-field{% if field.errors %} has-error{% endif %}">
+                                        <label for="generated-password">Generated password</label>
+                                        <div class="user-password-control">
+                                            <input class="form-control user-password-control__display" id="generated-password" type="text" value="{{ field.value|default_if_none:'' }}" autocomplete="off" spellcheck="false" disabled>
+                                            <button class="btn btn-outline-primary user-password-control__copy" id="copy-generated-password" type="button" disabled>Copy</button>
+                                        </div>
+                                        <input id="{{ field.id_for_label }}" name="{{ field.html_name }}" type="hidden" value="{{ field.value|default_if_none:'' }}">
+                                        <span class="user-form-field__help">A secure password is generated automatically. Copy it now; the welcome email will also include the sign-in details.</span>
+                                        {{ field.errors }}
+                                        <span class="user-password-control__status" id="generated-password-status" role="status" aria-live="polite"></span>
+                                    </div>
+                                {% endwith %}
+                            </div>
+                        </section>
+                    {% endif %}
+
+                    <div class="user-form-card user-form-actions">
+                        <a href="{% url 'users:index' %}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+                    </div>
+                </div>
+
+                <aside class="user-form-guide" aria-label="Team member setup information">
+                    <h2>{% if is_editing %}Updating this account{% else %}Account setup{% endif %}</h2>
+                    <div class="user-form-guide__item">
+                        <span class="user-form-guide__icon" aria-hidden="true">01</span>
+                        <div><strong>Choose access carefully</strong><span>Role controls which parts of the store this team member can use.</span></div>
+                    </div>
+                    {% if is_editing %}
+                        <div class="user-form-guide__item">
+                            <span class="user-form-guide__icon" aria-hidden="true">02</span>
+                            <div><strong>Password is protected</strong><span>An existing password is never displayed or changed here. {% if perms.users.reset_password_customuser %}Use the reset action on the member's details page.{% else %}A user with reset permission can reset it from the details page.{% endif %}</span></div>
+                        </div>
+                    {% else %}
+                        <div class="user-form-guide__item">
+                            <span class="user-form-guide__icon" aria-hidden="true">02</span>
+                            <div><strong>Welcome email</strong><span>After creation, Clario sends login details to the email address provided.</span></div>
+                        </div>
+                    {% endif %}
+                    <div class="user-form-guide__item">
+                        <span class="user-form-guide__icon" aria-hidden="true">03</span>
+                        <div><strong>Account status</strong><span>{% if perms.users.toggle_activity_customuser %}Activate or deactivate access from the team member's details page.{% else %}A user with access-management permission can update status from the details page.{% endif %}</span></div>
+                    </div>
+                </aside>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if not is_editing %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const display = document.getElementById("generated-password");
+        const passwordField = document.getElementById("id_password");
+        const copyButton = document.getElementById("copy-generated-password");
+        const status = document.getElementById("generated-password-status");
+
+        if (!display || !passwordField || !copyButton || !status) return;
+
+        function createPassword() {
+            if (!window.crypto || !window.crypto.getRandomValues) {
+                throw new Error("Secure password generation is not available in this browser.");
+            }
+
+            const characters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*_-";
+            const limit = Math.floor(256 / characters.length) * characters.length;
+            let password = "";
+
+            while (password.length < 16) {
+                const bytes = new Uint8Array(32);
+                window.crypto.getRandomValues(bytes);
+                for (const byte of bytes) {
+                    if (byte >= limit) continue;
+                    password += characters[byte % characters.length];
+                    if (password.length === 16) break;
+                }
+            }
+            return password;
+        }
+
+        try {
+            const initialPassword = passwordField.value || createPassword();
+            display.value = initialPassword;
+            passwordField.value = initialPassword;
+            copyButton.disabled = false;
+            status.textContent = "Password is ready to copy.";
+        } catch (error) {
+            status.textContent = error instanceof Error ? error.message : "Could not generate a secure password.";
+            return;
+        }
+
+        async function copyPassword() {
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(display.value);
+                } else {
+                    const copyBuffer = document.createElement("textarea");
+                    copyBuffer.value = display.value;
+                    copyBuffer.setAttribute("readonly", "");
+                    copyBuffer.style.position = "fixed";
+                    copyBuffer.style.opacity = "0";
+                    document.body.appendChild(copyBuffer);
+                    try {
+                        copyBuffer.select();
+                        const copied = document.execCommand("copy");
+                        if (!copied) throw new Error("Clipboard copy was rejected.");
+                    } finally {
+                        copyBuffer.remove();
+                    }
+                }
+
+                status.textContent = "Password copied to clipboard.";
+                copyButton.textContent = "Copied";
+                window.setTimeout(() => { copyButton.textContent = "Copy"; }, 1600);
+            } catch {
+                status.textContent = "Could not copy the password. Please try again.";
+                copyButton.textContent = "Copy";
+            }
+        }
+
+        copyButton.addEventListener("click", copyPassword);
+    });
+</script>
+{% endif %}
+{% endblock %}

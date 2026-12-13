@@ -1,74 +1,265 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
 {% block title %}Expenses{% endblock %}
 
+{% block styles %}
+<style>
+    .expenses-page {
+        --expenses-ink: #202a24;
+        --expenses-muted: #637067;
+        --expenses-line: #e1e8e1;
+        --expenses-green: #287a3f;
+        color: var(--expenses-ink);
+    }
+    .expenses-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+    .expenses-eyebrow { margin: 0 0 0.25rem; color: var(--expenses-green); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+    .expenses-title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .expenses-subtitle { margin: 0.3rem 0 0; color: var(--expenses-muted); font-size: 0.86rem; }
+    .expenses-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+    .expenses-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin-bottom: 0.85rem; }
+    .expenses-summary-card {
+        min-width: 0;
+        padding: 0.85rem 1rem;
+        border: 1px solid var(--expenses-line);
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 4px 16px rgba(34, 54, 38, 0.04);
+    }
+    .expenses-summary-label { margin: 0; color: var(--expenses-muted); font-size: 0.73rem; font-weight: 650; }
+    .expenses-summary-value { margin: 0.2rem 0 0; font-size: clamp(1rem, 2.3vw, 1.35rem); font-weight: 800; overflow-wrap: anywhere; }
+    .expenses-summary-note { margin: 0.15rem 0 0; color: var(--expenses-muted); font-size: 0.68rem; }
+    .expenses-accounting-note {
+        display: flex;
+        gap: 0.55rem;
+        margin-bottom: 1rem;
+        padding: 0.7rem 0.85rem;
+        border: 1px solid #dfe8df;
+        border-radius: 9px;
+        background: #f8faf8;
+        color: #536157;
+        font-size: 0.75rem;
+        line-height: 1.45;
+    }
+    .expenses-accounting-note i { margin-top: 0.05rem; color: var(--expenses-green); }
+    .expenses-panel { overflow: hidden; border: 1px solid var(--expenses-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045); }
+    .expenses-panel-heading { padding: 1rem 1rem 0.65rem; }
+    .expenses-panel-heading h2 { margin: 0; font-size: 0.98rem; }
+    .expenses-panel-heading p { margin: 0.2rem 0 0; color: var(--expenses-muted); font-size: 0.72rem; }
+    .expenses-filters { padding: 0 1rem 1rem; }
+    .expenses-filter-grid { display: grid; grid-template-columns: repeat(5, minmax(130px, 1fr)); gap: 0.7rem; }
+    .expenses-filter-field label { display: block; margin-bottom: 0.25rem; color: #4d5a50; font-size: 0.7rem; font-weight: 700; }
+    .expenses-filter-field .form-control, .expenses-filter-field .form-select { min-height: 40px; font-size: 0.78rem; }
+    .expenses-filter-actions { display: flex; align-items: flex-end; gap: 0.5rem; }
+    .expenses-filter-errors { margin: 0 1rem 0.85rem; padding: 0.65rem 0.8rem; border-radius: 8px; background: #fff1ef; color: #a4352b; font-size: 0.78rem; }
+    .expenses-table-wrap { padding: 0 1rem 1rem; }
+    .expenses-table { min-width: 980px; margin-bottom: 0; }
+    .expenses-table thead th { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+    .expenses-table tbody td { vertical-align: middle; font-size: 0.78rem; }
+    .expenses-reference { display: block; color: var(--expenses-muted); font-size: 0.66rem; }
+    .expenses-description { display: block; max-width: 280px; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .expenses-secondary { display: block; color: var(--expenses-muted); font-size: 0.68rem; }
+    .expenses-amount { font-weight: 750; white-space: nowrap; }
+    .expenses-empty { padding: 2rem 1rem !important; color: var(--expenses-muted); text-align: center; }
+    .expenses-filter-actions .btn { min-height: 40px; }
+    .expenses-table .dropdown-menu { min-width: 190px; }
+    .expenses-table .dropdown-item-form { padding: 0; }
+    .expenses-table .dropdown-item-button { width: 100%; padding: 0.45rem 1rem; border: 0; background: transparent; color: #b54735; text-align: left; }
+    .expenses-table .dropdown-item-button:hover { background: #fff3f1; }
+    @media (min-width: 768px) {
+        .expenses-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem; }
+        .expenses-summary-card { padding: 1rem 1.1rem; }
+    }
+    @media (max-width: 900px) {
+        .expenses-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+        .expenses-header { flex-direction: column; }
+        .expenses-actions { width: 100%; }
+        .expenses-actions .btn { flex: 1; }
+        .expenses-filter-grid { grid-template-columns: 1fr; }
+        .expenses-filter-actions .btn { flex: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .expenses-page *, .expenses-page *::before, .expenses-page *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center py-3 mb-4">
-            <h5 class="card-title">Expenses Ledger</h5>
-            <div>
-                {% if perms.finance.add_expense %}
-                    <a href="{% url 'finance:add_expense' %}" class="btn btn-primary">Add Expense</a>
-                {% endif %}
-                <button class="btn btn-outline-secondary ms-2" disabled title="Coming soon">Export Expenses</button>
-            </div>
+<main class="container-xxl flex-grow-1 container-p-y expenses-page">
+    <header class="expenses-header">
+        <div>
+            <p class="expenses-eyebrow">Finance / Expense records</p>
+            <h1 class="expenses-title">Expenses</h1>
+            <p class="expenses-subtitle">Review, classify, and export recorded expense entries.</p>
         </div>
-        <div class="table-responsive p-4">
-            <table class="table display" id="expensesTable">
+        <div class="expenses-actions">
+            <a href="{% url 'finance:export_expenses' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-outline-primary">
+                <i class="bx bx-download" aria-hidden="true"></i> Export CSV
+            </a>
+            {% if perms.finance.add_expense %}
+            <a href="{% url 'finance:add_expense' %}" class="btn btn-primary">
+                <i class="bx bx-plus" aria-hidden="true"></i> Record expense
+            </a>
+            {% endif %}
+        </div>
+    </header>
+
+    <section class="expenses-summary" aria-label="Summary of matching expense records">
+        <article class="expenses-summary-card">
+            <p class="expenses-summary-label">Matching entries</p>
+            <p class="expenses-summary-value">{{ expense_count }}</p>
+            <p class="expenses-summary-note">Based on the selected filters</p>
+        </article>
+        <article class="expenses-summary-card">
+            <p class="expenses-summary-label">Total recorded</p>
+            <p class="expenses-summary-value">GH₵ {{ expense_total|floatformat:2 }}</p>
+            <p class="expenses-summary-note">Entry value, not payment status</p>
+        </article>
+        <article class="expenses-summary-card">
+            <p class="expenses-summary-label">Not capitalized</p>
+            <p class="expenses-summary-value">GH₵ {{ non_capitalized_total|floatformat:2 }}</p>
+            <p class="expenses-summary-note">Includes any linked stock-purchase entries</p>
+        </article>
+        <article class="expenses-summary-card">
+            <p class="expenses-summary-label">Capitalized as assets</p>
+            <p class="expenses-summary-value">GH₵ {{ capitalized_total|floatformat:2 }}</p>
+            <p class="expenses-summary-note">Asset record status is shown in the ledger</p>
+        </article>
+    </section>
+
+    <aside class="expenses-accounting-note" aria-label="Accounting information">
+        <i class="bx bx-info-circle" aria-hidden="true"></i>
+        <span>This ledger tracks expense dates, amounts, classifications, and budget links. It does not record whether an expense has been paid or reconciled against a bank account.</span>
+    </aside>
+
+    <section class="expenses-panel" aria-labelledby="expense-filter-heading">
+        <div class="expenses-panel-heading">
+            <h2 id="expense-filter-heading">Find expense entries</h2>
+            <p>Filter by date, category, department, or asset treatment. Use table search for descriptions and vendor names.</p>
+        </div>
+        {% if filter_form.errors %}
+        <div class="expenses-filter-errors" role="alert">Some filter values are invalid. Correct them to apply the filters.</div>
+        {% endif %}
+        <form method="get" class="expenses-filters">
+            <div class="expenses-filter-grid">
+                {% for field in filter_form %}
+                <div class="expenses-filter-field">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% for error in field.errors %}<small class="text-danger">{{ error }}</small>{% endfor %}
+                </div>
+                {% endfor %}
+                <div class="expenses-filter-actions">
+                    <button type="submit" class="btn btn-primary">Apply filters</button>
+                    {% if filter_active %}<a href="{% url 'finance:expenses' %}" class="btn btn-outline-secondary">Reset</a>{% endif %}
+                </div>
+            </div>
+        </form>
+
+        <div class="expenses-table-wrap">
+            {% if expenses %}
+            <table class="table table-hover align-middle expenses-table" id="expensesTable">
                 <thead>
                     <tr>
                         <th>Date</th>
+                        <th>Entry</th>
                         <th>Category</th>
+                        <th>Vendor / department</th>
                         <th>Amount</th>
-                        <th>Description</th>
-                        <th>Capitalized</th>
+                        <th>Accounting treatment</th>
+                        <th>Budget</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for expense in expenses %}
                     <tr>
-                        <td>{{ expense.expense_date|date:"Y-m-d" }}</td>
+                        <td data-order="{{ expense.expense_date|date:'Y-m-d' }}">{{ expense.expense_date|date:"M j, Y" }}</td>
+                        <td>
+                            <strong class="expenses-description" title="{{ expense.description|default:'No description provided' }}">{{ expense.description|default:"No description provided" }}</strong>
+                            <span class="expenses-reference">EXP-{{ expense.pk }}</span>
+                        </td>
                         <td>{{ expense.get_category_display }}</td>
-                        <td>GH₵ {{ expense.amount }}</td>
-                        <td>{{ expense.description }}</td>
+                        <td>
+                            {% if expense.vendor %}<span>{{ expense.vendor.name }}</span>{% else %}<span class="expenses-secondary">No vendor recorded</span>{% endif %}
+                            {% if expense.department %}<span class="expenses-secondary">{{ expense.department.name }}</span>{% endif %}
+                        </td>
+                        <td data-order="{{ expense.amount }}"><span class="expenses-amount">GH₵ {{ expense.amount|floatformat:2 }}</span></td>
                         <td>
                             {% if expense.is_capitalized %}
-                                <span class="badge bg-label-success">Yes</span>
+                                <span class="badge bg-label-success">Capitalized</span>
+                                {% if expense.asset %}
+                                <span class="expenses-secondary">Asset: {{ expense.asset.name }}</span>
+                                {% else %}
+                                <span class="expenses-secondary text-warning">Asset record incomplete</span>
+                                {% endif %}
                             {% else %}
-                                <span class="badge bg-label-secondary">No</span>
+                                <span class="badge bg-label-secondary">Not capitalized</span>
                             {% endif %}
                         </td>
                         <td>
+                            {% if expense.budget %}
+                            <span>{{ expense.budget.department.name }}</span>
+                            <span class="expenses-secondary">{{ expense.budget.get_budget_type_display }} | {{ expense.budget.fiscal_year }}</span>
+                            {% else %}
+                            <span class="expenses-secondary">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if perms.finance.change_expense or perms.finance.delete_expense or perms.finance.add_asset %}
                             <div class="dropdown">
-                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                    <i class="icon-base bx bx-dots-vertical-rounded"></i>
-                                </button>
-                                <div class="dropdown-menu">
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Actions for expense EXP-{{ expense.pk }}">Actions</button>
+                                <div class="dropdown-menu dropdown-menu-end">
                                     {% if perms.finance.change_expense %}
-                                        <a class="dropdown-item" href="{% url 'finance:expense_edit' expense.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
+                                    <a class="dropdown-item" href="{% url 'finance:expense_edit' expense.pk %}"><i class="bx bx-edit-alt me-1" aria-hidden="true"></i>Edit entry</a>
+                                    {% endif %}
+                                    {% if expense.is_capitalized and not expense.asset and perms.finance.add_asset %}
+                                    <a class="dropdown-item" href="{% url 'finance:add_asset' %}?expense_id={{ expense.pk }}"><i class="bx bx-purchase-tag-alt me-1" aria-hidden="true"></i>Complete asset record</a>
+                                    {% elif not expense.is_capitalized and perms.finance.change_expense %}
+                                    <a class="dropdown-item" href="{% url 'finance:expense_edit' expense.pk %}"><i class="bx bx-purchase-tag-alt me-1" aria-hidden="true"></i>Convert to asset</a>
                                     {% endif %}
                                     {% if perms.finance.delete_expense %}
-                                        <a class="dropdown-item" href="{% url 'finance:expense_delete' expense.id %}" onclick="return confirm('Delete this expense?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
-                                    {% endif %}
-                                    {% if not expense.is_capitalized and perms.finance.change_expense %}
-                                        <a class="dropdown-item" href="{% url 'finance:expense_edit' expense.id %}"><i class="icon-base bx bx-purchase-tag-alt me-1"></i> Convert to Asset</a>
+                                    <form method="post" action="{% url 'finance:expense_delete' expense.pk %}" class="dropdown-item-form" onsubmit="return confirm('Delete expense EXP-{{ expense.pk }}? Its linked asset will remain; budget totals will be recalculated.');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item-button"><i class="bx bx-trash-alt me-1" aria-hidden="true"></i>Delete entry</button>
+                                    </form>
                                     {% endif %}
                                 </div>
                             </div>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
+            {% else %}
+            <div class="expenses-empty" role="status">
+                {% if filter_active %}
+                No expense entries match these filters. <a href="{% url 'finance:expenses' %}">Clear filters</a> to see all records.
+                {% else %}
+                No expense entries have been recorded yet. {% if perms.finance.add_expense %}<a href="{% url 'finance:add_expense' %}">Record the first expense</a>.{% endif %}
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
-    </div>
-</div>
+    </section>
+</main>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    new DataTable("#expensesTable");
+    const expensesTable = document.getElementById("expensesTable");
+    if (expensesTable) {
+        new DataTable("#expensesTable", {
+            order: [[0, "desc"]],
+            columnDefs: [{ targets: 7, orderable: false, searchable: false }]
+        });
+    }
 </script>
 {% endblock %}

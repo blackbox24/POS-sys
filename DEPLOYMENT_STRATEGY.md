@@ -1,1062 +1,250 @@
-# POS-SYS Deployment Strategy: Budget-Optimized Architecture
+# POS-SYS Deployment Strategy
 
-**Budget:** GH₵500/month
-**Total Cost:** GH₵435/month (GH₵65 under budget)
+**Reviewed:** 9 December 2026
+**Monthly infrastructure ceiling:** GHS 500
+**Recommended stage:** measured, low-cost pilot; not a high-availability production design
+**Related forecast:** [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md)
 
-**Note:** Celery is NOT included in this deployment strategy. While it was configured in settings, there are no Celery tasks defined in the application. Celery can be added later when background tasks are needed (e.g., async email, PDF generation, scheduled jobs).
+## 1. Decision summary
 
-## 🎯 Architecture Overview
+Use one DigitalOcean 2 GiB Droplet for the first controlled pilot, running Nginx, Django/Gunicorn, PostgreSQL, and Redis as private-network Docker Compose services. Store uploaded media and encrypted off-host PostgreSQL dumps in Cloudflare R2, or use DigitalOcean Spaces if one-provider simplicity is more valuable than the possible early R2 free-tier saving. Enable weekly Droplet backups.
 
-### Current State Analysis:
-- ✅ Already Configured: Docker Compose with Nginx, Backend, Redis, PostgreSQL
-- ✅ Celery settings removed (no tasks defined in apps - can add later when needed)
-- ✅ Budget-optimized: Self-hosted PostgreSQL on VPS (not external)
-- ✅ Self-hosted Redis on VPS (not external)
-- ✅ AWS S3 for media storage only
+The pilot design is deliberately small to cut recurring cost. It has **one failure domain** and is not approved for a production launch until the security, backup, load-test, TLS, and monitoring gates in this document pass. Begin with one Gunicorn worker in the 2 GiB tier, then measure; the repository currently starts three workers.
 
-### Target Architecture:
-```
-┌─────────────────────────────────────────────────────────────┐
-│              Digital Ocean VPS (s-1vcpu-2gb)                 │
-│                    Cost: GH₵180/month                       │
-│                                                              │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │                    Nginx (Port 80/443)                 │  │
-│  │              SSL/TLS Termination                     │  │
-│  └──────────────────────────────────────────────────────┘  │
-│                          │                                 │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │                 Django Backend (Port 9000)           │  │
-│  │                    Gunicorn (2 workers)              │  │
-│  └──────────────────────────────────────────────────────┘  │
-│                          │                                 │
-│  ┌──────────────────┐                              │
-│  │     Redis       │                              │
-│  │   (Container)   │                              │
-│  │   Cost: $0      │                              │
-│  └──────────────────┘                              │
-└─────────────────────────────────────────────────────────────┘
-                              │
-         ┌────────────────────────────────────────────────┐
-         │              External Services                  │
-         │  ┌──────────┐ ┌──────────┐ ┌──────────┐   │
-         │  │ DO Managed│ │  AWS S3  │ │  Domain  │   │
-         │  │PostgreSQL │ │ (Media)  │ │  (DNS)   │   │
-         │  │GH₵225/mo  │ │ GH₵75/mo │ │ GH₵15/mo │   │
-         │  └──────────┘ └──────────┘ └──────────┘   │
-         └────────────────────────────────────────────────┘
+If the 2 GiB instance fails the representative load/memory test, choose one of:
 
-Total Cost: GH₵495/month (GH₵5 under budget)
-```
+1. **Upgrade the single Droplet to 4 GiB** (USD 24/month, plus higher weekly backup charges). This preserves a single failure domain but improves resource headroom.
+2. **Use a 2 GiB app Droplet plus entry managed PostgreSQL** (about USD 15.15/month extra). This separates database resources and reduces database operations, but the entry plan is single-node, the app Droplet remains small, and GHS 500 budget headroom becomes very small.
 
----
+Do not add a load balancer, second web server, managed Redis, Celery, Prometheus stack, ELK, or paid monitoring simply because a customer-count milestone was reached. Add capacity or services only after measured resource pressure, service-level needs, and monthly recurring revenue justify them.
 
-## 🐳 Updated Docker Compose Configuration
+### Architecture decision comparison
 
-### Updated docker-compose.yaml
+| Choice | Pros | Cons | Decision |
+|---|---|---|---|
+| Single 2 GiB Droplet; app, PostgreSQL, Redis | Lowest compute spend; easy to understand; current Compose already contains DB and Redis services | Shared CPU/RAM/disk; a host failure takes down everything; operator owns database updates and recovery | Pilot only; enforce backups, test recovery, and load-test before launch |
+| 4 GiB single Droplet; local DB/cache | More resource headroom; one provider; predictable; simpler networking than managed DB | Still one host/failure domain; higher price; app and database contend for resources | First upgrade if measured RAM/CPU requires it and budget allows |
+| 2 GiB Droplet + entry managed PostgreSQL | Database resources isolated; provider handles DB maintenance/backups; simpler database recovery operations | Higher monthly cost; 2 GiB web server remains constrained; entry DB is not HA; public/private networking and TLS must be correct | Choose when reduced DBA risk is worth cost, not by arbitrary customer count |
+| Two app Droplets + load balancer | Can reduce web-tier maintenance downtime and increase horizontal capacity | Higher spend, multi-instance deployment complexity, shared session/static/media requirements, still needs resilient DB and Redis | Defer until service uptime and measured web-tier saturation require it |
+| AWS S3, DigitalOcean Spaces, or Cloudflare R2 | Durable object storage separates files from host disk | Provider configuration and private-file behavior must be tested; pricing depends on bytes, operations, transfer, and retention | Measure current bucket first; never make all media public to save money |
 
-```yaml
-version: '3.8'
+## 2. What the repository currently tells us
 
-services:
-  nginx:
-    build: ./nginx
-    container_name: pos_nginx
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - static_volume:/app/staticfiles:ro
-      - media_volume:/app/media:ro
-      - certbot_data:/var/www/certbot:ro
-    depends_on:
-      - backend
-    networks:
-      - web_net
+These are observed repository facts, not claims that production is already deployed:
 
-  backend:
-    build: .
-    container_name: pos_backend
-    restart: always
-    env_file:
-      - ./.env.prod
-    expose:
-      - "9000"
-    volumes:
-      - static_volume:/app/staticfiles
-      - media_volume:/app/media
-    depends_on:
-      - redis
-    networks:
-      - web_net
-      - db_net
+- [docker-compose.yaml](./docker-compose.yaml) currently defines Nginx, backend, Redis, and PostgreSQL. The database and Redis ports are published on host loopback; the backend depends on Redis but does not wait for the database health check. Set production service dependencies and health checks explicitly.
+- [Dockerfile](./Dockerfile) starts Gunicorn with **three workers**. Do not assume that is safe on a 2 GiB machine, particularly with Pandas, WeasyPrint, PDF generation, and database/cache processes sharing memory.
+- The production module is [config/settings/prod.py](./config/settings/prod.py), not `config.settings.production`. It reads `ALLOWED_HOSTS`, `POSTGRES_NAME`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `REDIS_URL`, and storage/email settings. The old deployment example used several different variable names; copy the actual names from code and `.env.example`, never from an old sample.
+- The database settings in [config/settings/base.py](./config/settings/base.py) connect to PostgreSQL using `POSTGRES_NAME` and `POSTGRES_USERNAME`. A containerized backend must resolve the database by its Docker service DNS name (for the existing service, `db`) rather than `localhost` or a Windows-only host alias.
+- Production Redis settings in `prod.py` append `/1?protocol=2` to `REDIS_URL`; set a valid full URL such as `redis://redis:6379` and verify the resulting cache and rate-limit connections in the container before accepting traffic.
+- [nginx/default.conf](./nginx/default.conf) currently has an HTTP listener on port 80 only. Compose maps port 443, but Nginx has no TLS listener/certificate configuration. The documented `certbot` commands refer to a service that is not present in Compose. The current config is therefore not evidence of working HTTPS.
+- Production settings currently set `SECURE_SSL_REDIRECT = False` and configure the proxy header. Do not enable redirect/HSTS until the real TLS termination and trusted proxy behavior are configured and tested; do not serve authenticated traffic over plain HTTP.
+- [config/settings/prod.py](./config/settings/prod.py) currently uses S3-compatible storage, but the old deployment examples recommend a public-read bucket policy. User uploads such as payment proofs must not be made public. Keep media private and verify signed/authenticated access; static assets may use a separate public policy.
+- The repository has `.github/workflows/test.yml`; it does **not** currently have the `deploy.yml` described in the old strategy. There is no evidence in this repository that CI/CD, Sentry, Prometheus, Netdata, automated database backups, or a health endpoint is implemented.
+- `docker-compose.yaml` contains a local Postgres database service today. Removing it for a managed database is a conscious deployment change that must also update dependencies, environment configuration, network access, migrations, backup plan, and runbooks.
 
-  redis:
-    image: redis:7-alpine
-    container_name: pos_redis
-    restart: always
-    command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "127.0.0.1:6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - db_net
+## 3. Pilot topology
 
-networks:
-  db_net:
-    driver: bridge
-  web_net:
-    driver: bridge
+```text
+Internet
+  |
+  +-- DNS for application domain
+  |
+  +-- HTTPS edge (configure and verify before public launch)
+        |
+        +-- Nginx reverse proxy: 80 for ACME redirect/challenge, 443 TLS
+              |
+              +-- Django/Gunicorn (private Compose network, one worker initially)
+                    |-- PostgreSQL (private Compose network, persistent volume)
+                    |-- Redis (private Compose network; cache/rate limits only)
+                    |-- R2 or Spaces (private media + static object prefixes)
+                    +-- Email provider
 
-volumes:
-  redis_data:
-  static_volume:
-  media_volume:
-  certbot_data
+Encrypted daily pg_dump ---> separate private backup bucket/prefix with retention
+Weekly Droplet backup ----> provider backup service (host recovery, not DB-only recovery)
 ```
 
-### Note on Services:
-- PostgreSQL: DO Managed PostgreSQL (external) - GH₵225/month, auto-scaling, fully managed
-- Redis: Kept local in docker-compose - $0 (can migrate to DO ElastiCache later)
-- S3: AWS S3 for media storage only - GH₵75/month
-- Celery: NOT added - configuration removed from settings since no tasks are used. Can add later when background tasks are needed (e.g., email sending, PDF generation, data exports)
-
----
-
-## 🌊 Digital Ocean Deployment (Budget-Optimized)
-
-### Infrastructure Setup
-
-#### 1. Create Digital Ocean Droplet
-
-```bash
-doctl compute droplet create pos-sys-app \
-  --region nyc1 \
-  --size s-1vcpu-2gb \
-  --image ubuntu-22-04 \
-  --ssh-keys your-ssh-key-fingerprint
-```
-
-**Droplet Configuration:**
-- CPU: 1 vCPU
-- RAM: 2GB
-- Storage: 80GB SSD
-- Cost: $12/month = GH₵180/month
-
-#### 2. Create DO Managed PostgreSQL
-
-```bash
-doctl databases create pos-sys-db \
-  --engine pg \
-  --version 14 \
-  --size db-s-1vcpu-1gb \
-  --num-nodes 1 \
-  --region nyc1
-```
-
-**Configuration:**
-- Engine: PostgreSQL 14
-- Size: 1 vCPU, 1GB RAM
-- Nodes: 1 (can upgrade to HA later)
-- Cost: $15/month = GH₵225/month
-- **Auto-scaling:** Yes (automatic storage and performance scaling)
-- **Backups:** Included (7-day retention)
-- **Maintenance:** Fully managed by DO
-
-**Get Connection Details:**
-
-```bash
-doctl databases connection pos-sys-db
-```
-
-This will output:
-- Host: `pos-sys-db-do-user.xxxx.db.ondigitalocean.com`
-- Port: `25060`
-- Database: `defaultdb`
-- User: `doadmin`
-- Password: (auto-generated)
-
-**Create Database and User:**
-
-```bash
-# Connect to database
-psql -h pos-sys-db-do-user.xxxx.db.ondigitalocean.com \
-  -p 25060 \
-  -U doadmin \
-  -d defaultdb
-
-# Create database
-CREATE DATABASE pos_sys;
-
-# Create user
-CREATE USER pos_sys_user WITH PASSWORD 'your_secure_password';
-
-# Grant privileges
-GRANT ALL PRIVILEGES ON DATABASE pos_sys TO pos_sys_user;
-
-# Exit
-\q
-```
-
-#### 4. Configure AWS S3 (Media Storage)
-
-Already configured in your project - just ensure environment variables are set correctly.
-
-### Environment Configuration
-
-**Update .env.prod:**
-
-```bash
-# DO Managed PostgreSQL
-POSTGRES_HOST=pos-sys-db-do-user.xxxx.db.ondigitalocean.com
-POSTGRES_DB=pos_sys
-POSTGRES_USER=pos_sys_user
-POSTGRES_PASSWORD=your_secure_password
-POSTGRES_PORT=25060
-
-# Local Redis (in docker-compose)
-REDIS_URL=redis://redis:6379/0
-
-# AWS S3 (media storage only)
-AWS_ACCESS_KEY_ID=your-aws-access-key
-AWS_SECRET_ACCESS_KEY=your-aws-secret-key
-AWS_STORAGE_BUCKET_NAME=pos-sys-media
-AWS_S3_REGION_NAME=us-east-1
-AWS_S3_ENDPOINT_URL=https://s3.amazonaws.com
+PostgreSQL and Redis must not be reachable from the public internet. If host access for administration is needed, use SSH tunneling or a private network and short-lived credentials. Do not publish `5432` or `6379` on a public interface. Docker network isolation is not a substitute for host firewall rules.
 
-# Django
-DJANGO_SECRET_KEY=your-very-secret-key-change-this
-DJANGO_DEBUG=False
-DJANGO_ALLOWED_HOSTS=your-domain.com,www.your-domain.com
-DJANGO_SETTINGS_MODULE=config.settings.production
-
-# Email
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USE_TLS=True
-EMAIL_HOST_USER=your-email@gmail.com
-EMAIL_HOST_PASSWORD=your-app-password
-DEFAULT_FROM_EMAIL=noreply@your-domain.com
-```
-
-### Deployment Steps
-
-#### 1. Initial Server Setup
-
-```bash
-# SSH into droplet
-ssh root@your-droplet-ip
-
-# Update system
-apt update && apt upgrade -y
-
-# Install Docker and Docker Compose
-curl -fsSL https://get.docker.com -o get-docker.sh
-sh get-docker.sh
-curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-chmod +x /usr/local/bin/docker-compose
-
-# Create application directory
-mkdir -p /var/www/pos-sys
-cd /var/www/pos-sys
-
-# Clone repository
-git clone https://github.com/your-username/pos-sys.git .
-```
-
-#### 2. Configure Firewall
-
-```bash
-# Configure UFW
-ufw default deny incoming
-ufw default allow outgoing
-ufw allow ssh
-ufw allow http
-ufw allow https
-ufw enable
-
-# Restrict SSH to your IP only
-ufw allow from YOUR_IP_ADDRESS to any port 22
-```
-
-#### 3. Deploy Application
-
-```bash
-# Copy environment file
-cp .env.prod.example .env.prod
-# Edit .env.prod with your actual values
-
-# Build and start services
-docker-compose up -d --build
-
-# Run migrations
-docker-compose exec backend python manage.py migrate
-
-# Collect static files
-docker-compose exec backend python manage.py collectstatic --noinput
-
-# Create superuser
-docker-compose exec backend python manage.py createsuperuser
-```
-
-#### 4. SSL/TLS Configuration
-
-```bash
-# Stop nginx temporarily
-docker-compose stop nginx
-
-# Obtain SSL certificate
-docker-compose run --rm certbot certonly --webroot \
-  --webroot-path /var/www/certbot \
-  -d your-domain.com \
-  -d www.your-domain.com
-
-# Start nginx
-docker-compose start nginx
-```
-
----
-
-## ☁️ AWS S3 Configuration (Media Storage Only)
-
-Since we're using self-hosted PostgreSQL and Redis to stay within budget, we only need AWS S3 for media storage. You can set this up manually via AWS Console or use the AWS CLI.
-
-### Manual Setup via AWS Console
-
-1. **Create S3 Bucket:**
-   - Go to AWS Console → S3
-   - Click "Create bucket"
-   - Bucket name: `pos-sys-media-prod`
-   - Region: us-east-1 (or closest to your users)
-   - Block all public access: OFF (for public media access)
-   - Create bucket
-
-2. **Configure Bucket Policy:**
-   - Go to bucket → Permissions → Bucket Policy
-   - Add this policy:
-
-```json
-{
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "AllowReadAccess",
-            "Effect": "Allow",
-            "Principal": "*",
-            "Action": "s3:GetObject",
-            "Resource": "arn:aws:s3:::pos-sys-media-prod/*"
-        }
-    ]
-}
-```
-
-3. **Enable Versioning:**
-   - Go to bucket → Properties → Versioning
-   - Click "Enable versioning"
-
-4. **Create IAM User for Application:**
-   - Go to AWS Console → IAM → Users
-   - Click "Create user"
-   - User name: `pos-sys-s3-user`
-   - Select "Access key - Programmatic access"
-   - Attach policy: `AmazonS3FullAccess` (or create custom policy with limited access)
-   - Create user and save Access Key ID and Secret Access Key
-
-### Setup via AWS CLI
-
-```bash
-# Create S3 bucket
-aws s3 mb s3://pos-sys-media-prod --region us-east-1
-
-# Enable versioning
-aws s3api put-bucket-versioning \
-  --bucket pos-sys-media-prod \
-  --versioning-configuration Status=Enabled
-
-# Set bucket policy
-aws s3api put-bucket-policy \
-  --bucket pos-sys-media-prod \
-  --policy file://s3-policy.json
-
-# Create IAM user (or use existing)
-aws iam create-user --user-name pos-sys-s3-user
-
-# Attach policy
-aws iam attach-user-policy \
-  --user-name pos-sys-s3-user \
-  --policy-arn arn:aws:iam::aws:policy/AmazonS3FullAccess
-
-# Create access key
-aws iam create-access-key --user-name pos-sys-s3-user
-```
-
-**s3-policy.json:**
-```json
-{
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "AllowReadAccess",
-            "Effect": "Allow",
-            "Principal": "*",
-            "Action": "s3:GetObject",
-            "Resource": "arn:aws:s3:::pos-sys-media-prod/*"
-        }
-    ]
-}
-```
-
-### Cost Optimization for S3
-
-**Estimated S3 Costs:**
-- Storage: $0.023/GB/month
-- Requests: $0.0004 per 1,000 requests
-- Data transfer: $0.09/GB (first 100GB/month free)
-
-**For 250GB storage:**
-- Storage: 250 × $0.023 = $5.75/month
-- Requests (10,000/month): 10 × $0.0004 = $0.004/month
-- Data transfer (50GB/month): 50 × $0.09 = $4.50/month
-- **Total:** ~$10/month = GH₵150/month
-
-**To reduce costs:**
-1. Use S3 Standard-IA for infrequently accessed files
-2. Implement lifecycle policies to move old files to Glacier
-3. Optimize image sizes before upload
-4. Use CloudFront CDN for better performance and cost savings
-
----
-
-## 🔒 Security Configuration
-
-### 1. Application Security
-
-**Update Django Settings:**
-
-```python
-# config/settings/production.py
-import os
-
-# Security settings
-SECURE_SSL_REDIRECT = True
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-SECURE_HSTS_SECONDS = 31536000  # 1 year
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SECURE_HSTS_PRELOAD = True
-SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_BROWSER_XSS_FILTER = True
-X_FRAME_OPTIONS = 'DENY'
-
-# Database security
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('POSTGRES_DB'),
-        'USER': os.environ.get('POSTGRES_USER'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD'),
-        'HOST': os.environ.get('POSTGRES_HOST'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-        'CONN_MAX_AGE': 600,
-        'OPTIONS': {
-            'sslmode': 'require',
-        },
-    }
-}
-
-# Email security
-EMAIL_HOST = os.environ.get('EMAIL_HOST')
-EMAIL_PORT = os.environ.get('EMAIL_PORT', '587')
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD')
-```
-
-### 2. Server Security
-
-#### SSH Hardening
-
-```bash
-# Disable root login
-sed -i 's/#PermitRootLogin yes/PermitRootLogin no/' /etc/ssh/sshd_config
-
-# Disable password authentication
-sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
-
-# Change default SSH port
-sed -i 's/#Port 22/Port 2222/' /etc/ssh/sshd_config
-
-# Restart SSH
-systemctl restart sshd
-```
-
-#### Fail2Ban Configuration
-
-```bash
-# Install Fail2Ban
-apt install fail2ban
-
-# Create SSH jail
-cat > /etc/fail2ban/jail.local << 'EOF'
-[DEFAULT]
-bantime = 3600
-findtime = 600
-maxretry = 5
-
-[sshd]
-enabled = true
-port = 2222
-logpath = /var/log/auth.log
-maxretry = 3
-EOF
-
-systemctl restart fail2ban
-```
-
-#### Firewall Configuration
-
-```bash
-# Configure UFW
-ufw default deny incoming
-ufw default allow outgoing
-ufw allow 2222/tcp  # Custom SSH port
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw enable
-```
-
-### 3. Docker Security
-
-**Docker Security Practices:**
-
-```yaml
-# docker-compose.yaml - add security considerations
-services:
-  backend:
-    # ... existing config
-    security_opt:
-      - no-new-privileges:true
-    read_only: true
-    tmpfs:
-      - /tmp:noexec
-    networks:
-      - web_net
-      - db_net
-```
-
-### 4. Secrets Management
-
-**Use Docker Secrets (recommended):**
-
-```bash
-# Add to docker-compose.yaml
-secrets:
-  postgres_password:
-    external: true
-  django_secret_key:
-    external: true
-
-# Create secrets
-echo "your_secure_password" | docker secret create postgres_password -
-echo "your_secret_key" | docker secret create django_secret_key -
-```
-
----
-
-## 📊 Monitoring & Observability
-
-### 1. Application Monitoring
-
-**Add Monitoring Dependencies:**
-
-```bash
-# Add to pyproject.toml
-dependencies = [
-    # ... existing dependencies
-    "sentry-sdk>=1.45.0",
-    "django-prometheus>=2.2.0",
-    "psutil>=5.9.0",
-]
-```
-
-**Configure Sentry:**
-
-```python
-# config/settings/production.py
-import sentry_sdk
-from sentry_sdk.integrations.django import DjangoIntegration
-
-sentry_sdk.init(
-    dsn=os.environ.get('SENTRY_DSN'),
-    integrations=[DjangoIntegration()],
-    traces_sample_rate=0.1,
-    profiles_sample_rate=0.1,
-)
-```
-
-**Configure Prometheus:**
-
-```python
-# config/settings/production.py
-INSTALLED_APPS += ['django_prometheus']
-
-# urls.py
-urlpatterns += [
-    path('', include('django_prometheus.urls')),
-]
-```
-
-### 2. Server Monitoring
-
-**Install Monitoring Tools:**
-
-```bash
-# Install Netdata (comprehensive monitoring)
-bash <(curl -Ss https://my-netdata.io/kickstart.sh)
-
-# Install htop for resource monitoring
-apt install htop
-
-# Install iotop for I/O monitoring
-apt install iotop
-```
-
-### 3. Log Management
-
-**Configure Logging:**
-
-```python
-# config/settings/production.py
-LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'verbose': {
-            'format': '{levelname} {asctime} {module} {message}',
-            'style': '{',
-        },
-        'simple': {
-            'format': '{levelname} {message}',
-            'style': '{',
-        },
-    },
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
-        },
-        'file': {
-            'class': 'logging.handlers.RotatingFileHandler',
-            'filename': '/var/log/pos-sys/app.log',
-            'maxBytes': 1024 * 1024 * 10,  # 10MB
-            'backupCount': 5,
-            'formatter': 'verbose',
-        },
-    },
-    'root': {
-        'handlers': ['console', 'file'],
-        'level': 'INFO',
-    },
-    'loggers': {
-        'django': {
-            'handlers': ['console', 'file'],
-            'level': 'INFO',
-            'propagate': True,
-        },
-    },
-}
-```
-
----
-
-## � Cost Summary
-
-### Monthly Breakdown
-
-| Service | Cost (USD) | Cost (GH₵) |
-|---------|-----------|-----------|
-| DO Droplet (s-1vcpu-2gb) | $12 | GH₵180 |
-| DO Managed PostgreSQL | $15 | GH₵225 |
-| Redis (local container) | $0 | GH₵0 |
-| AWS S3 (250GB) | $5 | GH₵75 |
-| Domain (annual) | $12/year | GH₵15/month |
-| **Total** | **$32/month** | **GH₵495/month** |
-
-### Budget Status
-- **Budget:** GH₵500/month
-- **Actual Cost:** GH₵495/month
-- **Remaining:** GH₵5/month
-- **Status:** ✅ Under budget (GH₵5 buffer)
-
-### Revenue Potential
-- **Break-even:** 1 Enterprise customer (GH₵1,800/month)
-- **10 Enterprise customers:** GH₵18,000/month revenue (GH₵17,565 profit)
-- **50 Enterprise customers:** GH₵90,000/month revenue (GH₵89,565 profit)
-
----
-
-## �🚀 CI/CD Pipeline
-
-### GitHub Actions Configuration
-
-**.github/workflows/deploy.yml:**
-
-```yaml
-name: Deploy to Production
-
-on:
-  push:
-    branches: [main]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v2
-      
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.13'
-      
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-      
-      - name: Run tests
-        run: |
-          python manage.py test
-      
-      - name: Type check
-        run: |
-          pip install mypy
-          mypy apps/
-
-  deploy:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v2
-      
-      - name: Deploy to DigitalOcean
-        uses: appleboy/ssh-action@master
-        with:
-          host: ${{ secrets.DO_DROPLET_IP }}
-          username: root
-          port: 2222
-          key: ${{ secrets.DO_SSH_KEY }}
-          script: |
-            cd /var/www/pos-sys
-            git pull origin main
-            docker-compose down
-            docker-compose up -d --build
-            docker-compose exec backend python manage.py migrate
-            docker-compose exec backend python manage.py collectstatic --noinput
-            docker-compose restart nginx
-```
-
----
-
-## 🔄 Scaling Strategy
-
-### Phase 1: Current Setup (Stateless with DO Managed DB)
-- Droplet: s-1vcpu-2gb ($12/month = GH₵180)
-- DO Managed PostgreSQL ($15/month = GH₵225)
-- Redis: Local container ($0)
-- S3: AWS S3 for media ($5/month = GH₵75)
-- Domain: Annual cost ($12/year = GH₵15/month)
-- Capacity: 30-50 concurrent users
-- Cost: $32/month = GH₵495/month
-- **Budget Status:** GH₵5 under budget
-- **Stateless:** ✅ YES (VPS can be destroyed/recreated without data loss)
-
-### Phase 2: Upgrade Droplet (50+ customers)
-
-When you reach 50+ customers and need more performance:
-
-```bash
-# Resize droplet to s-2vcpu-4gb
-doctl compute droplet resize pos-sys-app \
-  --size s-2vcpu-4gb \
-  --wait
-```
-
-**New Cost:**
-- Droplet: s-2vcpu-4gb ($24/month = GH₵360)
-- DO Managed PostgreSQL ($15/month = GH₵225)
-- Redis: Local container ($0)
-- S3: AWS S3 ($5/month = GH₵75)
-- Domain: GH₵15/month
-- **Total:** $44/month = GH₵675/month
-- **Budget Status:** GH₵175 over budget
-
-**Revenue needed:** 1 Enterprise customer (GH₵1,800/month) = Profit GH₵1,125/month
-
-### Phase 3: Add Load Balancing (100+ customers)
-
-When you reach 100+ customers and need horizontal scaling:
-
-```bash
-# Add second droplet
-doctl compute droplet create pos-sys-app-2 \
-  --region nyc1 \
-  --size s-2vcpu-4gb \
-  --image ubuntu-22-04
-
-# Create load balancer
-doctl load-balancer create pos-sys-lb \
-  --region nyc1 \
-  --forwarding-rules "entry_protocol:tcp,entry_port:80,target_protocol:tcp,target_port:443"
-
-# Add droplets to load balancer
-doctl load-balancer add-droplets pos-sys-lb \
-  --droplet-ids droplet-1-id,droplet-2-id
-```
-
-**New Cost:**
-- 2x Droplets: s-2vcpu-4gb ($48/month = GH₵720)
-- DO Managed PostgreSQL ($15/month = GH₵225)
-- DO Load Balancer ($12/month = GH₵180)
-- Redis: Local containers ($0)
-- S3: AWS S3 ($5/month = GH₵75)
-- Domain: GH₵15/month
-- **Total:** $80/month = GH₵1,200/month
-- **Budget Status:** GH₵700 over budget
-
-**Revenue needed:** 1 Enterprise customer (GH₵1,800/month) = Profit GH₵600/month
-
-### Phase 4: Scale Database (200+ customers)
-
-When you reach 200+ customers and need more database performance:
-
-```bash
-# Upgrade DO Managed PostgreSQL
-doctl databases resize pos-sys-db \
-  --size db-s-2vcpu-4gb \
-  --num-nodes 2  # Add HA
-```
-
-**New Cost:**
-- 2x Droplets: s-2vcpu-4gb ($48/month = GH₵720)
-- DO Managed PostgreSQL (2 vCPU, 4GB, HA) ($60/month = GH₵900)
-- DO Load Balancer ($12/month = GH₵180)
-- Redis: Migrate to DO ElastiCache ($15/month = GH₵225)
-- S3: AWS S3 ($5/month = GH₵75)
-- Domain: GH₵15/month
-- **Total:** $140/month = GH₵2,100/month
-- **Budget Status:** GH₵1,600 over budget
-
-**Revenue needed:** 2 Enterprise customers (GH₵3,600/month) = Profit GH₵1,500/month
-
----
-
-## 📋 Nice-to-Have Features
-
-### 1. CDN for Static Assets
-
-```yaml
-# Add to docker-compose.yaml
-  cloudflare:
-    image: cloudflare/cloudflared:latest
-    command: proxy tunnel --url your-domain.com
-    environment:
-      - TUNNEL_TOKEN: ${CLOUDFLARE_TOKEN}
-    networks:
-      - web_net
-```
-
-### 2. Automated Backups
-
-```bash
-# Add to crontab
-0 2 * * * pg_dump -U pos_sys_admin -h pos-sys-prod.xxxx.rds.amazonaws.com pos_sys | gzip > /backups/pos_sys_$(date +\%Y\%m\%d).sql.gz
-0 4 * * * docker exec pos_redis redis-cli BGSAVE
-```
-
-### 3. Log Aggregation
-
-```bash
-# Install ELK Stack (Elasticsearch, Logstash, Kibana)
-# Or use cloud-based solutions like Logtail, Papertrail
-```
-
-### 4. Application Performance Monitoring
-
-```python
-# Add to pyproject.toml
-dependencies = [
-    "django-silk>=5.1.0",  # Request profiling
-    "django-debug-toolbar>=4.2.0",  # Debug toolbar
-]
-```
-
-### 5. Health Check Endpoint
-
-```python
-# Add to views.py
-from django.http import JsonResponse
-from django.db import connections
-
-def health_check(request):
-    health_status = {
-        'status': 'healthy',
-        'database': 'connected',
-        'redis': 'connected',
-    }
-    
-    # Check database
-    try:
-        db_conn = connections['default']
-        db_conn.cursor()
-    except Exception as e:
-        health_status['database'] = f'error: {str(e)}'
-        health_status['status'] = 'unhealthy'
-    
-    # Check Redis
-    try:
-        redis_client = redis.Redis.from_url(os.environ.get('REDIS_URL'))
-        redis_client.ping()
-    except Exception as e:
-        health_status['redis'] = f'error: {str(e)}'
-        health_status['status'] = 'unhealthy'
-    
-    status_code = 200 if health_status['status'] == 'healthy' else 503
-    return JsonResponse(health_status, status=status_code)
-```
-
----
-
-## 🎯 Implementation Steps
-
-### Immediate Actions:
-
-#### 1. Create Digital Ocean Droplet
-- Size: s-1vcpu-2gb ($12/month = GH₵180)
-- Region: nyc1 (or closest to your target market)
-- Image: ubuntu-22-04
-- SSH keys: Add your SSH key
-
-#### 2. Create DO Managed PostgreSQL
-- Create managed database via DO CLI or Console
-- Get connection details (host, port, user, password)
-- Create database and user
-- **Benefits:** Auto-scaling, automated backups, fully managed
-
-#### 3. Update docker-compose.yaml
-- Remove postgres service (now external DO Managed DB)
-- Keep redis service (internal container)
-- Keep nginx and backend services (already configured)
-
-#### 4. Configure AWS S3
-- Create S3 bucket for media storage
-- Configure bucket policy for public read access
-- Create IAM user with S3 access
-- Update environment variables with AWS credentials
-
-#### 5. Deploy Application
-- Clone repository to VPS
-- Configure .env.prod with DO Managed PostgreSQL and AWS S3 credentials
-- Build and start docker-compose
-- Run migrations
-- Collect static files
-- Set up SSL/TLS with Let's Encrypt
-
-#### 6. Configure Security
-- Set up UFW firewall
-- Harden SSH configuration
-- Install Fail2Ban
-- Configure monitoring
-
----
-
-## 🎖️ Summary
-
-### Your Stateless Architecture with DO Managed Database:
-
-**Digital Ocean VPS (s-1vcpu-2gb):**
-- Services: Backend (Django), Nginx, Redis (container)
-- External: DO Managed PostgreSQL, AWS S3 (Media)
-- Cost: GH₵180/month
-- **Stateless:** ✅ YES - VPS can be destroyed/recreated without data loss
-
-**DO Managed PostgreSQL:**
-- Fully managed PostgreSQL 14
-- Auto-scaling storage and performance
-- Automated backups (7-day retention)
-- High availability available (upgrade to 2 nodes)
-- Cost: GH₵225/month
-
-**AWS S3 (Media Storage):**
-- Storage for media files only
-- Cost: GH₵75/month
-
-**Domain:**
-- Annual cost amortized monthly
-- Cost: GH₵15/month
-
-**Total Monthly Cost: GH₵495/month**
-**Budget: GH₵500/month**
-**Remaining: GH₵5/month**
-
-### Key Features:
-- ✅ DO Managed PostgreSQL (auto-scaling, fully managed)
-- ✅ True statelessness (VPS can be destroyed/recreated)
-- ✅ Redis in container (can migrate to DO ElastiCache later)
-- ✅ AWS S3 for media only (GH₵75/month)
-- ✅ Automated database backups (included with DO Managed DB)
-- ✅ SSL/TLS encryption
-- ✅ Firewall and security hardening
-- ✅ NO Celery (not needed - no background tasks defined)
-- ✅ Capacity for 30-50 concurrent users
-- ✅ GH₵5/month buffer for unexpected costs
-
-### Performance Expectations:
-- Response time: 300-600ms p95
-- Concurrent users: 30-50
-- Customer capacity: 0-30 customers
-- Database: DO Managed PostgreSQL 14 (auto-scaling)
-- Caching: Redis 7 in container
-
-### Break-Even Analysis:
-- Need only 1 Enterprise customer (GH₵1,800/month) to be profitable
-- With 10 Enterprise customers: GH₵18,000/month revenue (GH₵17,505 profit)
-- With 50 Enterprise customers: GH₵90,000/month revenue (GH₵89,505 profit)
-
-### Key Security Features:
-- ✅ SSL/TLS encryption
-- ✅ Firewall configuration (UFW)
-- ✅ SSH hardening (no root, custom port)
-- ✅ Fail2Ban protection
-- ✅ Docker security options
-- ✅ Environment variable secrets
-- ✅ Automated database backups
-- ✅ Custom SSH port
-
-### Nice-to-Have Additions:
-- ✅ Prometheus monitoring
-- ✅ Sentry error tracking
-- ✅ Netdata server monitoring
-- ✅ Automated backups (already included)
-- ✅ Health check endpoints
-- ✅ CI/CD pipeline
-- ✅ Security monitoring
-
-### When to Add Celery (Future Consideration)
-
-**Add Celery when you need:**
-- Asynchronous email sending (bulk emails, notifications)
-- Background PDF generation (invoices, reports)
-- Scheduled tasks (daily reports, data cleanup)
-- Long-running operations (data exports, imports)
-- Periodic data synchronization
-
-**To add Celery later:**
-1. Add `celery>=5.3.0` and `django-celery-beat>=2.5.0` to pyproject.toml
-2. Create `config/celery.py` with Celery configuration
-3. Add Celery settings back to `config/settings/base.py`
-4. Add `celery_worker` and `celery_beat` services to docker-compose.yaml
-5. Define tasks in your apps using `@app.task` decorator
-
-This architecture gives you enterprise-grade infrastructure at startup costs, staying well within your GH₵500 budget while providing excellent performance for your target market in Ghana!
+### Application memory and worker budget
+
+1. Begin with one Gunicorn worker in the 2 GiB pilot; do not copy the existing three-worker default uncritically.
+2. Add container memory limits only after measuring startup and peak workloads. An undersized hard limit can make the app less reliable by causing OOM kills.
+3. Measure peak resident memory during login, reports, exports, invoice/PDF generation, and product imports. Exercise two or more simultaneous users performing expensive actions.
+4. If memory pressure, OOMs, or p95 latency fail the agreed service target, first optimize/queue heavyweight work where justified, then resize to 4 GiB. Never solve a persistent memory problem by silently swapping or dropping database protections.
+5. The app is currently synchronous. Do not add a Celery/worker service before there are actual tasks and a queue/monitoring/retry design.
+
+## 4. Correct the deployment blockers before launch
+
+Complete these in order; record them as deployment tickets and test each one in a staging environment.
+
+### A. Select one database mode and make configuration consistent
+
+- For the pilot, retain the Compose PostgreSQL service and use `POSTGRES_HOST=db`, with database name/user/password variables matching `config/settings/base.py`.
+- Add a PostgreSQL health check and make the backend wait for the database to become healthy. `depends_on` alone does not guarantee database readiness.
+- Use a persistent named database volume and document how to identify the correct volume during restore. Never run `docker compose down -v` on production.
+- Ensure database and Redis ports are not published to external interfaces. Localhost-only port publication is unnecessary if administration uses a tunnel.
+- Use a dedicated least-privilege PostgreSQL role for the application; do not run Django migrations or normal requests as a cluster superuser.
+- Set `DJANGO_SETTINGS_MODULE=config.settings.prod`, `ALLOWED_HOSTS`, the real `POSTGRES_*` variable names, and a complete `REDIS_URL`. Validate the effective production settings without printing secrets.
+- Enable PostgreSQL TLS verification if using managed PostgreSQL. For self-hosted local Compose networking, keep traffic inside the private bridge and encrypt backup objects client-side.
+
+### B. Fix HTTPS and reverse-proxy behavior
+
+- Choose how TLS terminates: Nginx with a maintained certificate-renewal process, or a documented trusted proxy/tunnel. The current Nginx config does not implement port 443.
+- Map the certificate and ACME challenge volumes deliberately; add/verify the actual renewal service/timer and a renewal test. Do not issue a certificate using the absent Compose `certbot` service.
+- Redirect HTTP to HTTPS only after 443, certificate chain, hostnames, proxy headers, and health checks are verified.
+- Configure Django's `SECURE_SSL_REDIRECT`, secure cookies, HSTS, and trusted proxy headers only for the actual topology. Confirm that clients cannot spoof forwarded-proto headers through a directly reachable backend.
+- Test login, CSRF, password reset, and file access through the public HTTPS hostname.
+
+### C. Secure media and secrets
+
+- Use separate object prefixes/buckets for `static` and `media`. Keep customer uploads, receipts, and payment proofs private. Do not apply a wildcard public `GetObject` bucket policy or broad `public-read` ACL.
+- Give the app only the minimum permissions to read/write its own object prefixes. Use separate credentials for the backup writer where supported.
+- Test private download authorization and expiration; verify no media URL bypasses tenant/auth checks. Do not change media providers until upload, replace, delete, static collection, and restore are all tested.
+- Keep `.env.prod` outside Git, set restrictive file permissions, restrict server access, rotate credentials, and use unique production secrets. Do not place credentials in Docker image layers or CI logs.
+- Never display full environment settings or secrets during diagnostics. Redact database URLs, keys, tokens, emails, and customer data from logs and error reporting.
+
+### D. Make the container and deployment reproducible
+
+- Pin the uv image/version or digest instead of copying `/uv:latest`; build from the committed `uv.lock` with `uv sync --locked`.
+- Run `collectstatic` as a deliberate release operation. The production Nginx local static/media volumes currently coexist with S3 storage; decide which one serves each asset and remove unused mounts after staging verifies the chosen design.
+- Run the web container as a non-root user where compatible with WeasyPrint and file permissions. Add a writable temporary directory if required by PDF generation.
+- Add health checks for web, database, and Redis. Separate readiness (required dependencies available) from liveness (process is responsive).
+- Deploy an immutable image/tag. Do not use `docker compose down` as the normal release procedure.
+- Back up the DB before schema migrations. Apply backward-compatible migrations first, deploy app code, run smoke checks, and retain the prior image for rollback. Define a manual recovery procedure for migrations that cannot be rolled back.
+- Run `python manage.py check --deploy` against the real production environment before initial launch and after security-setting changes.
+
+## 5. Backup and recovery policy
+
+Use two complementary backup layers:
+
+1. **Daily database backup:** Run `pg_dump` from a container/job with database access, compress and encrypt it client-side, then upload it to a private off-site object-storage backup bucket/prefix. Use a unique date/time object name. A backup should not share the only credentials used by the app.
+2. **Weekly Droplet backup:** Enable provider backups for whole-host recovery. The current published charge is 20% of Droplet price for weekly backups.
+
+Pilot recovery objectives (targets to validate, not provider guarantees):
+
+- **RPO:** 24 hours maximum data loss, supported by successful daily off-site dumps.
+- **RTO:** Restore critical service within 4 hours during a scheduled drill.
+- Keep at least 7 daily database backups and 4 weekly recovery points initially; review the data-retention/privacy requirement before keeping longer.
+- Alert on failed backup upload, stale backup age greater than 26 hours, and object-storage quota/permissions failure.
+- Perform a monthly restore into an isolated environment, verify schema and sample records/counts, then destroy the test environment safely. Record duration and results.
+- Test a full Droplet rebuild at least quarterly. A backup job that exits zero but uploads an empty/truncated dump is a failure.
+- Do not rely on `docker exec postgres ...` from the old document: the existing Compose service is named `db`, and a managed DB would not be a local container.
+
+If the business cannot accept up to 24 hours of potential transaction loss or a four-hour recovery target, the pilot architecture is insufficient. Choose managed PostgreSQL with an appropriate backup/PITR/HA configuration and price it before launch.
+
+## 6. Deploy process and rollback
+
+### Initial launch checklist
+
+1. Confirm domain ownership and renewal price; configure DNS and TLS.
+2. Create the Droplet in the region closest to the primary users after measuring route latency. The previous `nyc1` suggestion was arbitrary; evaluate Amsterdam and New York from Ghana with real probes and select a supported region based on measured latency, cost, and data requirements.
+3. Configure SSH-key-only administration, a non-root deploy account, host updates, firewall, and provider-level monitoring/alerts.
+4. Build and scan the exact image from the commit to deploy; install locked dependencies.
+5. Provision private storage, separate least-privilege app/backup credentials, private database, Redis, and production environment settings.
+6. Apply migrations after taking a database backup; collect static assets and verify private media.
+7. Start Nginx and web containers; verify `/health/` or the implemented equivalent, HTTPS redirect, certificate chain, database/cache connectivity, email test, login, and a test purchase in staging.
+8. Restore an actual encrypted database backup into a clean database before launch.
+9. Run a representative load test. Record p50/p95/p99 response time, error rate, CPU, peak RSS, DB connections/latency, storage, and request mix. Define the acceptable target with the business before calling the result a pass.
+10. Enable uptime and backup alerts; assign a named person to receive them.
+
+### CI and release pipeline
+
+The repository currently has a test workflow only; implement deployment automation separately after manual staging is repeatable.
+
+Recommended pipeline:
+
+1. On pull request: install from `uv.lock`, run Ruff, mypy, Django checks, and tests; build the production Docker image.
+2. Pin GitHub Actions by commit SHA, grant minimal `GITHUB_TOKEN` permissions, and keep production credentials out of untrusted pull-request runs.
+3. On an approved release to the protected production branch: build once, tag by immutable commit SHA, publish to a private registry, and deploy that exact image.
+4. Use a restricted non-root deployment identity and SSH key/short-lived credential. Do not use `root` or third-party actions referenced by mutable `@master`.
+5. Back up the database, run safe migrations, deploy with health checks, and smoke-test through HTTPS. Stop and roll back the application image if health checks fail; document migration rollback limits.
+6. Keep the prior image and release metadata. Avoid automatic destructive schema rollback.
+
+The existing example `deploy.yml` is not present in `.github/workflows/` and should not be treated as operational code.
+
+## 7. Twelve-month delivery and cost-control plan
+
+The monthly cost reserve below uses the GHS 266 pilot model in [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md). Actual USD bills fluctuate with FX and usage. Months are planning checkpoints; a date passing does not authorize an upgrade.
+
+| Month | Planned work and evidence | Spend / gate |
+|---|---|---|
+| Dec 2026 | Resolve database mode, env-name mismatches, private media policy, TLS design, and production settings. Record current object-store size and outbound traffic. | No provider changes until the architecture and quote are approved. Reserve GHS 266. |
+| Jan 2027 | Build an isolated staging deployment; fix Compose readiness/health checks and start with one Gunicorn worker. Verify `check --deploy`. | Stay on pilot cost. Do not onboard production data before restore testing. |
+| Feb 2027 | Implement encrypted daily off-site DB backups, alerting, one clean restore, and a rollback drill. Confirm R2's March rate on the provider dashboard. | Go/no-go: no public launch without successful restore and HTTPS. |
+| Mar 2027 | Run representative concurrent-user and heavy-report/PDF tests; document baseline CPU/RAM/latency. Deploy a limited pilot to invited stores if gates pass. | Use post-15-March R2 price for forward estimates; reserve GHS 266. |
+| Apr 2027 | Review first pilot month: error rate, payment failures, support time, real media growth, egress, and restore duration. | No scale-up based on signup count alone. |
+| May 2027 | Review slow queries, indexes, connection counts, and Django query volume. Remove duplicate/unused objects and logs only after retention review. | Stay on 2 GiB if headroom and service targets pass. |
+| Jun 2027 | Monthly restore drill; review access, credentials, TLS renewal, backup age, and privacy of uploaded proofs. | Consider 4 GiB only if resource thresholds persist and revenue supports it. |
+| Jul 2027 | Re-run load test with observed peak traffic plus agreed growth headroom; review object storage and DB size trend. | Update cost forecast from measured usage, not the original 250 GB guess. |
+| Aug 2027 | Review actual recurring revenue and hosting cost ratio; check card FX spread and annual domain renewal quote. | Keep reserve at GHS 266 or adjust based on invoices. |
+| Sep 2027 | Rehearse Droplet rebuild and app-image rollback; assess whether database operations are exceeding the team's skill/time capacity. | Price managed DB using current size and backup/HA requirements. |
+| Oct 2027 | Security review: least-privilege access, patch levels, dependency/image updates, private media, secrets rotation. | Do not add a load balancer without a measured availability/capacity need. |
+| Nov 2027 | Annual review of uptime, incidents, restore tests, customer tiers/churn, revenue, spend, and data retention. Set next-year SLO/RPO/RTO and budget. | Decide whether to retain pilot, resize, or migrate to managed DB; publish the decision and new quote. |
+
+### Objective scale and migration triggers
+
+Revisit the 2 GiB plan when any of these persists during representative business peaks for at least 15 minutes on multiple days:
+
+- CPU above 70% or a sustained queue of web requests.
+- Memory above 80%, swap pressure, OOM kills, or worker restarts.
+- p95 app latency above the agreed service target while errors/DB/network causes have been ruled out.
+- Database connections above 80% of the configured safe maximum, repeated slow queries, or storage above 70% of volume.
+- Backups or restores cannot meet the documented RPO/RTO.
+- Support incidents or planned maintenance show the single-host failure risk is unacceptable.
+
+First diagnose and optimize. Then compare a 4 GiB resize with managed PostgreSQL and/or a separate app host using current invoices. Migrate to managed DB when a named operator cannot maintain/restore PostgreSQL reliably, the recovery requirement demands provider support, or business cash flow can fund the full monthly cost plus buffer. Add a second app instance/load balancer only when the web tier is demonstrably the bottleneck and shared session/cache/storage behavior has been validated.
+
+## 8. Monitoring and operational routines
+
+### Free or low-cost launch baseline
+
+- DigitalOcean CPU, memory, disk, network, backup status, and billing alerts.
+- External uptime check for HTTPS and a non-sensitive readiness endpoint.
+- Structured JSON application logs to stdout with rotation/retention. Avoid file logs inside ephemeral containers unless volumes and rotation are explicit.
+- Alert on 5xx spike, failed login/email path, Redis/database unavailability, low disk, backup age, certificate expiry, and monthly cost threshold.
+- Use an error-monitoring free tier only after reviewing retention, data location, PII scrubbing, event limits, and alert routing.
+- Do not deploy ELK, full Prometheus/Grafana, or multiple host-monitoring agents on the 2 GiB application server. Their RAM and maintenance cost can exceed their launch value.
+
+### Review rhythm
+
+- Daily automated: availability, backup result/age, disk headroom, error spikes.
+- Weekly human review: patch status, incidents, resource peaks, queue/latency and backup report.
+- Monthly: restore test, invoice and FX review, object/database size trend, access/secret review, and actual revenue-to-hosting ratio.
+- Quarterly: rebuild/rollback exercise, dependency and image review, recovery objectives review.
+
+## 9. Risks and overlooked constraints
+
+| Risk | Why it matters | Mitigation |
+|---|---|---|
+| One Droplet fails or is compromised | App, DB, Redis, and local volumes may be unavailable together | Encrypted off-site daily DB dump, host backup, least privilege, monthly restore, written rebuild runbook |
+| 2 GiB RAM is insufficient | Django + PostgreSQL + Redis + PDF/report libraries share memory; current three-worker setting is especially risky | One worker initially, realistic peak tests, memory/OOM alerts, clear upgrade trigger |
+| Public storage leaks sensitive records | The old guide recommends public reads, while uploaded proofs can contain financial/personal data | Private media, signed/authenticated downloads, isolated static assets, access tests |
+| HTTP-only origin / false HTTPS claim | Current Nginx only listens on 80; secure cookies and redirects can fail or expose traffic | Implement and test TLS before exposing authenticated users |
+| Settings/service mismatch | Old environment names, settings module, DB host, and missing certbot deployment commands can prevent startup or silently connect to wrong services | Verify exact production settings and container DNS in staging; fail fast on missing variables |
+| Backup copy shares failure/credentials | Host snapshots may preserve corruption or be deleted with the VPS; app compromise may reach backups | Separate bucket/prefix and credentials, encryption, retention, alerting, restore drills |
+| Currency rises beyond the allowance | USD invoices convert to GHS and may consume the buffer | Monthly reserve, FX stress case, avoid commitments beyond approved ceiling |
+| Storage/bandwidth grows unexpectedly | Media, PDF downloads, backup copies and request fees grow over time | Measure actual use, budgets/alerts, retention, image size limits, appropriate CDN/object storage |
+| Email/SMS/support promise costs | Subscription copy includes service levels and email delivery; engineering time is not free | Define actual support window, measure cost per store, do not promise 24/7 before staffing |
+| Deployment or migration breaks data | `docker compose down` causes downtime; migrations may not be reversible | Immutable images, pre-migration backup, backward-compatible migrations, health-gated rollout, rollback plan |
+| Unproven capacity estimates | Tenant count does not equal concurrent load; heavy exports can dominate | Load-test real workflows and set measured SLOs; scale by observed bottlenecks |
+
+## 10. Decision log
+
+1. **Pilot as one host with local DB/cache** to reduce recurring cost while the service is small. This is a temporary risk acceptance, not an HA claim.
+2. **Use private object storage** for uploads and off-site encrypted DB dumps. R2 is the low-cost candidate; Spaces is the simpler predictable alternative. Measure before migration.
+3. **Start with one Gunicorn worker** on 2 GiB pending load tests; increase only with measured memory headroom or resize.
+4. **Do not promise a concurrency/customer capacity number** until load testing covers realistic POS sale, dashboard, invoice, export, and simultaneous-user patterns.
+5. **Do not add a load balancer or second database node now.** Pay for redundancy only when the business has a defined availability target and revenue to support it.
+6. **Keep the service's support promise aligned with actual staffing.** The current seeded Enterprise plan's 24/7 support statement needs business review.
+
+## Provider pricing references
+
+- [DigitalOcean Droplet pricing](https://www.digitalocean.com/pricing/droplets)
+- [DigitalOcean PostgreSQL pricing](https://docs.digitalocean.com/products/databases/postgresql/details/pricing/)
+- [DigitalOcean backup pricing](https://docs.digitalocean.com/products/backups/details/pricing/)
+- [DigitalOcean Spaces pricing](https://docs.digitalocean.com/products/spaces/details/pricing/)
+- [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/)
+- [AWS S3 pricing](https://aws.amazon.com/s3/pricing/)
+
+All prices and provider terms require re-verification before purchase. This document proposes deployment work; it does not provision infrastructure or modify application configuration.

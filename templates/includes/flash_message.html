@@ -1,0 +1,20 @@
+<div class="clario-toast clario-toast--{{ alert_variant }}" role="{% if alert_variant == 'danger' %}alert{% else %}status{% endif %}" aria-atomic="true" data-auto-dismiss="{{ auto_dismiss }}">
+    <span class="clario-toast__icon" aria-hidden="true">
+        {% if alert_variant == "success" %}
+            <svg viewBox="0 0 24 24" fill="none"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% elif alert_variant == "warning" %}
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5m0 3h.01M10.3 4.9 2.9 18a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3l-7.4-13.1a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% elif alert_variant == "danger" %}
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5m0 3h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% else %}
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 11v5m0-9h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% endif %}
+    </span>
+    <div class="clario-toast__copy">
+        <strong class="clario-toast__title">{{ alert_title }}</strong>
+        <p class="clario-toast__message">{{ message }}</p>
+    </div>
+    <button class="clario-toast__close" type="button" data-toast-dismiss aria-label="Dismiss notification">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+</div>

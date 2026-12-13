@@ -158,10 +158,23 @@ class Asset(models.Model):
 
 class Expense(models.Model):
     class Category(models.TextChoices):
-        MAINTENANCE = "maintenance", "Maintenance"
-        TRAVEL = "travel", "Travel"
+        INVENTORY = "inventory", "Inventory / Stock Purchases"
+        PAYROLL = "payroll", "Salaries & Wages"
+        RENT = "rent", "Rent & Occupancy"
         UTILITIES = "utilities", "Utilities"
-        SUPPLIES = "supplies", "Supplies"
+        COMMUNICATIONS = "communications", "Communications & Internet"
+        SUPPLIES = "supplies", "Supplies & Consumables"
+        MAINTENANCE = "maintenance", "Repairs & Maintenance"
+        TRAVEL = "travel", "Travel & Transport"
+        MARKETING = "marketing", "Marketing & Advertising"
+        PROFESSIONAL = "professional", "Professional Services"
+        INSURANCE = "insurance", "Insurance"
+        TAXES = "taxes", "Taxes & Licenses"
+        BANK_FEES = "bank_fees", "Bank & Payment Fees"
+        LOGISTICS = "logistics", "Delivery & Logistics"
+        SOFTWARE = "software", "Software & Subscriptions"
+        TRAINING = "training", "Training & Development"
+        STAFF_WELFARE = "staff_welfare", "Employee Benefits & Welfare"
         OTHER = "other", "Other"
 
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="expenses")

@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>{% block title %}Something went wrong{% endblock %} | Clario Business Suite</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #23332a;
+            background: #f3f7f4;
+            font-synthesis: none;
+            text-rendering: optimizeLegibility;
+            -webkit-font-smoothing: antialiased;
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            min-width: 320px;
+            min-height: 100vh;
+            margin: 0;
+            background:
+                radial-gradient(ellipse at 82% 18%, rgba(52, 136, 91, 0.1), transparent 34rem),
+                linear-gradient(145deg, #f8faf8, #eef4f0);
+        }
+        a { color: inherit; }
+        .error-page {
+            --error-accent: #24784c;
+            --error-deep: #185936;
+            --error-soft: #e6f3eb;
+            position: relative;
+            display: grid;
+            min-height: 100vh;
+            min-height: 100svh;
+            place-items: center;
+            overflow: hidden;
+            padding: clamp(1rem, 4vw, 3rem);
+        }
+        .error-page--500 {
+            --error-accent: #bd642b;
+            --error-deep: #85451f;
+            --error-soft: #fff0e4;
+        }
+        .error-shell {
+            position: relative;
+            z-index: 1;
+            width: min(100%, 1120px);
+            padding: clamp(1.25rem, 4vw, 3.25rem);
+            border: 1px solid rgba(38, 72, 50, 0.1);
+            border-radius: 2rem;
+            background: rgba(255, 255, 255, 0.88);
+            box-shadow: 0 28px 80px rgba(34, 64, 44, 0.1), 0 4px 14px rgba(34, 64, 44, 0.04);
+            backdrop-filter: blur(18px);
+        }
+        .error-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.7rem;
+            color: #23332a;
+            font-size: 1.08rem;
+            font-weight: 750;
+            letter-spacing: -0.035em;
+            text-decoration: none;
+        }
+        .error-brand__mark {
+            display: grid;
+            width: 2.45rem;
+            height: 2.45rem;
+            place-items: center;
+            border-radius: 0.8rem;
+            background: #24784c;
+            box-shadow: 0 5px 12px rgba(36, 120, 76, 0.22);
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: 800;
+        }
+        .error-brand__name { display: grid; line-height: 1.05; }
+        .error-brand__name small {
+            margin-top: 0.24rem;
+            color: #7d8a81;
+            font-size: 0.58rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+        }
+        .error-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.95fr);
+            align-items: center;
+            gap: clamp(1rem, 4vw, 3.5rem);
+            padding: clamp(1.5rem, 4vw, 3rem) 0 1.25rem;
+        }
+        .error-copy { min-width: 0; }
+        .error-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            margin: 0 0 1rem;
+            color: var(--error-deep);
+            font-size: 0.73rem;
+            font-weight: 800;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+        }
+        .error-eyebrow::before {
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 50%;
+            background: var(--error-accent);
+            box-shadow: 0 0 0 0.25rem var(--error-soft);
+            content: "";
+        }
+        .error-copy h1 {
+            max-width: 12ch;
+            margin: 0;
+            color: #1d2b22;
+            font-size: clamp(2.3rem, 5vw, 4.35rem);
+            font-weight: 760;
+            letter-spacing: -0.065em;
+            line-height: 1.02;
+        }
+        .error-copy__message {
+            max-width: 39rem;
+            margin: 1.15rem 0 0;
+            color: #64736a;
+            font-size: clamp(1rem, 1.6vw, 1.12rem);
+            line-height: 1.75;
+        }
+        .error-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.75rem;
+            margin-top: 1.7rem;
+        }
+        .error-button {
+            display: inline-flex;
+            min-height: 2.9rem;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.7rem 1rem;
+            border: 1px solid transparent;
+            border-radius: 0.85rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+        }
+        .error-button:hover { transform: translateY(-2px); }
+        .error-button:focus-visible,
+        .error-brand:focus-visible,
+        .error-diagnostics summary:focus-visible {
+            outline: 3px solid rgba(36, 120, 76, 0.4);
+            outline-offset: 3px;
+        }
+        .error-button--primary {
+            background: #24784c;
+            box-shadow: 0 8px 18px rgba(36, 120, 76, 0.18);
+            color: #fff;
+        }
+        .error-button--primary:hover { background: #1d6840; box-shadow: 0 11px 22px rgba(36, 120, 76, 0.23); }
+        .error-button--secondary {
+            border-color: #e0e8e2;
+            background: #fff;
+            color: #44554a;
+        }
+        .error-button--secondary:hover { background: #f5f8f5; }
+        .error-button svg { width: 1rem; height: 1rem; }
+        .error-diagnostics {
+            max-width: 39rem;
+            margin-top: 1.65rem;
+            border: 1px solid #e6ece7;
+            border-radius: 0.9rem;
+            background: #f8faf8;
+        }
+        .error-diagnostics summary {
+            display: flex;
+            min-height: 2.9rem;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.65rem 0.85rem;
+            border-radius: inherit;
+            color: #405147;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 700;
+            list-style: none;
+        }
+        .error-diagnostics summary::-webkit-details-marker { display: none; }
+        .error-diagnostics summary::after {
+            width: 0.5rem;
+            height: 0.5rem;
+            transform: rotate(45deg);
+            border-right: 1.5px solid currentColor;
+            border-bottom: 1.5px solid currentColor;
+            content: "";
+            transition: transform 0.18s ease;
+        }
+        .error-diagnostics[open] summary::after { transform: rotate(225deg); }
+        .error-diagnostics__body { padding: 0 0.85rem 0.8rem; }
+        .error-diagnostics dl { display: grid; gap: 0.45rem; margin: 0; }
+        .error-diagnostics dl > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.75rem; }
+        .error-diagnostics dt { color: #758279; font-size: 0.76rem; }
+        .error-diagnostics dd {
+            min-width: 0;
+            margin: 0;
+            color: #34443a;
+            font-size: 0.76rem;
+            font-weight: 650;
+            overflow-wrap: anywhere;
+        }
+        .error-diagnostics code {
+            font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+            font-size: 0.74rem;
+        }
+        .error-diagnostics__note {
+            margin: 0.75rem 0 0;
+            color: #758279;
+            font-size: 0.74rem;
+            line-height: 1.55;
+        }
+        .error-art {
+            display: grid;
+            min-width: 0;
+            min-height: 340px;
+            place-items: center;
+            perspective: 1000px;
+        }
+        .error-art__scene {
+            position: relative;
+            width: min(100%, 390px);
+            height: 320px;
+            transform-style: preserve-3d;
+        }
+        .error-art__glow {
+            position: absolute;
+            inset: 12% 9%;
+            border-radius: 50%;
+            background: radial-gradient(ellipse, var(--error-soft), transparent 70%);
+            filter: blur(5px);
+        }
+        .error-art__orbit {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 86%;
+            height: 48%;
+            transform: translate(-50%, -50%) rotateX(68deg) rotateZ(-17deg);
+            border: 1px solid rgba(36, 120, 76, 0.2);
+            border-radius: 50%;
+            animation: error-orbit 18s linear infinite;
+        }
+        .error-page--500 .error-art__orbit { border-color: rgba(189, 100, 43, 0.23); }
+        .error-art__orbit::after {
+            position: absolute;
+            top: 12%;
+            right: 12%;
+            width: 0.65rem;
+            height: 0.65rem;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            background: var(--error-accent);
+            box-shadow: 0 2px 9px rgba(35, 51, 42, 0.18);
+            content: "";
+        }
+        .error-art__card {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 220px;
+            height: 224px;
+            border: 1px solid rgba(35, 51, 42, 0.09);
+            border-radius: 1.5rem;
+            background: linear-gradient(155deg, #fff, #f7faf7);
+        }
+        .error-art__card--back {
+            transform: translate3d(-43%, -43%, -48px) rotateY(19deg) rotateZ(-10deg);
+            background: linear-gradient(145deg, #e8f3ec, #dcebe1);
+            box-shadow: 0 18px 35px rgba(39, 82, 54, 0.1);
+        }
+        .error-page--500 .error-art__card--back { background: linear-gradient(145deg, #fff0e4, #f7dfcb); }
+        .error-art__card--front {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            transform: translate3d(-53%, -56%, 10px) rotateX(8deg) rotateY(-12deg);
+            box-shadow: 0 30px 60px rgba(39, 69, 49, 0.17), 0 6px 15px rgba(39, 69, 49, 0.07);
+            animation: error-card-float 6s ease-in-out infinite;
+            backface-visibility: hidden;
+        }
+        .error-art__symbol {
+            display: grid;
+            width: 3.1rem;
+            height: 3.1rem;
+            place-items: center;
+            margin-bottom: 0.25rem;
+            border-radius: 1rem;
+            background: var(--error-soft);
+            color: var(--error-accent);
+        }
+        .error-art__symbol svg { width: 1.55rem; height: 1.55rem; }
+        .error-art__code {
+            color: #23332a;
+            font-size: 3.7rem;
+            font-weight: 800;
+            letter-spacing: -0.09em;
+            line-height: 1;
+        }
+        .error-art__label {
+            color: #77847a;
+            font-size: 0.7rem;
+            font-weight: 750;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+        }
+        .error-art__chip {
+            position: absolute;
+            right: 3%;
+            bottom: 12%;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.65rem 0.8rem;
+            transform: translateZ(50px) rotateY(-8deg);
+            border: 1px solid rgba(35, 51, 42, 0.08);
+            border-radius: 0.8rem;
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 10px 24px rgba(39, 69, 49, 0.1);
+            color: #405147;
+            font-size: 0.68rem;
+            font-weight: 750;
+            letter-spacing: 0.04em;
+            animation: error-chip-float 5s ease-in-out infinite;
+        }
+        .error-art__chip::before {
+            width: 0.42rem;
+            height: 0.42rem;
+            border-radius: 50%;
+            background: var(--error-accent);
+            content: "";
+        }
+        .error-footer {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 0.5rem 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid #edf1ed;
+            color: #8a968e;
+            font-size: 0.72rem;
+        }
+        @keyframes error-card-float {
+            0%, 100% { transform: translate3d(-53%, -56%, 10px) rotateX(8deg) rotateY(-12deg); }
+            50% { transform: translate3d(-53%, calc(-56% - 10px), 20px) rotateX(4deg) rotateY(-5deg); }
+        }
+        @keyframes error-chip-float {
+            0%, 100% { transform: translate3d(0, 0, 50px) rotateY(-8deg); }
+            50% { transform: translate3d(0, -7px, 58px) rotateY(-4deg); }
+        }
+        @keyframes error-orbit {
+            from { rotate: 0deg; }
+            to { rotate: 360deg; }
+        }
+        @media (max-width: 760px) {
+            .error-page { align-items: start; padding: 1rem; }
+            .error-shell { padding: clamp(1rem, 5vw, 1.6rem); border-radius: 1.4rem; }
+            .error-layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0.5rem 0 1rem; }
+            .error-art { grid-row: 1; min-height: 230px; }
+            .error-art__scene { transform: scale(0.78); }
+            .error-copy { grid-row: 2; }
+            .error-copy h1 { max-width: 15ch; font-size: clamp(2.25rem, 10vw, 3.4rem); }
+            .error-footer { margin-top: 0.35rem; }
+        }
+        @media (max-width: 420px) {
+            .error-page { padding: 0.65rem; }
+            .error-shell { padding: 1rem; }
+            .error-art { min-height: 205px; }
+            .error-art__scene { transform: scale(0.67); }
+            .error-actions { align-items: stretch; flex-direction: column; }
+            .error-button { width: 100%; }
+            .error-diagnostics dl > div { grid-template-columns: 6rem minmax(0, 1fr); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <main class="error-page {% block variant_class %}error-page--404{% endblock %}">
+        <div class="error-shell">
+            <a class="error-brand" href="/" aria-label="Clario home">
+                <span class="error-brand__mark" aria-hidden="true">C</span>
+                <span class="error-brand__name">Clario<small>BUSINESS SUITE</small></span>
+            </a>
+
+            <div class="error-layout">
+                <section class="error-copy" aria-labelledby="error-heading">
+                    <p class="error-eyebrow">{% block eyebrow %}Page not found{% endblock %}</p>
+                    <h1 id="error-heading">{% block heading %}We couldn't find that page{% endblock %}</h1>
+                    <p class="error-copy__message">{% block message %}The page may have moved, or the address may be incorrect.{% endblock %}</p>
+
+                    <div class="error-actions">
+                        <a class="error-button error-button--primary" href="/dashboard/">
+                            {% block primary_action %}Go to dashboard{% endblock %}
+                            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <path d="M4 10h11M10 5l5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                        <a class="error-button error-button--secondary" href="/">Return to home</a>
+                    </div>
+
+                    <details class="error-diagnostics">
+                        <summary>Technical details</summary>
+                        <div class="error-diagnostics__body">
+                            <dl>
+                                <div><dt>HTTP status</dt><dd><code>{% block status %}404 Not Found{% endblock %}</code></dd></div>
+                                <div><dt>Requested path</dt><dd><code>{% block diagnostic_path %}Not available{% endblock %}</code></dd></div>
+                            </dl>
+                            <p class="error-diagnostics__note">{% block technical_note %}Check the address or update any saved link pointing here.{% endblock %}</p>
+                        </div>
+                    </details>
+                </section>
+
+                <div class="error-art" aria-hidden="true">
+                    <div class="error-art__scene">
+                        <div class="error-art__glow"></div>
+                        <div class="error-art__orbit"></div>
+                        <div class="error-art__card error-art__card--back"></div>
+                        <div class="error-art__card error-art__card--front">
+                            <span class="error-art__symbol">
+                                <svg viewBox="0 0 24 24" fill="none">
+                                    <path d="M7.5 3.75h6.25l4.5 4.5v11.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5V4.25a.5.5 0 0 1 .25-.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                                    <path d="M13.5 4v4.5H18M9.5 12h5M9.5 15h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </span>
+                            <span class="error-art__code">{% block art_code %}404{% endblock %}</span>
+                            <span class="error-art__label">{% block art_label %}Page unavailable{% endblock %}</span>
+                        </div>
+                        <span class="error-art__chip">CLARIO · STATUS</span>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="error-footer">
+                <span>Clario Business Suite</span>
+                <span>Need help? Share the status code with your administrator.</span>
+            </footer>
+        </div>
+    </main>
+</body>
+</html>

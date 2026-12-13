@@ -3,14 +3,14 @@ from typing import TYPE_CHECKING, cast
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Count, F, Q, Sum
 from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from apps.finance.models import Budget, Expense
 from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
-from apps.inventory.models import Product, Purchase
+from apps.inventory.models import Product, Purchase, PurchaseItem
 from utils.decorators import check_subscription
 
 if TYPE_CHECKING:
@@ -21,13 +21,19 @@ if TYPE_CHECKING:
 @permission_required("inventory.view_product", raise_exception=True)
 def inventory_list_view(request) -> HttpResponse:
     products = Product.objects.filter(store=request.user.store)
-    low_stock_count = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).count()
+    product_counts = products.aggregate(
+        total=Count("pk"),
+        low_stock=Count("pk", filter=Q(stock_quantity__lte=F("reorder_level"))),
+        out_of_stock=Count("pk", filter=Q(stock_quantity=0)),
+    )
     template_name = "inventory/list.html"
     context = {
         "section": "inventory",
         "subsection": "product",
         "products": products,
-        "low_stock_count": low_stock_count,
+        "total_product_count": product_counts["total"],
+        "low_stock_count": product_counts["low_stock"],
+        "out_of_stock_count": product_counts["out_of_stock"],
     }
     return render(request, template_name, context)
 
@@ -100,7 +106,9 @@ def add_purchase_view(request) -> HttpResponse:
 
     if request.method == "POST":
         form = PurchaseForm(request.POST, has_advanced_finance=has_advanced_finance)
-        formset = PurchaseItemFormSet(request.POST)
+        if has_advanced_finance:
+            cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
+        formset = PurchaseItemFormSet(request.POST, form_kwargs={"store": request.user.store})
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
                 purchase = form.save(commit=False)
@@ -133,7 +141,7 @@ def add_purchase_view(request) -> HttpResponse:
                         budget=purchase.budget,
                         amount=total_cost,
                         expense_date=timezone.now().date(),
-                        category=Expense.Category.SUPPLIES,
+                        category=Expense.Category.INVENTORY,
                         description=f"Purchase #{purchase.pk} - {purchase.supplier_name}",
                     )
 
@@ -145,19 +153,34 @@ def add_purchase_view(request) -> HttpResponse:
         form = PurchaseForm(has_advanced_finance=has_advanced_finance)
         if has_advanced_finance:
             cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
-        formset = PurchaseItemFormSet()
+        formset = PurchaseItemFormSet(form_kwargs={"store": request.user.store})
 
     template_name = "inventory/add_purchase.html"
-    context = {"section": "inventory", "subsection": "purchases", "form": form, "formset": formset}
+    context = {
+        "section": "inventory",
+        "subsection": "purchases",
+        "form": form,
+        "formset": formset,
+        "has_products": Product.objects.filter(store=request.user.store).exists(),
+        "has_advanced_finance": has_advanced_finance,
+    }
     return render(request, template_name, context)
 
 
 @login_required
 @permission_required("inventory.view_purchase", raise_exception=True)
 def purchase_list_view(request) -> HttpResponse:
-    purchases = Purchase.objects.filter(store=request.user.store).order_by("-created_at")
+    store_purchases = Purchase.objects.filter(store=request.user.store)
+    purchases = store_purchases.annotate(item_count=Count("items", distinct=True)).order_by("-created_at")
+    summary = store_purchases.aggregate(purchase_count=Count("pk"), total_purchase_value=Sum("total_cost"))
     template_name = "inventory/list_purchases.html"
-    context = {"section": "inventory", "subsection": "purchases", "purchases": purchases}
+    context = {
+        "section": "inventory",
+        "subsection": "purchases",
+        "purchases": purchases,
+        "purchase_count": summary["purchase_count"],
+        "total_purchase_value": summary["total_purchase_value"] or 0,
+    }
     return render(request, template_name, context)
 
 
@@ -165,15 +188,26 @@ def purchase_list_view(request) -> HttpResponse:
 @permission_required("inventory.view_purchase", raise_exception=True)
 def purchase_detail_view(request, pk: int) -> HttpResponse:
     purchase = get_object_or_404(Purchase, pk=pk, store=request.user.store)
+    items = PurchaseItem.objects.filter(purchase=purchase).select_related("product")
+    item_summary = items.aggregate(item_count=Count("pk"), total_units=Sum("quantity"))
     template_name = "inventory/purchase_detail.html"
-    context = {"section": "inventory", "subsection": "purchases", "purchase": purchase}
+    context = {
+        "section": "inventory",
+        "subsection": "purchases",
+        "purchase": purchase,
+        "items": items,
+        "item_count": item_summary["item_count"],
+        "total_units": item_summary["total_units"] or 0,
+    }
     return render(request, template_name, context)
 
 
 @login_required
 @permission_required("inventory.view_product", raise_exception=True)
 def low_stock_list_view(request) -> HttpResponse:
-    products = Product.objects.filter(store=request.user.store, stock_quantity__lte=F("reorder_level")).order_by("stock_quantity")
+    store = request.user.store
+    store_products = Product.objects.filter(store=store)
+    products = store_products.filter(stock_quantity__lte=F("reorder_level")).order_by("stock_quantity")
     low_stock_count = products.count()
     out_of_stock_count = products.filter(stock_quantity=0).count()
     template_name = "inventory/list.html"
@@ -184,5 +218,6 @@ def low_stock_list_view(request) -> HttpResponse:
         "is_low_stock": True,
         "low_stock_count": low_stock_count,
         "out_of_stock_count": out_of_stock_count,
+        "total_product_count": store_products.count(),
     }
     return render(request, template_name, context)

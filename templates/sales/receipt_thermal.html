@@ -1,23 +1,100 @@
-<style>
-    body { width: 58mm; font-size: 10pt; font-family: monospace; }
-    table { width: 100%; border-collapse: collapse; }
-    .total { border-top: 1px dashed black; font-weight: bold; padding-top: 5px; }
-</style>
-<div style="text-align: center;">
-    <h3>{{ store.name }}</h3>
-    <p>{{ store.address }}</p>
-    <hr>
-    <h3>RECEIPT</h3>
-    <p>Receipt #{{ sale.id }}<br>
-    Date: {{ sale.created_at|date:"Y-m-d H:i" }}</p>
-</div>
-<table>
-    {% for item in sale.items.all %}
-    <tr><td>{{ item.product.name }} x {{ item.quantity }}</td><td style="text-align:right">{{ item.subtotal }}</td></tr>
-    {% endfor %}
-    <tr class="total"><td>Total Paid</td><td style="text-align:right">{{ sale.paid_amount }}</td></tr>
-</table>
-<div style="text-align: center;">
-    <p>Payment Method: {{ sale.get_payment_method_display }}</p>
-    <p>Thank you for your purchase!</p>
-</div>
+{% load humanize %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Receipt #{{ sale.pk }}</title>
+    <style>
+        @page { size: A4; margin: 14mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; color: #202a25; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8pt; line-height: 1.4; }
+        .receipt { width: 58mm; max-width: 100%; margin: 0 auto; padding: 3mm; border: 1px solid #dfe5e0; }
+        .receipt-header { padding-bottom: 3mm; border-bottom: 1px dashed #7b887e; text-align: center; }
+        .store-name { margin: 0; color: #202a25; font-family: Arial, Helvetica, sans-serif; font-size: 12pt; font-weight: 700; overflow-wrap: anywhere; }
+        .store-contact { margin: 1mm 0 0; color: #56635a; font-size: 7pt; overflow-wrap: anywhere; }
+        .document-title { margin: 3mm 0 1mm; color: #202a25; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; font-weight: 700; letter-spacing: 0.08em; }
+        .receipt-meta { display: grid; gap: 0.5mm; color: #46534a; font-size: 7pt; }
+        .customer { padding: 2.5mm 0; border-bottom: 1px dashed #7b887e; }
+        .customer-label { margin: 0; color: #68756c; font-size: 6.5pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+        .customer-name { margin: 0.5mm 0 0; color: #202a25; font-size: 8pt; font-weight: 700; overflow-wrap: anywhere; }
+        .customer-contact { margin: 0.5mm 0 0; color: #56635a; font-size: 7pt; overflow-wrap: anywhere; }
+        .item-list { padding: 1mm 0; border-bottom: 1px dashed #7b887e; }
+        .item { padding: 1.5mm 0; border-bottom: 1px dotted #d5dcd6; }
+        .item:last-child { border-bottom: 0; }
+        .item-name { color: #202a25; font-size: 7.5pt; font-weight: 700; overflow-wrap: anywhere; }
+        .item-detail { display: flex; justify-content: space-between; gap: 2mm; margin-top: 0.4mm; color: #56635a; font-size: 7pt; }
+        .item-detail span:last-child { color: #202a25; font-weight: 700; white-space: nowrap; }
+        .totals { display: grid; gap: 1mm; padding: 2.5mm 0; border-bottom: 1px dashed #7b887e; }
+        .total-row { display: flex; justify-content: space-between; gap: 2mm; color: #56635a; font-size: 7.5pt; }
+        .total-row strong { color: #202a25; font-weight: 700; text-align: right; white-space: nowrap; }
+        .total-row--grand { padding-top: 1.5mm; border-top: 1px solid #aeb8b0; color: #202a25; font-size: 8.5pt; font-weight: 700; }
+        .total-row--grand strong { font-size: 9pt; }
+        .receipt-footer { padding-top: 2.5mm; color: #46534a; font-size: 7pt; text-align: center; }
+        .receipt-footer p { margin: 0.5mm 0 0; }
+        @media print {
+            .receipt { border: 0; }
+            .receipt-header,
+            .customer,
+            .item,
+            .totals { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <main class="receipt">
+        <header class="receipt-header">
+            <h1 class="store-name">{{ store.name }}</h1>
+            {% if store.address %}<p class="store-contact">{{ store.address }}</p>{% endif %}
+            {% if store.phone %}<p class="store-contact">{{ store.phone }}</p>{% endif %}
+            <p class="document-title">{% if sale.balance_due > 0 %}PAYMENT INVOICE{% else %}SALES RECEIPT{% endif %}</p>
+            <div class="receipt-meta">
+                <span>Sale #{{ sale.pk }}</span>
+                <span>{{ sale.created_at|date:"M j, Y, g:i A" }}</span>
+                <span>{{ sale.get_status_display }}</span>
+            </div>
+        </header>
+
+        <section class="customer">
+            <p class="customer-label">Customer</p>
+            <p class="customer-name">{{ sale.customer.name|default:"Walk-in customer" }}</p>
+            {% if sale.customer.phone %}<p class="customer-contact">{{ sale.customer.phone }}</p>{% endif %}
+        </section>
+
+        <section class="item-list" aria-label="Items sold">
+            {% for item in sale.items.all %}
+                <div class="item">
+                    <div class="item-name">{{ item.product.name }}</div>
+                    <div class="item-detail">
+                        <span>{{ item.quantity }} &times; GHS {{ item.unit_price|floatformat:2|intcomma }}</span>
+                        <span>GHS {{ item.subtotal|floatformat:2|intcomma }}</span>
+                    </div>
+                </div>
+            {% endfor %}
+        </section>
+
+        <section class="totals" aria-label="Payment totals">
+            <div class="total-row total-row--grand">
+                <span>Sale total</span>
+                <strong>GHS {{ sale.total_amount|floatformat:2|intcomma }}</strong>
+            </div>
+            <div class="total-row">
+                <span>Paid</span>
+                <strong>GHS {{ sale.paid_amount|floatformat:2|intcomma }}</strong>
+            </div>
+            <div class="total-row">
+                <span>Balance due</span>
+                <strong>GHS {{ sale.balance_due|floatformat:2|intcomma }}</strong>
+            </div>
+            <div class="total-row">
+                <span>Payment</span>
+                <strong>{{ sale.get_payment_method_display }}</strong>
+            </div>
+        </section>
+
+        <footer class="receipt-footer">
+            <p>Served by {{ sale.cashier.get_full_name|default:sale.cashier.email|default:"Store team" }}</p>
+            <p>Thank you for your business.</p>
+        </footer>
+    </main>
+</body>
+</html>

@@ -2,120 +2,212 @@
 {% load static %}
 {% block title %}{% if is_low_stock %}Low Stock Alerts{% else %}Inventory{% endif %}{% endblock %}
 
+{% block styles %}
+<link rel="stylesheet" href="{% static 'core/css/inventory.css' %}">
+{% if is_low_stock %}
+<link rel="stylesheet" href="{% static 'core/css/low_stock.css' %}">
+{% endif %}
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
+<div class="container-xxl flex-grow-1 container-p-y{% if is_low_stock %} low-stock-page{% else %} inventory-page{% endif %}">
 
     {% if is_low_stock %}
-    <!-- Low Stock Alert Banner & Stats Header -->
-    <div class="card border-warning mb-4" style="border-left: 5px solid #ffab00 !important;">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                        <span class="badge bg-label-danger p-2"><i class="bx bx-error-circle fs-4"></i></span>
-                        <h4 class="mb-0 text-danger fw-bold">Critical Stock & Replenishment Alert</h4>
-                    </div>
-                    <p class="text-muted mb-0">The items below have hit or fallen below their configured reorder limit. Place a purchase order to avoid business disruption.</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'inventory:list' %}" class="btn btn-outline-secondary">
-                        <i class="bx bx-arrow-back me-1"></i> View All Products
-                    </a>
-                    {% if perms.inventory.add_purchase %}
-                    <a href="{% url 'inventory:add_purchase' %}" class="btn btn-primary">
-                        <i class="bx bx-cart-add me-1"></i> New Purchase Order
-                    </a>
-                    {% endif %}
-                </div>
-            </div>
+    <header class="low-stock-heading">
+        <div>
+            <p class="low-stock-eyebrow">INVENTORY HEALTH</p>
+            <h1>Low stock</h1>
+            <p class="low-stock-intro">Keep products available by reviewing items at or below their reorder point.</p>
+        </div>
+        <div class="low-stock-heading-actions">
+            <a href="{% url 'inventory:list' %}" class="btn btn-outline-secondary">
+                <i class="bx bx-package me-1" aria-hidden="true"></i> View all products
+            </a>
+            {% if low_stock_count and perms.inventory.add_purchase %}
+            <a href="{% url 'inventory:add_purchase' %}" class="btn btn-primary">
+                <i class="bx bx-cart-add me-1" aria-hidden="true"></i> New purchase order
+            </a>
+            {% endif %}
+        </div>
+    </header>
 
-            <!-- Mini stats row -->
-            <div class="row mt-4 pt-2 border-top">
-                <div class="col-sm-6 col-md-3 mb-2">
-                    <div class="d-flex align-items-center">
-                        <div class="avatar avatar-sm bg-label-warning me-2">
-                            <i class="bx bx-time-five"></i>
-                        </div>
-                        <div>
-                            <small class="text-muted d-block">Low Stock Items</small>
-                            <h5 class="mb-0 fw-bold">{{ low_stock_count }}</h5>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-sm-6 col-md-3 mb-2">
-                    <div class="d-flex align-items-center">
-                        <div class="avatar avatar-sm bg-label-danger me-2">
-                            <i class="bx bx-x-circle"></i>
-                        </div>
-                        <div>
-                            <small class="text-muted d-block">Completely Out of Stock</small>
-                            <h5 class="mb-0 fw-bold text-danger">{{ out_of_stock_count }}</h5>
-                        </div>
-                    </div>
-                </div>
+    <section class="low-stock-overview" aria-label="Inventory stock summary">
+        {% if low_stock_count %}
+        <div class="low-stock-status low-stock-status--attention" role="{% if out_of_stock_count %}alert{% else %}status{% endif %}">
+            <span class="low-stock-status-icon">
+                <i class="bx {% if out_of_stock_count %}bx-error-circle{% else %}bx-time-five{% endif %}" aria-hidden="true"></i>
+            </span>
+            <div>
+                <p class="low-stock-eyebrow">{% if out_of_stock_count %}RESTOCK NEEDED{% else %}REORDER POINT REACHED{% endif %}</p>
+                <h2>
+                    {% if out_of_stock_count %}
+                        {{ out_of_stock_count }} product{{ out_of_stock_count|pluralize }} out of stock
+                    {% else %}
+                        {{ low_stock_count }} product{{ low_stock_count|pluralize }} {% if low_stock_count == 1 %}needs{% else %}need{% endif %} attention
+                    {% endif %}
+                </h2>
+                <p>Review the products below and record a purchase to update stock levels.</p>
             </div>
         </div>
-    </div>
-    {% else %}
-        {% if low_stock_count and low_stock_count > 0 %}
-        <!-- Passive Alert banner on regular Inventory page -->
-        <div class="alert alert-warning d-flex justify-content-between align-items-center mb-4" role="alert">
-            <div class="d-flex align-items-center">
-                <i class="bx bx-error-circle fs-4 me-2"></i>
-                <div>
-                    <strong>Attention:</strong> You have <strong>{{ low_stock_count }}</strong> item{{ low_stock_count|pluralize }} at or below the reorder threshold.
-                </div>
+        {% else %}
+        <div class="low-stock-status low-stock-status--clear" role="status">
+            <span class="low-stock-status-icon">
+                <i class="bx {% if total_product_count %}bx-check{% else %}bx-package{% endif %}" aria-hidden="true"></i>
+            </span>
+            <div>
+                <p class="low-stock-eyebrow">STOCK STATUS</p>
+                {% if total_product_count %}
+                <h2>You're all caught up</h2>
+                <p>{% if total_product_count == 1 %}Your only product is above its reorder point.{% else %}All {{ total_product_count }} products are above their reorder points.{% endif %}</p>
+                {% else %}
+                <h2>No products in inventory yet</h2>
+                <p>Add products to start tracking stock levels and reorder alerts.</p>
+                {% endif %}
             </div>
-            <a href="{% url 'inventory:list_low_stock' %}" class="btn btn-sm btn-danger">
-                <i class="bx bx-bell me-1"></i> Review Low Stock Items
-            </a>
         </div>
         {% endif %}
+
+        <div class="low-stock-stats">
+            <article class="low-stock-stat">
+                <span class="low-stock-stat-icon low-stock-stat-icon--warning"><i class="bx bx-time-five" aria-hidden="true"></i></span>
+                <span class="low-stock-stat-label">Low stock</span>
+                <strong>{{ low_stock_count }}</strong>
+                <span class="low-stock-stat-caption">At or below reorder point</span>
+            </article>
+            <article class="low-stock-stat">
+                <span class="low-stock-stat-icon low-stock-stat-icon--danger"><i class="bx bx-error-circle" aria-hidden="true"></i></span>
+                <span class="low-stock-stat-label">Out of stock</span>
+                <strong>{{ out_of_stock_count }}</strong>
+                <span class="low-stock-stat-caption">Currently at zero units</span>
+            </article>
+        </div>
+    </section>
+    {% else %}
+    <header class="inventory-heading">
+        <div>
+            <p class="inventory-eyebrow">PRODUCT MANAGEMENT</p>
+            <h1>Inventory</h1>
+            <p class="inventory-intro">Manage your catalog, keep quantities accurate, and catch restock needs early.</p>
+        </div>
+        <div class="inventory-heading-actions">
+            {% if low_stock_count %}
+            <a href="{% url 'inventory:list_low_stock' %}" class="btn btn-outline-warning">
+                <i class="bx bx-error-circle me-1" aria-hidden="true"></i>
+                Review low stock <span class="inventory-action-count">{{ low_stock_count }}</span>
+            </a>
+            {% endif %}
+            {% if perms.inventory.add_product and total_product_count %}
+            <a href="{% url 'inventory:add' %}" class="btn btn-primary">
+                <i class="bx bx-plus me-1" aria-hidden="true"></i> Add product
+            </a>
+            {% endif %}
+        </div>
+    </header>
+
+    <section class="inventory-summary" aria-label="Inventory summary">
+        <article class="inventory-summary-card">
+            <span class="inventory-summary-icon inventory-summary-icon--products"><i class="bx bx-package" aria-hidden="true"></i></span>
+            <span class="inventory-summary-label">Products</span>
+            <strong>{{ total_product_count }}</strong>
+            <span class="inventory-summary-caption">In your catalog</span>
+        </article>
+        <a href="{% url 'inventory:list_low_stock' %}" class="inventory-summary-link" aria-label="View low-stock items: {{ low_stock_count }} at or below their reorder point">
+            <article class="inventory-summary-card">
+                <span class="inventory-summary-icon inventory-summary-icon--low"><i class="bx bx-time-five" aria-hidden="true"></i></span>
+                <span class="inventory-summary-label">Low stock</span>
+                <strong>{{ low_stock_count }}</strong>
+                <span class="inventory-summary-caption">At or below reorder point</span>
+            </article>
+        </a>
+        <a href="{% url 'inventory:list_low_stock' %}" class="inventory-summary-link" aria-label="View out-of-stock items: {{ out_of_stock_count }} currently at zero units">
+            <article class="inventory-summary-card">
+                <span class="inventory-summary-icon inventory-summary-icon--out"><i class="bx bx-error-circle" aria-hidden="true"></i></span>
+                <span class="inventory-summary-label">Out of stock</span>
+                <strong>{{ out_of_stock_count }}</strong>
+                <span class="inventory-summary-caption">Zero units on hand</span>
+            </article>
+        </a>
+    </section>
     {% endif %}
 
     <!-- Inventory Table Card -->
-    <div class="card">
+    <div class="card inventory-table-card{% if is_low_stock %} low-stock-table-card{% endif %}">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
                 <h5 class="card-title mb-0">
                     {% if is_low_stock %}
-                        <span class="text-danger"><i class="bx bx-bell me-1"></i>Low Stock Products</span>
+                        <span>{% if low_stock_count %}Products to review{% else %}Products to monitor{% endif %}</span>
                     {% else %}
-                        Product Inventory
+                        Product catalog
                     {% endif %}
                 </h5>
-                <small class="text-muted">Showing {{ products|length }} product{{ products|length|pluralize }}</small>
+                <small class="text-muted">
+                    {% if is_low_stock %}
+                        {{ products|length }} product{{ products|length|pluralize }} to review
+                    {% else %}
+                        {{ total_product_count }} product{{ total_product_count|pluralize }} in your catalog
+                    {% endif %}
+                </small>
             </div>
             <div class="d-flex gap-2">
-                {% if not is_low_stock and low_stock_count > 0 %}
-                <a href="{% url 'inventory:list_low_stock' %}" class="btn btn-outline-danger">
-                    <i class="bx bx-error-circle me-1"></i> Low Stock ({{ low_stock_count }})
-                </a>
-                {% endif %}
-                {% if perms.inventory.add_product %}
+                {% if is_low_stock and perms.inventory.add_product and total_product_count %}
                     <a href="{% url 'inventory:add' %}" class="btn btn-primary">
                         <i class="bx bx-plus me-1"></i> Add Product
                     </a>
                 {% endif %}
             </div>
         </div>
-        <div class="table-responsive p-4">
-            <table class="table table-hover align-middle display" id="productTable">
+        {% if not products %}
+        {% if is_low_stock %}
+        <div class="low-stock-empty-state">
+            <span class="low-stock-empty-icon"><i class="bx {% if total_product_count %}bx-check-circle{% else %}bx-package{% endif %}" aria-hidden="true"></i></span>
+            {% if total_product_count %}
+            <h2>No products need restocking</h2>
+            <p>Your inventory is above its reorder points. Products that need attention will appear here.</p>
+            <a href="{% url 'inventory:list' %}" class="btn btn-outline-primary">Review all products</a>
+            {% else %}
+            <h2>Start with your first product</h2>
+            <p>Add your products to monitor quantities and get timely reorder alerts.</p>
+            {% if perms.inventory.add_product %}
+            <a href="{% url 'inventory:add' %}" class="btn btn-primary">Add first product</a>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="inventory-empty-state">
+            <span class="inventory-empty-icon"><i class="bx bx-package" aria-hidden="true"></i></span>
+            <h2>No products added yet</h2>
+            <p>Add your products to build your catalog and start tracking stock levels and reorder points.</p>
+            {% if perms.inventory.add_product %}
+            <a href="{% url 'inventory:add' %}" class="btn btn-primary">
+                <i class="bx bx-plus me-1" aria-hidden="true"></i> Add first product
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="table-responsive inventory-table-wrap{% if is_low_stock %} low-stock-table-wrap{% endif %}">
+            {% if is_low_stock %}
+            <p class="low-stock-scroll-hint">Scroll horizontally to view all product details.</p>
+            {% else %}
+            <p class="inventory-scroll-hint">Scroll horizontally to view all product details.</p>
+            {% endif %}
+            <table class="table table-hover align-middle display inventory-product-table{% if is_low_stock %} low-stock-table{% endif %}" id="productTable">
                 <thead class="table-light">
                     <tr>
-                        <th>Product</th>
-                        <th>SKU</th>
-                        <th>Stock Status</th>
-                        <th>Quantity / Limit</th>
-                        <th>Cost Price</th>
-                        <th>Selling Price</th>
-                        <th class="text-center">Actions</th>
+                        <th scope="col">Product</th>
+                        <th scope="col">SKU</th>
+                        <th scope="col">Stock status</th>
+                        <th scope="col">Quantity / limit</th>
+                        <th scope="col">Cost price</th>
+                        <th scope="col">Selling price</th>
+                        <th scope="col" class="text-center">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for product in products %}
                     <tr {% if product.stock_quantity == 0 %}class="table-danger"{% elif product.stock_quantity <= product.reorder_level %}class="table-warning"{% endif %}>
-                        <td>
+                        <td data-label="Product">
                             <div class="d-flex flex-column">
                                 <span class="fw-bold text-heading">{{ product.name }}</span>
                                 {% if product.category %}
@@ -123,13 +215,13 @@
                                 {% endif %}
                             </div>
                         </td>
-                        <td>
+                        <td data-label="SKU">
                             <code>{{ product.sku }}</code>
                             {% if product.barcode %}
                                 <small class="d-block text-muted"><i class="bx bx-barcode me-1"></i>{{ product.barcode }}</small>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Stock status">
                             {% if product.stock_quantity == 0 %}
                                 <span class="badge bg-label-danger"><i class="bx bx-x-circle me-1"></i>Out of Stock</span>
                             {% elif product.stock_quantity <= product.reorder_level %}
@@ -138,7 +230,7 @@
                                 <span class="badge bg-label-success"><i class="bx bx-check-circle me-1"></i>In Stock</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Quantity / limit">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="fw-bold {% if product.stock_quantity == 0 %}text-danger{% elif product.stock_quantity <= product.reorder_level %}text-warning{% endif %}">
                                     {{ product.stock_quantity }}
@@ -146,18 +238,22 @@
                                 <span class="text-muted">/ {{ product.reorder_level }} min</span>
                             </div>
                         </td>
-                        <td>GH₵ {{ product.current_cost_price }}</td>
-                        <td>GH₵ {{ product.current_selling_price }}</td>
+                        <td data-label="Cost price">
+                            {% if is_low_stock %}GHS {{ product.current_cost_price|floatformat:2 }}{% else %}GH₵ {{ product.current_cost_price }}{% endif %}
+                        </td>
+                        <td data-label="Selling price">
+                            {% if is_low_stock %}GHS {{ product.current_selling_price|floatformat:2 }}{% else %}GH₵ {{ product.current_selling_price }}{% endif %}
+                        </td>
                         <td class="text-center">
                             <div class="d-flex justify-content-center align-items-center gap-2">
                                 {% if perms.inventory.add_purchase %}
-                                <a href="{% url 'inventory:add_purchase' %}" class="btn btn-sm btn-icon btn-label-primary" title="Restock this product">
-                                    <i class="bx bx-cart-add"></i>
+                                <a href="{% url 'inventory:add_purchase' %}" class="btn btn-sm btn-icon btn-label-primary" title="Open purchase form" aria-label="Open purchase form to select {{ product.name }}">
+                                    <i class="bx bx-cart-add" aria-hidden="true"></i>
                                 </a>
                                 {% endif %}
                                 {% if perms.inventory.change_product %}
-                                <a href="{% url 'inventory:edit' product.pk %}" class="btn btn-sm btn-icon btn-label-secondary" title="Edit product">
-                                    <i class="bx bx-edit-alt"></i>
+                                <a href="{% url 'inventory:edit' product.pk %}" class="btn btn-sm btn-icon btn-label-secondary" title="Edit product" aria-label="Edit {{ product.name }}">
+                                    <i class="bx bx-edit-alt" aria-hidden="true"></i>
                                 </a>
                                 {% endif %}
                             </div>
@@ -169,14 +265,17 @@
                 </tbody>
             </table>
         </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+{% if products %}
 <script>
     new DataTable("#productTable", {
         order: []
     });
 </script>
+{% endif %}
 {% endblock %}

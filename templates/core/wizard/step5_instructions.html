@@ -1,5 +1,7 @@
 {% extends "core/wizard/base_wizard.html" %}
 
+{% block title %}{% if setup_flow %}Finish setup | Clario Business Suite{% else %}Complete payment | Clario Business Suite{% endif %}{% endblock %}
+
 {% block extra_css %}
 <style>
     .payment-success {
@@ -161,23 +163,39 @@
 {% endblock %}
 
 {% block content %}
+{% if setup_flow %}
 <div class="wizard-progress" aria-label="Setup progress">
     <div class="step completed"><div class="step-circle">✓</div><div class="step-label">Store</div></div>
     <div class="step completed"><div class="step-circle">✓</div><div class="step-label">Profile</div></div>
     <div class="step completed"><div class="step-circle">✓</div><div class="step-label">Plan</div></div>
     <div class="step active" aria-current="step"><div class="step-circle">4</div><div class="step-label">Payment</div></div>
 </div>
+{% endif %}
 
 <div class="payment-success">
     <span class="payment-success-mark" aria-hidden="true">✓</span>
-    <h1>Account created</h1>
-    <p class="subtitle">Make the payment below to activate your selected plan.</p>
+    {% if payment.status == "manual_review" %}
+        <h1>Payment under review</h1>
+        <p class="subtitle">Your subscription will activate after the payment is approved.</p>
+    {% elif payment.status == "success" %}
+        <h1>Payment confirmed</h1>
+        <p class="subtitle">Your subscription is active.</p>
+    {% elif payment.status == "failed" %}
+        <h1>Payment not approved</h1>
+        <p class="subtitle">Choose a plan again or contact your administrator.</p>
+    {% elif setup_flow %}
+        <h1>Account created</h1>
+        <p class="subtitle">Make the payment below to activate your selected plan.</p>
+    {% else %}
+        <h1>Complete your payment</h1>
+        <p class="subtitle">Your subscription period begins only after payment is confirmed.</p>
+    {% endif %}
 </div>
 
 <section class="payment-summary" aria-labelledby="payment-summary-title">
     <div class="payment-summary-header">
         <h2 id="payment-summary-title">Payment summary</h2>
-        <span class="payment-pending">Payment pending</span>
+        <span class="payment-pending">{{ payment.get_status_display }}</span>
     </div>
     <div class="payment-summary-grid">
         <div class="payment-summary-item">
@@ -191,6 +209,7 @@
     </div>
 </section>
 
+{% if payment.status == "pending" %}
 {% if manual_payment_details %}
 <section class="payment-method" aria-labelledby="payment-method-title">
     <h2 id="payment-method-title">{{ manual_payment_details.method_name }}</h2>
@@ -231,7 +250,7 @@
     </div>
 
     <div class="actions payment-actions">
-        <a href="{% url 'core:dashboard' %}" class="btn-secondary">Skip for now</a>
+        <a href="{% url 'core:dashboard' %}" class="btn-secondary">{% if setup_flow %}Skip for now{% else %}Back to dashboard{% endif %}</a>
         <button type="submit" class="btn-primary">Submit proof</button>
     </div>
 </form>
@@ -242,6 +261,28 @@
 </div>
 <div class="actions payment-actions">
     <a href="{% url 'core:dashboard' %}" class="btn-secondary">Go to dashboard</a>
+</div>
+{% endif %}
+{% elif payment.status == "manual_review" %}
+<div class="payment-warning" role="status">
+    Proof of payment has been submitted and is awaiting review. Your subscription will activate after the payment is approved.
+</div>
+<div class="actions payment-actions">
+    <a href="{% url 'core:dashboard' %}" class="btn-secondary">Go to dashboard</a>
+</div>
+{% elif payment.status == "success" %}
+<div class="payment-summary">
+    <strong>Payment confirmed.</strong> Your subscription is active.
+</div>
+<div class="actions payment-actions">
+    <a href="{% url 'core:dashboard' %}" class="btn-primary">Go to dashboard</a>
+</div>
+{% else %}
+<div class="payment-warning" role="alert">
+    This payment was not approved. Please choose a plan again or contact your administrator.
+</div>
+<div class="actions payment-actions">
+    <a href="{% url 'billings:subscription' %}" class="btn-secondary">Manage subscription</a>
 </div>
 {% endif %}
 {% endblock %}

@@ -1,119 +1,172 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Users{% endblock %}
+{% load humanize %}
+{% block title %}Team Members{% endblock %}
 
 {% block content %}
-<!-- Content -->
+<style>
+    .team-page { max-width: 1240px; margin: 0 auto; }
+    .team-page__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.4rem; }
+    .team-page__header h1 { margin: 0 0 .4rem; color: #233044; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 700; }
+    .team-page__header p { margin: 0; color: #697586; }
+    .team-page__add { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; padding: 0 1rem; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+    .team-page__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .team-page__metric { padding: 1.05rem 1.2rem; border: 1px solid #e6eaf0; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .team-page__metric span { display: block; color: #778395; font-size: .82rem; }
+    .team-page__metric strong { display: block; margin-top: .3rem; color: #233044; font-size: 1.35rem; font-weight: 750; }
+    .team-page__self-note { margin: -.5rem 0 1rem; color: #8792a0; font-size: .8rem; }
+    .team-page__panel { overflow: hidden; border: 1px solid #e6eaf0; border-radius: 13px; background: #fff; box-shadow: 0 4px 16px rgba(27, 39, 55, .035); }
+    .team-page__panel-head { padding: 1.1rem 1.25rem; border-bottom: 1px solid #edf0f4; }
+    .team-page__panel-head h2 { margin: 0; color: #354357; font-size: 1rem; font-weight: 700; }
+    .team-page__table-wrap { padding: .5rem 1.1rem 1rem; }
+    #teamTable { margin: 0; vertical-align: middle; }
+    #teamTable thead th { padding: .9rem .75rem; border-bottom-color: #e7ebf1; color: #778395; font-size: .74rem; font-weight: 700; letter-spacing: .035em; text-transform: uppercase; }
+    #teamTable tbody td { padding: .85rem .75rem; border-bottom-color: #edf0f4; color: #526174; }
+    #teamTable tbody tr:last-child td { border-bottom: 0; }
+    .team-member { display: flex; align-items: center; gap: .7rem; min-width: 190px; }
+    .team-member__avatar { flex: 0 0 38px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: #edf4ee; color: #326343; font-size: .88rem; font-weight: 700; }
+    .team-member__name { display: inline-block; color: #354357; font-weight: 700; text-decoration: none; }
+    .team-member__name:hover { color: #247342; text-decoration: underline; }
+    .team-member__email { display: block; margin-top: .12rem; color: #8792a0; font-size: .78rem; }
+    .team-role { display: inline-block; padding: .28rem .55rem; border-radius: 6px; background: #f1f4f8; color: #526174; font-size: .78rem; font-weight: 600; }
+    .team-status { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+    .team-status::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+    .team-status--active { color: #28834f; }
+    .team-status--inactive { color: #9a6b22; }
+    .team-last-login { white-space: nowrap; }
+    .team-last-login small { display: block; margin-top: .15rem; color: #8792a0; }
+    .team-row-actions { display: flex; align-items: center; gap: .45rem; }
+    .team-view-link { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 .65rem; border: 1px solid #dce2e9; border-radius: 7px; color: #40536b; font-size: .8rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .team-view-link:hover { border-color: #9cabc0; background: #f7f9fc; color: #233044; }
+    .team-actions-menu .dropdown-toggle { width: 34px; height: 34px; border: 1px solid #e4e8ee; border-radius: 7px; color: #526174; }
+    .team-actions-menu .dropdown-menu { min-width: 190px; padding: .35rem; border-color: #e6eaf0; box-shadow: 0 10px 24px rgba(25, 38, 55, .12); }
+    .team-actions-menu .dropdown-item { display: flex; align-items: center; gap: .5rem; padding: .55rem .65rem; border-radius: 6px; color: #526174; font-size: .84rem; }
+    .team-actions-menu .dropdown-item:hover { background: #f4f7fa; color: #233044; }
+    .team-actions-menu .dropdown-item--danger { color: #a63c3c; }
+    .team-actions-menu form { margin: 0; }
+    .team-page__empty { padding: 3rem 1.25rem; text-align: center; }
+    .team-page__empty-icon { width: 50px; height: 50px; display: grid; place-items: center; margin: 0 auto .9rem; border-radius: 15px; background: #eef4ef; color: #326343; font-size: 1.2rem; }
+    .team-page__empty h3 { margin: 0 0 .4rem; color: #354357; font-size: 1.05rem; font-weight: 700; }
+    .team-page__empty p { max-width: 460px; margin: 0 auto 1rem; color: #778395; }
+    .team-page__empty .btn { border-radius: 8px; font-weight: 600; }
+    .team-page .dt-container .dt-search, .team-page .dt-container .dt-length { margin: .5rem 0 1rem; }
+    .team-page .dt-container .dt-input { min-height: 38px; border: 1px solid #dce2e9; border-radius: 7px; padding: .4rem .65rem; }
+    .team-page .dt-container .dt-paging { padding-top: .75rem; }
+    @media (max-width: 840px) { .team-page__metrics { gap: .65rem; } .team-page__metric { padding: .9rem; } }
+    @media (max-width: 640px) {
+        .team-page__header { display: block; }
+        .team-page__add { margin-top: .9rem; }
+        .team-page__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+        .team-page__metric { padding: .75rem .6rem; }
+        .team-page__metric span { font-size: .7rem; }
+        .team-page__metric strong { font-size: 1.1rem; }
+        .team-page__self-note { margin: -.25rem 0 .8rem; font-size: .75rem; }
+        .team-page__panel-head { padding: 1rem; }
+        .team-page__table-wrap { padding: .65rem; }
+        #teamTable thead { display: none; }
+        #teamTable, #teamTable tbody, #teamTable tr, #teamTable td { display: block; width: 100%; }
+        #teamTable tbody tr { margin-bottom: .75rem; padding: .55rem .75rem; border: 1px solid #e7ebf1; border-radius: 10px; }
+        #teamTable tbody tr:last-child { margin-bottom: 0; }
+        #teamTable tbody td { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid #f0f2f5; text-align: right; }
+        #teamTable tbody td:first-child { justify-content: flex-start; }
+        #teamTable tbody td:last-child { border-bottom: 0; }
+        #teamTable tbody td::before { content: attr(data-label); color: #8792a0; font-size: .72rem; font-weight: 600; text-align: left; }
+        #teamTable tbody td:first-child::before { display: none; }
+        .team-member { min-width: 0; text-align: left; }
+        .team-row-actions { margin-left: auto; }
+    }
+</style>
+
 <div class="container-xxl flex-grow-1 container-p-y">
+    <div class="team-page">
+        <header class="team-page__header">
+            <div>
+                <h1>Team members</h1>
+                <p>Manage staff access and keep your team's account details up to date.</p>
+            </div>
+            {% if perms.users.add_customuser %}
+                <a href="{% url 'users:add_user' %}" class="btn btn-primary team-page__add">+ Add team member</a>
+            {% endif %}
+        </header>
 
-  <div class="card">
-    <div class="table-responsive text-nowrap" style="padding: 0.782rem 1.25rem">
-      <div class="row card-header flex-column flex-md-row pb-0">
-          <div class="d-md-flex justify-content-between align-items-center dt-layout-start col-md-auto me-auto mt-0">
-              <h5 class="card-title mb-0 text-md-start text-center">All Users</h5>
-          </div>
-          {% if perms.users.add_customuser %}
-          <div class="d-md-flex justify-content-between align-items-center dt-layout-end col-md-auto ms-auto mt-0">
-              <div class="dt-buttons btn-group flex-wrap mb-0">
-                  <a class="btn create-new btn-primary" tabindex="0" aria-controls="DataTables_Table_0" href="{% url 'users:add_user' %}">
-                      <span>
-                          <span class="d-flex align-items-center gap-2">
-                              <i class="icon-base bx bx-plus icon-sm"></i> 
-                              <span class="d-none d-sm-inline-block">Add New User</span>
-                          </span>
-                      </span>
-                  </a>
-              </div>
-          </div>
-          {% endif %}
-      </div>
-      <table class="table display" id="class">
-        <thead>
-          <tr>
-            <th>Full Name</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Phone</th>
-            <th>Last Login</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody class="table-border-bottom-0">
-          {% for user in users %}
-          <tr>
-            <td>
-              <i
-                class="icon-base bx bx-bxs-folder icon-md text-danger me-4"
-              ></i>
-              <span>{{user.get_full_name}}</span>
-            </td>
-            <td>{{user.email}}</td>
-            <td>{{user.role | lower}}</td>
-            <td>
-                {% if user.is_active %}
-                <span class="badge badge-success">Active</span>
-                {% else %}
-                <span class="badge badge-warning">Not Active</span>
-                {% endif %}
-            </td>
-            <td>{{user.phone_number | default:"N/A"}}</td>
-            <th>{{user.last_login}}</th>
-            <td>
-              <div class="dropdown">
-                <button
-                  type="button"
-                  class="btn p-0 dropdown-toggle hide-arrow"
-                  data-bs-toggle="dropdown"
-                >
-                  <i class="icon-base bx bx-dots-vertical-rounded"></i>
-                </button>
-                <div class="dropdown-menu">
-                  {% if  perms.users.change_customuser  %}
-                    <a class="dropdown-item" href="{% url 'users:edit_user' user.pk %}"
-                      ><i class="icon-base bx bx-edit-alt me-1"></i> Edit User</a
-                    >
-                  {% endif %}
+        <section class="team-page__metrics" aria-label="Team member summary">
+            <div class="team-page__metric"><span>Other team members</span><strong>{{ member_count|intcomma }}</strong></div>
+            <div class="team-page__metric"><span>Active</span><strong>{{ active_member_count|intcomma }}</strong></div>
+            <div class="team-page__metric"><span>Inactive</span><strong>{{ inactive_member_count|intcomma }}</strong></div>
+        </section>
+        <p class="team-page__self-note">Your own account is managed from Profile and is not included in this team list.</p>
 
-                  {% if perms.users.reset_password_customuser %}
-                    <form method="post" action="{% url 'users:reset_password' user.pk %}" class="d-inline">
-                        {% csrf_token %}
-                        <button type="submit" class="dropdown-item"><i class="icon-base bx bx-key me-1"></i> Reset Password</button>
-                    </form>
-                  {% endif %}
-
-                  {% if perms.users.toggle_activity_customuser %}
-                    <form method="post" action="{% url 'users:toggle_activity' user.pk %}" class="d-inline">
-                        {% csrf_token %}
-                        <button type="submit" class="dropdown-item">
-                            <i class="icon-base bx {% if user.is_active %}bx-block{% else %}bx-check{% endif %} me-1"></i> 
-                            {% if user.is_active %}Deactivate User{% else %}Activate User{% endif %}
-                        </button>
-                    </form>
-                  {% endif %}
-                  
-                  {% if  perms.users.delete_customuser %}
-                    <a class="dropdown-item" href="{% url 'users:delete_user' user.pk %}"
-                      ><i class="icon-base bx bx-trash me-1"></i> Remove User</a>
-                  {% endif %}
+        <section class="team-page__panel" aria-labelledby="team-table-heading">
+            <div class="team-page__panel-head"><h2 id="team-table-heading">People with access to this store</h2></div>
+            {% if users %}
+                <div class="team-page__table-wrap table-responsive">
+                    <table class="table" id="teamTable">
+                        <thead>
+                            <tr><th>Team member</th><th>Role</th><th>Status</th><th>Phone</th><th>Last sign-in</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                                <tr>
+                                    <td data-label="Team member">
+                                        <div class="team-member">
+                                            <span class="team-member__avatar" aria-hidden="true">{{ user.first_name|default:user.email|first|upper }}</span>
+                                            <span>
+                                                <a class="team-member__name" href="{% url 'users:detail_user' user.pk %}">{{ user.display_name }}</a>
+                                                <span class="team-member__email">{{ user.email }}</span>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td data-label="Role"><span class="team-role">{{ user.get_role_display|title }}</span></td>
+                                    <td data-label="Status">
+                                        {% if user.is_active %}<span class="team-status team-status--active">Active</span>
+                                        {% else %}<span class="team-status team-status--inactive">Inactive</span>{% endif %}
+                                    </td>
+                                    <td data-label="Phone">{{ user.phone_number|default:"Not provided" }}</td>
+                                    <td data-label="Last sign-in" data-order="{{ user.last_login|date:'U'|default:'0' }}">
+                                        {% if user.last_login %}<span class="team-last-login">{{ user.last_login|date:"M j, Y" }}<small>{{ user.last_login|date:"g:i A" }}</small></span>
+                                        {% else %}<span class="team-last-login">Never signed in</span>{% endif %}
+                                    </td>
+                                    <td data-label="Actions">
+                                        <div class="team-row-actions">
+                                            <a href="{% url 'users:detail_user' user.pk %}" class="team-view-link">Details</a>
+                                            {% if perms.users.change_customuser or perms.users.reset_password_customuser or perms.users.toggle_activity_customuser or perms.users.delete_customuser %}
+                                                <div class="dropdown team-actions-menu">
+                                                    <button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown" aria-label="More actions for {{ user.display_name }}">&#8942;</button>
+                                                    <div class="dropdown-menu dropdown-menu-end">
+                                                        {% if perms.users.change_customuser %}<a class="dropdown-item" href="{% url 'users:edit_user' user.pk %}">Edit details</a>{% endif %}
+                                                        {% if perms.users.reset_password_customuser %}
+                                                            <form method="post" action="{% url 'users:reset_password' user.pk %}">{% csrf_token %}<button type="submit" class="dropdown-item">Reset password</button></form>
+                                                        {% endif %}
+                                                        {% if perms.users.toggle_activity_customuser %}
+                                                            <form method="post" action="{% url 'users:toggle_activity' user.pk %}">{% csrf_token %}<button type="submit" class="dropdown-item">{% if user.is_active %}Deactivate account{% else %}Activate account{% endif %}</button></form>
+                                                        {% endif %}
+                                                        {% if perms.users.delete_customuser %}<a class="dropdown-item dropdown-item--danger" href="{% url 'users:delete_user' user.pk %}">Remove team member</a>{% endif %}
+                                                    </div>
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
-              </div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+            {% else %}
+                <div class="team-page__empty">
+                    <div class="team-page__empty-icon" aria-hidden="true">+</div>
+                    <h3>No team members yet</h3>
+                    <p>Add staff to give them their own sign-in and the role-based access they need. Your account is not shown in this list.</p>
+                    {% if perms.users.add_customuser %}<a href="{% url 'users:add_user' %}" class="btn btn-primary">Add your first team member</a>{% endif %}
+                </div>
+            {% endif %}
+        </section>
     </div>
-  </div>
 </div>
-<!-- / Content -->
 {% endblock %}
-{% block scripts %}
-<script>
-  new DataTable("#class",{
-    order: [[6, 'asc']]
-  }
-  );
-</script>
 
+{% block scripts %}
+{% if users %}
+<script>
+    new DataTable("#teamTable", { order: [[0, "asc"]], columnDefs: [{ targets: [5], orderable: false }] });
+</script>
+{% endif %}
 {% endblock %}

@@ -147,7 +147,10 @@ class Payment(models.Model):
         return f"{self.store.name} | {self.tier.tier_name} | {self.status} | {self.amount}"
 
     def mark_as_success(self) -> None:
-        """Helper to mark payment as successful"""
+        """Mark the payment as successful without resetting its confirmation time."""
+        if self.status == "success" and self.paid_at:
+            return
+
         self.status = "success"
         self.paid_at = timezone.now()
         self.save(update_fields=["status", "paid_at"])
@@ -159,6 +162,7 @@ class Subscription(models.Model):
     """
 
     STATUS_CHOICES = (
+        ("pending_payment", "Pending Payment"),
         ("active", "Active"),
         ("expired", "Expired"),
         ("canceled", "Canceled"),
@@ -169,15 +173,15 @@ class Subscription(models.Model):
     tier = models.ForeignKey(TierConfig, on_delete=models.PROTECT, related_name="tiers")
     scheduled_tier = models.ForeignKey(TierConfig, on_delete=models.SET_NULL, null=True, blank=True, related_name="scheduled_subscriptions")
 
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending_payment")
 
-    current_period_start = models.DateTimeField()
-    current_period_end = models.DateTimeField()
+    current_period_start = models.DateTimeField(null=True, blank=True)
+    current_period_end = models.DateTimeField(null=True, blank=True)
 
     @property
     def effective_tier(self):
         """Returns the tier currently in effect based on the cycle."""
-        if self.scheduled_tier and timezone.now() > self.current_period_end:
+        if self.scheduled_tier and self.current_period_end and timezone.now() > self.current_period_end:
             return self.scheduled_tier
         return self.tier
 
@@ -216,15 +220,29 @@ class Subscription(models.Model):
 
     @property
     def is_active(self) -> bool:
-        return self.status == "active" and self.current_period_end >= timezone.now()
+        return self.status == "active" and self.current_period_end is not None and self.current_period_end >= timezone.now()
 
-    def activate(self, days: int = 30, payment: Payment | None = None):
-        """Activate or extend the subscription"""
-        now = timezone.now()
+    def activate(self, payment: Payment, days: int = 30) -> None:
+        """Activate the subscription from a confirmed payment."""
+        if payment.store_id != self.store_id:
+            raise ValueError("The payment must belong to the subscription's store.")
+        if payment.status != "success" or payment.paid_at is None:
+            raise ValueError("A successful, confirmed payment is required to activate a subscription.")
+
         self.status = "active"
-        self.current_period_start = now
-        self.current_period_end = now + timedelta(days=days)
-        if payment:
-            self.activated_by_payment = payment
-            self.tier = payment.tier
-        self.save()
+        self.current_period_start = payment.paid_at
+        self.current_period_end = payment.paid_at + timedelta(days=days)
+        self.scheduled_tier = None
+        self.activated_by_payment = payment
+        self.tier = payment.tier
+        self.save(
+            update_fields=[
+                "status",
+                "current_period_start",
+                "current_period_end",
+                "scheduled_tier",
+                "activated_by_payment",
+                "tier",
+                "updated_at",
+            ]
+        )

@@ -1,0 +1,23 @@
+{% if messages %}
+<div class="clario-alert-stack" role="region" aria-label="Notifications" aria-live="polite" aria-relevant="additions">
+    {% for message in messages %}
+        {% if message.level_tag == "success" %}
+            {% with alert_variant="success" alert_title="Success" auto_dismiss="6000" %}
+                {% include "includes/flash_message.html" %}
+            {% endwith %}
+        {% elif message.level_tag == "warning" %}
+            {% with alert_variant="warning" alert_title="Please note" auto_dismiss="false" %}
+                {% include "includes/flash_message.html" %}
+            {% endwith %}
+        {% elif message.level_tag == "error" %}
+            {% with alert_variant="danger" alert_title="Something went wrong" auto_dismiss="false" %}
+                {% include "includes/flash_message.html" %}
+            {% endwith %}
+        {% else %}
+            {% with alert_variant="info" alert_title="Information" auto_dismiss="false" %}
+                {% include "includes/flash_message.html" %}
+            {% endwith %}
+        {% endif %}
+    {% endfor %}
+</div>
+{% endif %}

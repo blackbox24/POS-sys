@@ -1,156 +1,311 @@
 {% extends 'apps/adminbase.html' %}
-{% load i18n %}
-{% load static %}
-{% block title %} Profile {% endblock %}
+{% block title %}Profile{% endblock %}
+
+{% block styles %}
+<style>
+    .profile-page {
+        max-width: 1100px;
+        margin-inline: auto;
+        color: var(--clario-ink);
+    }
+
+    .profile-page-heading {
+        margin-bottom: 1.25rem;
+    }
+
+    .profile-eyebrow {
+        margin: 0;
+        color: var(--clario-muted);
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+    }
+
+    .profile-page-heading h1 {
+        margin: 0.25rem 0 0.35rem;
+        font-size: clamp(1.6rem, 3vw, 2rem);
+    }
+
+    .profile-page-heading p:last-child {
+        margin: 0;
+        color: var(--clario-muted);
+    }
+
+    .profile-tabs {
+        display: flex;
+        gap: 0.4rem;
+        margin-bottom: 1rem;
+        padding: 0.35rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 11px;
+        background: #edf1ed;
+    }
+
+    .profile-tab {
+        display: inline-flex;
+        min-height: 42px;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        padding: 0.55rem 0.8rem;
+        border-radius: 8px;
+        color: var(--clario-muted);
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .profile-tab:hover { background: #fff; color: var(--clario-primary); }
+    .profile-tab[aria-current="page"] {
+        background: var(--clario-surface);
+        color: var(--clario-primary);
+        box-shadow: 0 1px 3px rgba(34, 54, 38, 0.08);
+    }
+
+    .profile-overview {
+        overflow: hidden;
+        border: 1px solid var(--clario-border);
+        border-radius: 15px;
+        background: var(--clario-surface);
+        box-shadow: 0 5px 20px rgba(34, 54, 38, 0.05);
+    }
+
+    .profile-hero {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: clamp(1rem, 3vw, 1.5rem);
+        border-bottom: 1px solid var(--clario-border);
+        background: linear-gradient(110deg, #f3f8f3, #fff 72%);
+    }
+
+    .profile-avatar {
+        display: grid;
+        width: 4rem;
+        height: 4rem;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 1px solid #d5e6d8;
+        border-radius: 50%;
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+        font-size: 1.45rem;
+        font-weight: 800;
+    }
+
+    .profile-identity {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .profile-identity h2 {
+        margin: 0.15rem 0 0.2rem;
+        font-size: clamp(1.15rem, 2vw, 1.4rem);
+        overflow-wrap: anywhere;
+    }
+
+    .profile-identity p {
+        margin: 0;
+        color: var(--clario-muted);
+        font-size: 0.86rem;
+        overflow-wrap: anywhere;
+    }
+
+    .profile-role {
+        display: inline-flex;
+        padding: 0.24rem 0.55rem;
+        border-radius: 999px;
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+        font-size: 0.7rem;
+        font-weight: 750;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .profile-hero-action { flex: 0 0 auto; }
+    .profile-hero-action .btn { min-height: 44px; }
+
+    .profile-section {
+        padding: clamp(1rem, 3vw, 1.5rem);
+    }
+
+    .profile-section + .profile-section {
+        border-top: 1px solid var(--clario-border);
+    }
+
+    .profile-section-heading {
+        margin-bottom: 1rem;
+    }
+
+    .profile-section-heading h3 {
+        margin: 0;
+        font-size: 1rem;
+    }
+
+    .profile-section-heading p {
+        margin: 0.25rem 0 0;
+        color: var(--clario-muted);
+        font-size: 0.82rem;
+    }
+
+    .profile-details-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+        gap: 0.8rem;
+    }
+
+    .profile-detail {
+        min-width: 0;
+        padding: 0.85rem 0.9rem;
+        border: 1px solid #edf0ed;
+        border-radius: 10px;
+        background: #fbfcfb;
+    }
+
+    .profile-detail dt {
+        margin-bottom: 0.28rem;
+        color: var(--clario-muted);
+        font-size: 0.74rem;
+        font-weight: 650;
+    }
+
+    .profile-detail dd {
+        margin: 0;
+        color: var(--clario-ink);
+        font-size: 0.88rem;
+        font-weight: 650;
+        overflow-wrap: anywhere;
+    }
+
+    .profile-empty {
+        padding: 0.9rem;
+        border: 1px dashed var(--clario-border);
+        border-radius: 10px;
+        color: var(--clario-muted);
+        font-size: 0.84rem;
+    }
+
+    @media (max-width: 600px) {
+        .profile-hero {
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .profile-hero-action {
+            width: 100%;
+            padding-left: 5rem;
+        }
+
+        .profile-hero-action .btn { width: 100%; }
+        .profile-tab { padding-inline: 0.45rem; font-size: 0.78rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .profile-tab { transition: none; }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<!-- Content -->
+<main class="container-xxl flex-grow-1 container-p-y profile-page">
+    <header class="profile-page-heading">
+        <p class="profile-eyebrow">Personal settings</p>
+        <h1>Profile</h1>
+        <p>Review your account information and contact details.</p>
+    </header>
 
+    <nav class="profile-tabs" aria-label="Account settings">
+        <a class="profile-tab" href="{% url 'users:profile_view' %}#profile-overview" aria-current="page">Profile overview</a>
+        <a class="profile-tab" href="{% url 'account_change_password' %}#security-details">Sign-in &amp; security</a>
+    </nav>
 
-<div class="container-xxl flex-grow-1 container-p-y">
-    {% if form.non_field_errors %}
-        {% for error in form.non_field_errors %}
-            <div class="alert alert-danger alert-dismissible" role="alert">
-            {{error }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <section class="profile-overview" id="profile-overview" aria-labelledby="profile-overview-title">
+        <div class="profile-hero">
+            <span class="profile-avatar" aria-hidden="true">{{ request.user.get_full_name|slice:":1"|upper }}</span>
+            <div class="profile-identity">
+                <span class="profile-role">{{ request.user.get_role_display }}</span>
+                <h2 id="profile-overview-title">{{ request.user.get_full_name }}</h2>
+                <p>{{ request.user.email }}</p>
             </div>
-        {% endfor %}
-    {% endif %}
-    <div class="py-2" style="margin-top: 20px;">
-    <div class="row">
-    <!-- User Sidebar -->
-    <div class="col-xl-4 col-lg-5 order-1 order-md-0">
-        <!-- User Card -->
-        <div class="card mb-6">
-        <div class="card-body pt-12">
-            <div class="user-avatar-section">
-            <div class="d-flex align-items-center flex-column">
-                <img
-                class="img-fluid rounded mb-4"
-                src="{% static 'img/avatars/profile.png' %}"
-                height="120"
-                width="120"
-                alt="User avatar"
-                />
-                <div class="user-info text-center">
-                <h5>{{request.user.get_full_name}}</h5>
-                {% for group in request.user.groups.all %}
-                    <span class="badge bg-label-secondary">{{group}}</span>
-                {% endfor %}
+            <div class="profile-hero-action">
+                <a class="btn btn-primary" href="{% url 'users:edit_profile' %}#profile-details">Edit profile</a>
+            </div>
+        </div>
+
+        <section class="profile-section" aria-labelledby="contact-details-title">
+            <div class="profile-section-heading">
+                <h3 id="contact-details-title">Contact details</h3>
+                <p>How to reach you about your account.</p>
+            </div>
+            <dl class="profile-details-grid">
+                <div class="profile-detail">
+                    <dt>Email address</dt>
+                    <dd>{{ request.user.email }}</dd>
                 </div>
-            </div>
-            </div>
-            <h5 class="pb-4 border-bottom mb-4">Details</h5>
-            <div class="info-container">
-            <ul class="list-unstyled mb-6">
-                <li class="mb-2">
-                <span class="h6">Email:</span>
-                <span>{{request.user.email}}</span>
-                </li>
-                
-                <li class="mb-2">
-                <span class="h6">Contact:</span>
-                <span>{{request.user.phone_number}}</span>
-                </li>
-            </ul>
-            </div>
-        </div>
-        </div>
-        <!-- /User Card -->
-    </div>
-    <!--/ User Sidebar -->
-
-    <!-- User Content -->
-    <div class="col-xl-8 col-lg-7 order-0 order-md-1">
-        <!-- User Pills -->
-        <div class="nav-align-top">
-        <ul
-            class="nav nav-pills flex-column flex-md-row mb-6 flex-wrap row-gap-2"
-        >
-            <li class="nav-item">
-            <a class="nav-link active" href="{% url 'users:profile_view' %}"
-                ><i class="icon-base bx bx-user icon-sm me-1_5"></i
-                >Account</a
-            >
-            </li>
-            <li class="nav-item">
-            <a class="nav-link" href="{% url 'account_change_password' %}"
-                ><i
-                class="icon-base bx bx-lock-alt icon-sm me-1_5"
-                ></i
-                >Security</a
-            >
-            </li>
-        </ul>
-        </div>
-        <!--/ User Pills -->
-
-        <!-- Project table -->
-        <div class="card mb-6">
-        <h5 class="card-header pb-0 text-md-start text-center">
-            Projects List
-        </h5>
-        <div class="card-body pt-4">
-            <form id="formAccountSettings" method="POST" >
-                {% csrf_token %}
-                <div class="row g-6">
-                    <div class="col-md-6">
-                        <label for="firstName" class="form-label">First Name</label>
-                        {{form.first_name}}
-                        {{ form.first_name.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label for="lastName" class="form-label">Last Name</label>
-                        {{form.last_name}}
-                        {{ form.last_name.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label for="email" class="form-label">E-mail</label>
-                        {{form.email}}
-                        {{ form.email.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="phoneNumber">Phone Number</label>
-                        {{form.phone_number}}
-                        {{ form.phone_number.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label for="address" class="form-label">Address</label>
-                        {{form.address}}
-                        {{ form.address.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label for="state" class="form-label">Country</label>
-                        {{form.country}}
-                        {{ form.country.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label for="state" class="form-label">State</label>
-                        {{form.state}}
-                        {{ form.state.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label for="zipCode" class="form-label">Zip Code</label>
-                        {{form.zip_code}}
-                        {{ form.zip_code.errors}}
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="country">Date Of Birth</label>
-                        {{form.dob}}
-                        {{ form.dob.errors}}
-                    </div>
-                    
+                <div class="profile-detail">
+                    <dt>Phone number</dt>
+                    <dd>{{ request.user.phone_number|default:"Not provided" }}</dd>
                 </div>
-                <div class="mt-6">
-                    <button type="submit" class="btn btn-primary me-3">Save changes</button>
-                    <button type="reset" class="btn btn-outline-secondary">Cancel</button>
+                <div class="profile-detail">
+                    <dt>Access role</dt>
+                    <dd>{{ request.user.get_role_display }}</dd>
                 </div>
-            </form>
-        </div>
-        </div>
-    </div>
-    <!--/ User Content -->
-    </div>
-</div>
-<!-- / Content -->
+            </dl>
+        </section>
+
+        <section class="profile-section" aria-labelledby="personal-details-title">
+            <div class="profile-section-heading">
+                <h3 id="personal-details-title">Personal details</h3>
+                <p>Optional information saved to your profile.</p>
+            </div>
+            {% if profile_obj %}
+                <dl class="profile-details-grid">
+                    <div class="profile-detail">
+                        <dt>Address</dt>
+                        <dd>{{ profile_obj.address|default:"Not provided" }}</dd>
+                    </div>
+                    <div class="profile-detail">
+                        <dt>Country</dt>
+                        <dd>{{ profile_obj.country|default:"Not provided" }}</dd>
+                    </div>
+                    <div class="profile-detail">
+                        <dt>State / region</dt>
+                        <dd>{{ profile_obj.state|default:"Not provided" }}</dd>
+                    </div>
+                    <div class="profile-detail">
+                        <dt>Postal code</dt>
+                        <dd>{{ profile_obj.zip_code|default:"Not provided" }}</dd>
+                    </div>
+                    <div class="profile-detail">
+                        <dt>Date of birth</dt>
+                        <dd>{% if profile_obj.dob %}{{ profile_obj.dob|date:"M j, Y" }}{% else %}Not provided{% endif %}</dd>
+                    </div>
+                </dl>
+            {% else %}
+                <p class="profile-empty">No optional profile details have been added.</p>
+            {% endif %}
+        </section>
+
+        <section class="profile-section" aria-labelledby="business-account-title">
+            <div class="profile-section-heading">
+                <h3 id="business-account-title">Business account</h3>
+                <p>The workspace associated with your account.</p>
+            </div>
+            <dl class="profile-details-grid">
+                <div class="profile-detail">
+                    <dt>Store</dt>
+                    <dd>{% if request.user.store %}{{ request.user.store.name }}{% else %}No store linked{% endif %}</dd>
+                </div>
+                <div class="profile-detail">
+                    <dt>Account status</dt>
+                    <dd>{% if request.user.is_active %}Active{% else %}Inactive{% endif %}</dd>
+                </div>
+            </dl>
+        </section>
+    </section>
+</main>
 {% endblock %}

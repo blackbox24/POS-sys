@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Get started | Clario Business Suite</title>
+    <title>{% block title %}Get started | Clario Business Suite{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="{% static 'brand/clario-mark.svg' %}">
     {% include "includes/clario_theme.html" %}
     <style>
@@ -74,11 +74,6 @@
         .actions { display: flex; gap: 1rem; margin-top: 2rem; }
         .actions > * { flex: 1; }
         
-        .messages { margin-bottom: 1.5rem; }
-        .alert { padding: 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
-        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
-        .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
-        
         /* Plan Cards */
         .plan-grid { display: grid; gap: 1rem; margin-bottom: 2rem; }
         .plan-card { border: 2px solid var(--border-color); border-radius: 12px; padding: 1.5rem; cursor: pointer; transition: all 0.2s; position: relative; }
@@ -118,23 +113,22 @@
         <a href="{% url 'core:index' %}" aria-label="Clario home">
             {% include "includes/clario_brand.html" %}
         </a>
+        {% if billing_payment_flow %}
+        <a href="{% url 'core:dashboard' %}" style="text-decoration: none; font-weight: 600; color: var(--primary);">Go to dashboard</a>
+        {% else %}
         <a href="{% url 'account_login' %}" style="text-decoration: none; font-weight: 600; color: var(--primary);">Log In</a>
+        {% endif %}
     </header>
     
     <main class="wizard-container">
         <div class="wizard-card">
-            {% if messages %}
-            <div class="messages">
-                {% for message in messages %}
-                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-                {% endfor %}
-            </div>
-            {% endif %}
+            {% include "includes/flash_messages.html" %}
             
             {% block content %}{% endblock %}
         </div>
     </main>
     
+    <script src="{% static 'core/js/flash-messages.js' %}"></script>
     <script>
         // Select plan card logic
         document.querySelectorAll('.plan-card').forEach(card => {

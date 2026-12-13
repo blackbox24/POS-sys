@@ -1,0 +1,312 @@
+.low-stock-page {
+    min-width: 0;
+}
+
+.low-stock-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.low-stock-eyebrow {
+    margin: 0 0 0.35rem;
+    color: var(--clario-muted);
+    font-size: 0.69rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+}
+
+.low-stock-heading h1 {
+    margin: 0;
+    color: var(--clario-ink);
+    font-size: clamp(1.6rem, 3vw, 2rem);
+}
+
+.low-stock-intro {
+    max-width: 42rem;
+    margin: 0.4rem 0 0;
+    color: var(--clario-muted);
+}
+
+.low-stock-heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.low-stock-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(300px, 0.9fr);
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.low-stock-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid;
+    border-radius: 14px;
+}
+
+.low-stock-status--attention {
+    border-color: #f0d7a4;
+    background: #fffaf0;
+}
+
+.low-stock-status--clear {
+    border-color: #cfe5d3;
+    background: #f1f8f2;
+}
+
+.low-stock-status-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #fff0cc;
+    color: #966300;
+    font-size: 1.4rem;
+}
+
+.low-stock-status--clear .low-stock-status-icon {
+    background: #dcefe0;
+    color: var(--clario-primary);
+}
+
+.low-stock-status h2 {
+    margin: 0;
+    color: var(--clario-ink);
+    font-size: 1.05rem;
+}
+
+.low-stock-status p:last-child {
+    margin: 0.35rem 0 0;
+    color: var(--clario-muted);
+    font-size: 0.86rem;
+}
+
+.low-stock-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.low-stock-stat {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--clario-border);
+    border-radius: 14px;
+    background: var(--clario-surface);
+    box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045);
+}
+
+.low-stock-stat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-bottom: 0.65rem;
+    border-radius: 10px;
+    font-size: 1.2rem;
+}
+
+.low-stock-stat-icon--warning {
+    background: #fff3d8;
+    color: #966300;
+}
+
+.low-stock-stat-icon--danger {
+    background: #fde9e7;
+    color: #b33a32;
+}
+
+.low-stock-stat-label {
+    color: var(--clario-muted);
+    font-size: 0.78rem;
+    font-weight: 650;
+}
+
+.low-stock-stat strong {
+    margin-top: 0.1rem;
+    color: var(--clario-ink);
+    font-size: 1.5rem;
+    line-height: 1.2;
+}
+
+.low-stock-stat-caption {
+    margin-top: 0.35rem;
+    color: var(--clario-muted);
+    font-size: 0.68rem;
+    line-height: 1.35;
+}
+
+.low-stock-table-card {
+    overflow: hidden;
+}
+
+.low-stock-table-card .card-header {
+    padding: 1.1rem 1.25rem;
+}
+
+.low-stock-table-card .card-title {
+    color: var(--clario-ink);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.low-stock-table-wrap {
+    min-width: 0;
+    padding: 0 1.25rem 1.25rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.low-stock-scroll-hint {
+    display: none;
+}
+
+.low-stock-table {
+    min-width: 800px;
+    margin-bottom: 0;
+}
+
+.low-stock-table thead th {
+    padding: 0.85rem 0.75rem;
+    color: var(--clario-muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.low-stock-table tbody td {
+    padding: 0.85rem 0.75rem;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.low-stock-table tbody td:first-child {
+    min-width: 170px;
+    white-space: normal;
+}
+
+.low-stock-table tr.table-danger > td {
+    background: #fff6f5;
+}
+
+.low-stock-table tr.table-warning > td {
+    background: #fffaf0;
+}
+
+.low-stock-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 270px;
+    padding: 2rem 1.25rem;
+    text-align: center;
+}
+
+.low-stock-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 0.9rem;
+    border-radius: 16px;
+    background: var(--clario-primary-soft);
+    color: var(--clario-primary);
+    font-size: 1.7rem;
+}
+
+.low-stock-empty-state h2 {
+    margin: 0;
+    color: var(--clario-ink);
+    font-size: 1.1rem;
+}
+
+.low-stock-empty-state p {
+    max-width: 30rem;
+    margin: 0.4rem 0 1rem;
+    color: var(--clario-muted);
+    font-size: 0.86rem;
+}
+
+@media (max-width: 991.98px) {
+    .low-stock-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 767.98px) {
+    .low-stock-heading {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .low-stock-heading-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .low-stock-heading-actions .btn {
+        justify-content: center;
+        padding-inline: 0.5rem;
+        white-space: normal;
+    }
+
+    .low-stock-status {
+        padding: 1rem;
+    }
+
+    .low-stock-stats {
+        gap: 0.65rem;
+    }
+
+    .low-stock-stat {
+        padding: 0.85rem;
+    }
+
+    .low-stock-table-card .card-header {
+        align-items: stretch !important;
+        flex-direction: column;
+    }
+
+    .low-stock-table-card .card-header > div:last-child {
+        width: 100%;
+    }
+
+    .low-stock-table-card .card-header > div:last-child .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .low-stock-table-wrap {
+        padding-inline: 0.75rem;
+    }
+
+    .low-stock-scroll-hint {
+        display: block;
+        margin: 0 0 0.5rem;
+        color: var(--clario-muted);
+        font-size: 0.75rem;
+    }
+}
+
+@media (max-width: 420px) {
+    .low-stock-heading-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

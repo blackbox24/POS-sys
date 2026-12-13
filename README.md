@@ -128,6 +128,145 @@ The project maintains clean separation of concerns using decoupled apps mapped u
 
 ## 🚀 Upcoming Roadmap
 
+### In-App Notifications
+**Status: UI shell implemented; notification backend planned**
+
+The global topbar includes an accessible notification bell and a responsive dropdown design. The planned notification service will:
+- Provide the unread notification count and notification list through a Django context processor.
+- Support per-notification and bulk mark-as-read actions.
+- Define and wire notification event sources after the notification model and event scope are agreed.
+
+### Security, Support, and Finance Workflow Improvements
+**Status: Planned; these features are not implemented yet**
+
+The following specifications describe where to build each feature and the minimum behavior required for a safe first release. Paths marked **new** are proposed files or apps. Every new record or query must be scoped to `request.user.store`; only a Django superuser may intentionally work across stores. UI visibility is not an authorization check: every read and write endpoint must enforce the corresponding permission server-side.
+
+#### 1. Monitor and revoke user sessions
+
+**Where:** Add session views and URLs in `apps/users/views.py` and `apps/users/urls.py`; add a session registry model in `apps/users/models.py`; put session tracking middleware in `apps/users/middleware.py` and register it in `config/settings/base.py`.
+
+**Implementation:**
+- Record a session on Django's `user_logged_in` signal, including user, store, creation time, last activity, IP address, user-agent/device summary, and revocation time. Never send a Django session key or cookie value to the browser or include it in logs.
+- Update `last_activity` at a bounded interval (for example, once every five minutes), rather than writing to the database on every request.
+- Add a **Security & Sessions** page under the user's profile. Show the current device, other active sessions, last activity, and a coarse location/device description; do not claim precise geolocation.
+- Let a user revoke an individual other session or all other sessions. Revoke with authenticated, CSRF-protected `POST` requests; support administrators may see/revoke sessions only for users in their own store when granted the relevant session permissions. Superusers may filter across stores.
+- Mark the current session as current and require a separate confirmation before ending it. On revocation, invalidate the server-side Django session so the next request cannot continue using it.
+- Expire registry rows when their Django sessions expire, and provide a periodic cleanup command if the session backend does not clean them up automatically.
+
+**Acceptance checks:** A revoked session is denied on its next request; one store cannot list or revoke another store's sessions; users cannot revoke their own current session by mistake; session identifiers and credentials never appear in HTML, API responses, or activity details.
+
+#### 2. Record and inspect important activity
+
+**Where:** Create an `apps/audit/` app (**new**) with `models.py`, `services.py`, `middleware.py` or explicit event hooks, `views.py`, `urls.py`, and `admin.py`. Add it to `CUSTOM_APPS` in `config/settings/base.py` and include its URLs in `config/urls.py`. Reuse it for security events, action-permission changes, support triage, and finance setup.
+
+**Implementation:**
+- Create an append-only `ActivityEvent` with timestamp, actor (nullable for system actions), store (nullable only for truly global events), action code, target model and ID, outcome, request/correlation ID, and a small JSON metadata allowlist.
+- Emit events from the service/view that performs the action, not from a blanket signal that cannot reliably identify intent. Record sign-in/sign-out, failed sensitive actions, session revocation, permission grants/revocations, exports, invoice prints/emails, expense edits/deletes, project approvals, and support status changes.
+- Store useful context such as object ID and filters used for an export, but never passwords, session IDs, message contents, complete request bodies, or payment secrets. Minimize IP/user-agent retention and define a retention policy.
+- Build an activity page with date range, actor, action, target, and outcome filters; paginate server-side; export only with a separate permission. Users see only their own activity unless their store role and permissions allow store-level review. Superusers can review all stores.
+- Prevent ordinary users and the application UI from editing or deleting events. Restrict database/admin access and test store scoping.
+
+**Acceptance checks:** A successful and denied sensitive action is attributable and searchable; events cannot be edited through the app; metadata is redacted; tenant users cannot view another store's events.
+
+#### 3. Require explicit permission for sensitive actions
+
+**Where:** Declare action permissions on the relevant model `Meta.permissions` in `apps/sales/models.py`, `apps/finance/models.py`, and other affected models. Enforce them in `apps/sales/views.py` and `apps/finance/views.py`; show/hide matching controls in the relevant templates; assign default grants in `apps/core/management/commands/seed_users.py`.
+
+**Implementation:**
+- Keep object access and action access separate. For example, viewing a sale must not automatically allow printing its invoice, exporting all sales, or emailing a customer.
+- Retain the existing `sales.export_sale` permission. Add explicit permissions such as `sales.print_sale`, `sales.email_sale`, and `finance.export_expense`; add corresponding permissions for any additional export/print/mail action when that action is introduced.
+- Enforce the permission at the endpoint in addition to subscription feature checks and store ownership checks. A hidden button is only a usability improvement, never a security boundary.
+- Use read-only `GET` for authorized document previews/downloads; send email and perform other state-changing actions through CSRF-protected `POST`. Validate recipient and record ownership on the server.
+- Add an audit event after each action, including the record/report scope, result, and timestamp, without storing document contents or private mail bodies.
+- Update seeded group grants deliberately and include a migration/management-command test so existing users do not silently gain more privileges.
+
+**Acceptance checks:** A user lacking the action permission receives HTTP 403 even when calling the URL directly; an authorized user is still limited to their store and active plan; print, export, and mail permissions can be granted/revoked independently.
+
+#### 4. Add a store-scoped permission assignment page (RBAC)
+
+**Where:** Add permission assignment views and routes in `apps/users/views.py` and `apps/users/urls.py`, plus templates such as `templates/users/permissions.html` and `templates/users/user_permissions.html`. Use Django's existing `Group`, `Permission`, and `CustomUser.user_permissions` relations; record every grant/revoke through `apps/audit`.
+
+**Implementation:**
+- Add a **Permissions** entry to team-member administration. Provide a searchable, grouped list by app and resource, with separate view/add/change/delete and explicit action permissions. Explain each sensitive permission in plain language.
+- A store administrator may assign permissions only to users whose `store_id` matches the administrator's `store_id`. Querysets and submitted user/permission IDs must both be scoped and validated server-side.
+- A superuser may select a store and manage users in that store, or use an explicitly labeled global view. A superuser may not accidentally grant `is_superuser`, `is_staff`, or Django administration access through the ordinary store permission form.
+- Keep the existing role groups (`admin`, `manager`, `cashier`) as baseline grants. Show effective access (group grants plus direct grants), and make it clear which access comes from a role versus an individual assignment.
+- Require a dedicated permission to manage permissions. Protect grant and revoke operations with POST, CSRF, confirmation for high-impact grants, and an audit record containing grantor, recipient, permission, store, and time.
+- Prevent users from granting permissions they do not hold, except for the explicit superuser workflow. Do not expose arbitrary Django permissions; use an allowlist of business permissions.
+
+**Acceptance checks:** Store admins cannot enumerate or modify another store's users; superusers can do so intentionally; direct grants take effect and can be revoked; effective permissions are visible; permission changes are audited.
+
+#### 5. Let users report system flaws
+
+**Where:** Add an issue-reporting feature to the proposed `apps/support/` app (**new**) with `IssueReport` models, forms, views, routes, and templates. Link **Report a problem** from the shared authenticated layout in `templates/apps/adminbase.html`.
+
+**Implementation:**
+- Capture a concise title, affected area/page, category, impact/severity, description, reproducible steps, expected result, actual result, and whether the problem blocks work. Capture the current URL and browser/app version as optional context.
+- Allow an optional screenshot or attachment with strict file type/size checks, private storage, and access control. Warn users not to include passwords, payment details, customer personal data, or session tokens; never attach full request dumps automatically.
+- Track status (`new`, `triaged`, `in_progress`, `fixed`, `wont_fix`), assigned system administrator, timestamps, and internal notes. Keep internal notes hidden from the reporting store.
+- Users can submit and view reports from their own store; store administrators can review their store's reports; only superusers can triage and assign reports across stores.
+- Send a notification to the system administrators on new submissions and to the reporter when the status changes. Record transitions in the audit log.
+
+**Acceptance checks:** Reports are reliably saved and triaged; attachment access is private; report content is tenant-scoped; internal notes and other stores' reports are not exposed.
+
+#### 6. Provide searchable FAQs
+
+**Where:** Add `FAQCategory` and `FAQ` models, authenticated-user read views, and superuser management in `apps/support/`. Put the help link in the shared navigation and make the FAQ list available from the chat modal.
+
+**Implementation:**
+- Store question, answer (sanitized rich text or safe Markdown), category, keywords, sort order, publication state, author, and created/updated timestamps. Optionally mark an FAQ as global or plan-specific.
+- Build a responsive help page with category navigation, keyword search, readable answers, and links to the relevant in-app page. Include an empty-search state and a clear next step to contact support.
+- Let superusers create, preview, publish, reorder, edit, and archive FAQs. Do not allow arbitrary HTML/script content.
+- Optionally collect a lightweight “Was this helpful?” response without exposing one user's feedback to another.
+
+**Acceptance checks:** Draft answers are not visible; published FAQs are searchable on mobile; stored content cannot inject scripts; plan-specific answers respect the user's subscription.
+
+#### 7. Add a WhatsApp-style chat with the system administrator
+
+**Where:** Implement `ChatConversation` and `ChatMessage` in `apps/support/models.py`; message/history/send/read endpoints in `apps/support/views.py` and `apps/support/urls.py`; support-administrator queue in Django admin or a dedicated superuser page. Add the launcher and modal to `templates/apps/adminbase.html` and style/behavior in support templates and static assets.
+
+**Implementation:**
+- A store user starts or resumes a private conversation with the system support team. Store the conversation's store and creator, status, assigned superuser, created/updated timestamps, and last-read markers. Each message records conversation, sender, body, timestamp, and read time.
+- Only the conversation's store users (under the agreed store-member policy) and authorized superusers may read or send messages. Check conversation ownership on every history, send, and read-receipt request; never trust a conversation ID from the browser.
+- Add a fixed, keyboard-accessible floating chat button with an unread badge. On open, show previous messages, date separators, sender identity, timestamps/read status, an accessible composer, loading/empty/error states, and a clear close/minimize control.
+- On desktop, use a responsive modal panel; on mobile, use a full-height bottom sheet that preserves message scrolling and keeps the composer above the on-screen keyboard. Scroll to the newest message when appropriate without stealing focus.
+- Start with authenticated polling for new messages and read receipts (with bounded frequency and paginated history); introduce WebSockets only if traffic/latency later requires them. Use CSRF-protected message sends, input length limits, rate limits, and safe text rendering. Treat attachments as a separate, secured follow-up.
+- Give superusers a queue for unassigned/open conversations, store/search filters, assignment, reply, and close/reopen actions. Notify users about replies without exposing message contents in email or logs.
+
+**Acceptance checks:** A user can close and reopen the modal and still see the same history; another store cannot read the conversation; new messages appear without a full page reload; mobile composer and transcript remain usable; rate-limited or failed sends are clearly reported and not shown as sent.
+
+#### 8. Create finance records through one guided multi-step form
+
+**Where:** Add a finance setup wizard in `apps/finance/wizard.py` with URLs in `apps/finance/urls.py`, dedicated forms/formsets in `apps/finance/forms.py`, and templates under `templates/finance/setup_wizard/`. Reuse the current `Department`, `Budget`, `Vendor`, `CapitalProject`, and `Asset` models and existing finance permissions.
+
+**Recommended step order:**
+1. **Departments** — create one or more departments or select existing ones. Validate store-scoped unique department codes.
+2. **Budgets** — create one or more budgets for the selected departments with fiscal year, operational/capital type, and positive allocation. Enforce the existing department/year/type uniqueness rule.
+3. **Vendors** — add suppliers/payees; this step is independent and may be skipped.
+4. **Projects** — add projects and select a department and a budget belonging to that same department. New projects start in `pending`; the wizard must not approve or reserve a project automatically.
+5. **Assets** — add assets, optionally linking each to one of the projects created/selected in this store; capture purchase date, initial/current value, useful life, and salvage value.
+6. **Review and save** — show every proposed record, parent relationship, budget allocation, and validation warning before the final confirmation.
+
+**Implementation details:**
+- Use a visible step indicator, Back/Continue controls, preserved values on validation errors, searchable select fields, and a review screen that works at mobile widths. Allow a user to omit any record type not needed for this setup.
+- Keep draft data in the authenticated server-side session or a store/user-owned draft model; never trust client-submitted store IDs. Validate all records again on final submission.
+- Save the complete batch in `transaction.atomic()` so an invalid relation or database error cannot leave half the setup behind. Validate that every department, budget, project, and asset belongs to the current store and that each selected project/budget relationship is consistent.
+- Respect `add_department`, `add_budget`, `add_vendor`, `add_capitalproject`, and `add_asset` (or equivalent dedicated) permissions; if a user lacks permission for a step, do not offer that creation path. Keep subscription feature gates intact.
+- On success, show a summary with links to the created records and emit one audit event per created object (with a shared batch/request ID). Avoid bypassing existing model validation, project approval, or budget recalculation behavior.
+
+**Acceptance checks:** All five record types can be created in one submission when authorized; a user may skip optional types; cross-store or mismatched project/budget selections are rejected; any final-step error rolls back the full batch; pending projects do not appear as approved commitments.
+
+#### Suggested delivery order
+
+1. Define the permission matrix and tenant-access rules, then implement the audit event service so security-sensitive changes are traceable from the start.
+2. Implement session registry, session listing/revocation, and session-related audit events.
+3. Add action-specific print/export/email checks and the store-scoped permission assignment page; update seeded group grants and tests.
+4. Create `apps/support/`, then deliver flaw reports and searchable FAQs.
+5. Add the support-administrator chat using the same store-scoping, notifications, and audit conventions.
+6. Deliver the finance setup wizard last, reusing the finalized permission and audit services.
+
+Each release should include migrations, permission-denial tests, cross-store isolation tests, mobile/responsive UI checks, and documentation updates. Keep the existing finance creation pages available until the wizard has passed those checks and users can still edit each record through the current workflow.
+
 ### Multi-Branch & Multi-Location Store Consolidation
 **Status: Planned for Future Release**
 

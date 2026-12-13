@@ -41,32 +41,26 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <title>{% block title %}{% endblock %} | Clario Business Suite</title>
     {% include "includes/clario_theme.html" %}
+    {% block styles %}{% endblock %}
 </head>
-<body class="clario-app">
+<body class="clario-app{% if request.user.is_authenticated %} clario-app--workspace{% endif %}">
     {% if request.user.is_authenticated %}
         <div class="layout-wrapper layout-content-navbar">
             <div class="layout-container">
                 {% include "includes/sidenav.html" %}
                 <div class="layout-page">
                     {% include "includes/topnav.html" %}
+                    <div class="app-main-scroll" id="app-main-scroll">
     {% else %}
         <main class="guest-page">
     {% endif %}
 
-    {% if messages %}
-        <div class="container-xxl mt-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible" role="alert">
-                    {{ message|safe }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
+    {% include "includes/flash_messages.html" %}
 
     {% block content %}{% endblock %}
 
     {% if request.user.is_authenticated %}
+                    </div>
                 </div>
             </div>
         </div>
@@ -80,6 +74,7 @@
 
     <script src="{% static 'vendor/libs/popper/popper.js' %}"></script>
     <script src="{% static 'vendor/js/bootstrap.js' %}"></script>
+    <script src="{% static 'core/js/flash-messages.js' %}"></script>
 
     <script src="{% static 'vendor/libs/perfect-scrollbar/perfect-scrollbar.js' %}"></script>
 
@@ -106,5 +101,6 @@
     
     {% block scripts %}
     {% endblock %}
+    <script src="{% static 'core/js/searchable-selects.js' %}"></script>
   </body>
   </html>

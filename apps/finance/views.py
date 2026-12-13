@@ -1,67 +1,197 @@
-import json
+import csv
+from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
+from apps.sales.models import Sale
 from utils.decorators import check_feature
 
-from .forms import AssetForm, BudgetForm, CapitalProjectForm, DepartmentForm, ExpenseForm, VendorForm
+from .forms import AssetForm, BudgetForm, CapitalProjectForm, DepartmentForm, ExpenseFilterForm, ExpenseForm, VendorForm
 from .models import Asset, Budget, CapitalProject, Department, Expense, Vendor
 
 if TYPE_CHECKING:
     from django import forms
 
 
+class BudgetDashboardRow(TypedDict):
+    budget: Budget
+    committed_amount: Decimal
+    usage_pct: Decimal
+    progress: float
+    is_over: bool
+    is_unbudgeted: bool
+    usage_label: str
+    over_amount: Decimal
+
+
+class ActivityEntry(TypedDict):
+    recorded_at: datetime
+    date: date
+    type: str
+    title: str
+    detail: str
+    amount: Decimal
+    status: str
+
+
 @login_required
 @check_feature("advanced_finance")
 def finance_dashboard(request) -> HttpResponse:
     store = request.user.store
+    today = timezone.localdate()
+    period = request.GET.get("period", "month")
+    if period not in {"month", "quarter", "year"}:
+        period = "month"
 
-    total_asset_value = Asset.objects.filter(store=store).aggregate(total=Sum("current_value"))["total"] or Decimal("0.00")
-    pending_projects = CapitalProject.objects.filter(department__store=store, approval_status=CapitalProject.ApprovalStatus.PENDING)
+    if period == "quarter":
+        period_start = date(today.year, ((today.month - 1) // 3) * 3 + 1, 1)
+        period_label = "Quarter to date"
+    elif period == "year":
+        period_start = date(today.year, 1, 1)
+        period_label = "Year to date"
+    else:
+        period_start = date(today.year, today.month, 1)
+        period_label = "Month to date"
 
-    budgets = Budget.objects.filter(department__store=store).select_related("department")
+    sales = Sale.objects.filter(store=store, created_at__date__range=(period_start, today))
+    sales_summary = sales.aggregate(
+        total=Sum("total_amount"),
+        collected=Sum("paid_amount"),
+        count=Count("pk"),
+    )
+    open_receivables = Sale.objects.filter(store=store).aggregate(total=Sum("balance_due"))["total"] or Decimal("0.00")
+
+    expenses = Expense.objects.filter(store=store, expense_date__range=(period_start, today))
+    expense_summary = expenses.aggregate(total=Sum("amount"), count=Count("pk"))
+
+    budgets = list(Budget.objects.filter(department__store=store, fiscal_year=today.year).select_related("department").order_by("department__name", "budget_type"))
     overspending_alerts = []
-    budget_chart_data: dict[str, list[float | str]] = {"labels": [], "allocated": [], "used": []}
+    budget_rows: list[BudgetDashboardRow] = []
+    budget_chart_data: dict[str, list[float | str]] = {"labels": [], "allocated": [], "committed": []}
 
-    for b in budgets:
-        if b.allocated_amount > 0:
-            usage_pct = (b.used_amount / b.allocated_amount) * Decimal("100.0")
-            if usage_pct >= Decimal("90.0"):
-                overspending_alerts.append({"department": b.department.name, "budget_type": b.budget_type, "allocated": b.allocated_amount, "used": b.used_amount, "percentage": round(usage_pct, 1)})
+    for budget in budgets:
+        committed_amount = budget.used_amount + budget.reserved_amount
+        is_unbudgeted = budget.allocated_amount == 0 and committed_amount > 0
+        usage_pct = (committed_amount / budget.allocated_amount) * Decimal("100.0") if budget.allocated_amount > 0 else Decimal("0.0")
+        progress = min(max(usage_pct, Decimal("0.0")), Decimal("100.0")) if budget.allocated_amount > 0 else Decimal("100.0") if is_unbudgeted else Decimal("0.0")
 
-        budget_chart_data["labels"].append(f"{b.department.name} ({b.get_budget_type_display()})")
-        budget_chart_data["allocated"].append(float(b.allocated_amount))
-        budget_chart_data["used"].append(float(b.used_amount))
+        if is_unbudgeted or (budget.allocated_amount > 0 and usage_pct >= Decimal("90.0")):
+            overspending_alerts.append(
+                {
+                    "department": budget.department.name,
+                    "budget_type": budget.get_budget_type_display(),
+                    "allocated": budget.allocated_amount,
+                    "used": budget.used_amount,
+                    "reserved": budget.reserved_amount,
+                    "committed": committed_amount,
+                    "percentage": round(usage_pct, 1),
+                    "is_over": usage_pct > Decimal("100.0"),
+                    "at_limit": usage_pct == Decimal("100.0"),
+                    "is_unbudgeted": is_unbudgeted,
+                    "over_amount": max(committed_amount - budget.allocated_amount, Decimal("0.00")),
+                }
+            )
 
-    expenses = Expense.objects.filter(store=store)
-    now = timezone.now()
-    current_month_expenses = expenses.filter(expense_date__year=now.year, expense_date__month=now.month).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        budget_rows.append(
+            {
+                "budget": budget,
+                "committed_amount": committed_amount,
+                "usage_pct": round(usage_pct, 1),
+                "progress": float(progress),
+                "is_over": committed_amount > budget.allocated_amount,
+                "is_unbudgeted": is_unbudgeted,
+                "usage_label": "Unbudgeted commitments" if is_unbudgeted else f"{round(usage_pct, 1)}% committed" if budget.allocated_amount > 0 else "No allocation",
+                "over_amount": max(committed_amount - budget.allocated_amount, Decimal("0.00")),
+            }
+        )
+        budget_chart_data["labels"].append(f"{budget.department.name} ({budget.get_budget_type_display()})")
+        budget_chart_data["allocated"].append(float(budget.allocated_amount))
+        budget_chart_data["committed"].append(float(committed_amount))
 
     category_expenses = expenses.values("category").annotate(total=Sum("amount"))
-    expense_chart_data: dict[str, list[Any]] = {"labels": [], "data": []}
+    expense_chart_data: dict[str, list[float | str]] = {"labels": [], "data": []}
     for ce in category_expenses:
-        label = dict(Expense.Category.choices).get(ce["category"], ce["category"]).capitalize()
+        label = dict(Expense.Category.choices).get(ce["category"], ce["category"])
         expense_chart_data["labels"].append(label)
         expense_chart_data["data"].append(float(ce["total"]))
+
+    pending_projects_query = CapitalProject.objects.filter(department__store=store, approval_status=CapitalProject.ApprovalStatus.PENDING)
+    pending_projects = list(pending_projects_query.select_related("department").order_by("-created_at")[:5])
+    pending_project_summary = pending_projects_query.aggregate(count=Count("pk"), total=Sum("estimated_cost"))
+
+    activity: list[ActivityEntry] = []
+    for sale in sales.select_related("customer").order_by("-created_at")[:8]:
+        customer_name = sale.customer.name if sale.customer else "Walk-in customer"
+        payment_method = dict(Sale.PAYMENT_METHOD_CHOICES).get(sale.payment_method, sale.payment_method)
+        activity.append(
+            {
+                "recorded_at": sale.created_at,
+                "date": timezone.localtime(sale.created_at).date(),
+                "type": "Sale",
+                "title": f"Sale #{sale.pk}",
+                "detail": f"{customer_name} | {payment_method}",
+                "amount": sale.total_amount,
+                "status": dict(Sale.STATUS_CHOICES).get(sale.status, sale.status),
+            }
+        )
+
+    for expense in expenses.select_related("vendor", "department").order_by("-created_at")[:8]:
+        details = [expense.get_category_display()]
+        if expense.vendor:
+            details.append(expense.vendor.name)
+        elif expense.department:
+            details.append(expense.department.name)
+        activity.append(
+            {
+                "recorded_at": expense.created_at,
+                "date": expense.expense_date,
+                "type": "Expense",
+                "title": expense.description or expense.get_category_display(),
+                "detail": " | ".join(details),
+                "amount": expense.amount,
+                "status": "Capitalized" if expense.is_capitalized else "Recorded",
+            }
+        )
+    activity.sort(key=lambda item: item["recorded_at"], reverse=True)
+
+    total_asset_value = Asset.objects.filter(store=store).aggregate(total=Sum("current_value"))["total"] or Decimal("0.00")
+    total_budget_remaining = sum((row["budget"].remaining_amount for row in budget_rows), Decimal("0.00"))
 
     context = {
         "section": "finance",
         "subsection": "finance_dash",
+        "period": period,
+        "period_label": period_label,
+        "period_start": period_start,
+        "period_end": today,
+        "sales_total": sales_summary["total"] or Decimal("0.00"),
+        "sales_collected": sales_summary["collected"] or Decimal("0.00"),
+        "sales_count": sales_summary["count"],
+        "open_receivables": open_receivables,
+        "expense_total": expense_summary["total"] or Decimal("0.00"),
+        "expense_count": expense_summary["count"],
         "total_asset_value": total_asset_value,
-        "current_month_expenses": current_month_expenses,
+        "total_budget_remaining": total_budget_remaining,
+        "fiscal_year": today.year,
+        "budget_rows": budget_rows,
         "pending_projects": pending_projects,
-        "budgets": budgets,
+        "pending_project_count": pending_project_summary["count"],
+        "pending_project_total": pending_project_summary["total"] or Decimal("0.00"),
+        "activity": activity[:8],
         "overspending_alerts": overspending_alerts,
-        "budget_chart_data": json.dumps(budget_chart_data),
-        "expense_chart_data": json.dumps(expense_chart_data),
+        "budget_chart_data": budget_chart_data,
+        "expense_chart_data": expense_chart_data,
+        "has_budget_chart_data": bool(budget_chart_data["labels"]),
+        "has_expense_chart_data": bool(expense_chart_data["labels"]),
     }
 
     return render(request, "finance/dashboard.html", context)
@@ -70,32 +200,136 @@ def finance_dashboard(request) -> HttpResponse:
 # ================== EXPENSES ==================
 
 
+def _configure_expense_form(form, store, can_create_asset: bool) -> None:
+    cast("forms.ModelChoiceField", form.fields["department"]).queryset = Department.objects.filter(store=store)
+    cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=store)
+    cast("forms.ModelChoiceField", form.fields["vendor"]).queryset = Vendor.objects.filter(store=store)
+    capitalization_field = form.fields["is_capitalized"]
+    if not can_create_asset:
+        capitalization_field.disabled = True
+        capitalization_field.help_text = "You need asset-creation permission to change this accounting treatment."
+    elif form.instance.pk and form.instance.asset_id:
+        capitalization_field.help_text = "This entry is linked to an asset. Clearing this option will delete that asset record."
+
+
+def _filtered_expenses(store, filter_form):
+    expenses = Expense.objects.filter(store=store)
+    if filter_form.is_valid():
+        filters = filter_form.cleaned_data
+        if filters["date_from"]:
+            expenses = expenses.filter(expense_date__gte=filters["date_from"])
+        if filters["date_to"]:
+            expenses = expenses.filter(expense_date__lte=filters["date_to"])
+        if filters["category"]:
+            expenses = expenses.filter(category=filters["category"])
+        if filters["department"]:
+            expenses = expenses.filter(department=filters["department"])
+        if filters["capitalization"] == "expense":
+            expenses = expenses.filter(is_capitalized=False)
+        elif filters["capitalization"] == "asset":
+            expenses = expenses.filter(is_capitalized=True)
+    return expenses.select_related("vendor", "department", "budget__department", "asset").order_by("-expense_date", "-created_at")
+
+
+def _safe_csv_text(value) -> str:
+    text = str(value or "")
+    if text.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
+        return f"'{text}"
+    return text
+
+
 @login_required
 @check_feature("advanced_finance")
 @permission_required("finance.view_expense", raise_exception=True)
 def expenses_list_view(request) -> HttpResponse:
-    expenses = Expense.objects.filter(store=request.user.store).order_by("-expense_date")
-    return render(request, "finance/expenses.html", {"section": "finance", "subsection": "expense", "expenses": expenses})
+    filter_form = ExpenseFilterForm(request.GET, store=request.user.store)
+    expenses = _filtered_expenses(request.user.store, filter_form)
+    summary = expenses.aggregate(
+        count=Count("pk"),
+        total=Sum("amount"),
+        capitalized=Sum("amount", filter=Q(is_capitalized=True)),
+        non_capitalized=Sum("amount", filter=Q(is_capitalized=False)),
+    )
+    context = {
+        "section": "finance",
+        "subsection": "expense",
+        "expenses": expenses,
+        "filter_form": filter_form,
+        "filter_active": bool(request.GET),
+        "expense_count": summary["count"],
+        "expense_total": summary["total"] or Decimal("0.00"),
+        "capitalized_total": summary["capitalized"] or Decimal("0.00"),
+        "non_capitalized_total": summary["non_capitalized"] or Decimal("0.00"),
+    }
+    return render(request, "finance/expenses.html", context)
+
+
+@login_required
+@check_feature("advanced_finance")
+@permission_required("finance.view_expense", raise_exception=True)
+def export_expenses_view(request) -> HttpResponse:
+    filter_form = ExpenseFilterForm(request.GET, store=request.user.store)
+    if not filter_form.is_valid():
+        messages.error(request, "Correct the expense filters before exporting.")
+        return redirect("finance:expenses")
+
+    expenses = _filtered_expenses(request.user.store, filter_form)
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="clario-expenses.csv"'
+    response.write("\ufeff")
+    writer = csv.writer(response)
+    writer.writerow(["Reference", "Expense date", "Category", "Description", "Vendor", "Department", "Budget", "Amount (GHS)", "Accounting treatment", "Asset"])
+
+    for expense in expenses:
+        budget_label = ""
+        if expense.budget:
+            budget_label = f"{expense.budget.department.name} - {expense.budget.get_budget_type_display()} ({expense.budget.fiscal_year})"
+        writer.writerow(
+            [
+                f"EXP-{expense.pk}",
+                expense.expense_date.isoformat(),
+                _safe_csv_text(expense.get_category_display()),
+                _safe_csv_text(expense.description),
+                _safe_csv_text(expense.vendor.name if expense.vendor else ""),
+                _safe_csv_text(expense.department.name if expense.department else ""),
+                _safe_csv_text(budget_label),
+                f"{expense.amount:.2f}",
+                "Capitalized" if expense.is_capitalized else "Not capitalized",
+                _safe_csv_text(expense.asset.name if expense.asset else ""),
+            ]
+        )
+    return response
 
 
 @login_required
 @check_feature("advanced_finance")
 @permission_required("finance.add_expense", raise_exception=True)
 def add_expense_view(request) -> HttpResponse:
-    if request.method == "POST":
-        form = ExpenseForm(request.POST)
-        if form.is_valid():
-            expense = form.save(commit=False)
-            expense.store = request.user.store
-            expense.save()
-            messages.success(request, "Expense added successfully.")
-            return redirect("finance:expenses")
-    else:
-        form = ExpenseForm()
-        cast("forms.ModelChoiceField", form.fields["department"]).queryset = Department.objects.filter(store=request.user.store)
-        cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
-        cast("forms.ModelChoiceField", form.fields["vendor"]).queryset = Vendor.objects.filter(store=request.user.store)
-    return render(request, "finance/expense_form.html", {"section": "finance", "subsection": "expense", "form": form, "title": "Add Expense"})
+    form = ExpenseForm(request.POST if request.method == "POST" else None)
+    can_create_asset = request.user.has_perm("finance.add_asset")
+    _configure_expense_form(form, request.user.store, can_create_asset)
+
+    if request.method == "POST" and form.is_valid():
+        expense = form.save(commit=False)
+        expense.store = request.user.store
+        expense.save()
+        if expense.is_capitalized and not expense.asset:
+            messages.success(request, "Expense recorded. Complete the asset details to finish capitalization.")
+            return redirect(reverse("finance:add_asset") + f"?expense_id={expense.pk}")
+        messages.success(request, "Expense recorded successfully.")
+        return redirect("finance:expenses")
+    return render(
+        request,
+        "finance/expense_form.html",
+        {
+            "section": "finance",
+            "subsection": "expense",
+            "form": form,
+            "title": "Add expense",
+            "is_edit": False,
+            "can_create_asset": can_create_asset,
+        },
+    )
 
 
 @login_required
@@ -103,35 +337,44 @@ def add_expense_view(request) -> HttpResponse:
 @permission_required("finance.change_expense", raise_exception=True)
 def expense_edit(request, pk):
     expense = get_object_or_404(Expense, pk=pk, store=request.user.store)
-    if request.method == "POST":
-        form = ExpenseForm(request.POST, instance=expense)
-        if form.is_valid():
-            expense = form.save(commit=False)
+    form = ExpenseForm(request.POST if request.method == "POST" else None, instance=expense)
+    can_create_asset = request.user.has_perm("finance.add_asset")
+    _configure_expense_form(form, request.user.store, can_create_asset)
 
-            # Logic: If capitalized is removed, delete linked asset
-            if not expense.is_capitalized and expense.asset:
-                expense.asset.delete()
-                expense.asset = None
+    if request.method == "POST" and form.is_valid():
+        expense = form.save(commit=False)
 
-            expense.save()
+        if not expense.is_capitalized and expense.asset:
+            expense.asset.delete()
+            expense.asset = None
 
-            # If capitalized is true but no asset exists, create one via redirect
-            if expense.is_capitalized and not expense.asset:
-                return redirect(reverse("finance:add_asset") + f"?expense_id={expense.id}")
+        expense.save()
 
-            messages.success(request, "Expense updated successfully.")
-            return redirect("finance:expenses")
-    else:
-        form = ExpenseForm(instance=expense)
-        cast("forms.ModelChoiceField", form.fields["department"]).queryset = Department.objects.filter(store=request.user.store)
-        cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
-        cast("forms.ModelChoiceField", form.fields["vendor"]).queryset = Vendor.objects.filter(store=request.user.store)
-    return render(request, "finance/expense_form.html", {"section": "finance", "subsection": "expense", "form": form, "title": "Edit Expense"})
+        if expense.is_capitalized and not expense.asset:
+            messages.success(request, "Expense updated. Complete the asset details to finish capitalization.")
+            return redirect(reverse("finance:add_asset") + f"?expense_id={expense.id}")
+
+        messages.success(request, "Expense updated successfully.")
+        return redirect("finance:expenses")
+    return render(
+        request,
+        "finance/expense_form.html",
+        {
+            "section": "finance",
+            "subsection": "expense",
+            "form": form,
+            "title": "Edit expense",
+            "is_edit": True,
+            "expense": expense,
+            "can_create_asset": can_create_asset,
+        },
+    )
 
 
 @login_required
 @check_feature("advanced_finance")
 @permission_required("finance.delete_expense", raise_exception=True)
+@require_POST
 def expense_delete(request, pk):
     expense = get_object_or_404(Expense, pk=pk, store=request.user.store)
     expense.delete()

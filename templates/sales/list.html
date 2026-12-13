@@ -1,55 +1,490 @@
 {% extends 'apps/adminbase.html' %}
-{% load static feature_tags %}
+{% load feature_tags %}
 {% block title %}Sales{% endblock %}
 
+{% block styles %}
+<style>
+    .sales-page {
+        max-width: 1280px;
+        margin-inline: auto;
+    }
+
+    .sales-heading {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.35rem;
+    }
+
+    .sales-eyebrow {
+        margin: 0;
+        color: var(--clario-muted);
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+    }
+
+    .sales-heading h1 {
+        margin: 0.25rem 0 0.35rem;
+        font-size: clamp(1.55rem, 3vw, 2rem);
+    }
+
+    .sales-heading p:last-child {
+        margin: 0;
+        color: var(--clario-muted);
+    }
+
+    .sales-heading-actions {
+        display: flex;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+    }
+
+    .sales-heading-actions .btn {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+    }
+
+    .sales-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.35rem;
+    }
+
+    .sales-stat {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 14px;
+        background: var(--clario-surface);
+        box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035);
+    }
+
+    .sales-stat-icon {
+        display: grid;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 12px;
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+        font-size: 1.25rem;
+    }
+
+    .sales-stat--value .sales-stat-icon {
+        background: #edf3fa;
+        color: #426d9b;
+    }
+
+    .sales-stat--balance .sales-stat-icon {
+        background: #fff5e5;
+        color: #94620f;
+    }
+
+    .sales-stat-copy {
+        display: grid;
+        min-width: 0;
+        gap: 0.08rem;
+    }
+
+    .sales-stat-copy span {
+        color: var(--clario-muted);
+        font-size: 0.77rem;
+        font-weight: 600;
+    }
+
+    .sales-stat-copy strong {
+        overflow: hidden;
+        color: var(--clario-ink);
+        font-size: clamp(1.05rem, 2vw, 1.3rem);
+        font-weight: 800;
+        letter-spacing: -0.035em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .sales-stat-copy small {
+        color: #849087;
+        font-size: 0.7rem;
+    }
+
+    .sales-history-card {
+        overflow: hidden;
+        border-radius: 15px;
+    }
+
+    .sales-history-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.1rem 1.25rem;
+        border-bottom: 1px solid var(--clario-border);
+    }
+
+    .sales-history-header h2 {
+        margin: 0;
+        font-size: 1.05rem;
+    }
+
+    .sales-history-header p {
+        margin: 0.2rem 0 0;
+        color: var(--clario-muted);
+        font-size: 0.8rem;
+    }
+
+    .sales-record-count {
+        flex: 0 0 auto;
+        padding: 0.3rem 0.6rem;
+        border-radius: 999px;
+        background: #f1f4f1;
+        color: #58665c;
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+
+    .sales-table-wrap {
+        padding: 0.25rem 1.1rem 1rem;
+    }
+
+    .sales-table {
+        min-width: 700px;
+        margin-bottom: 0;
+    }
+
+    .sales-table thead th {
+        padding: 0.85rem 0.75rem;
+        border-bottom-width: 1px;
+    }
+
+    .sales-table tbody td {
+        padding: 0.8rem 0.75rem;
+        vertical-align: middle;
+        font-size: 0.86rem;
+    }
+
+    .sale-date {
+        display: grid;
+        gap: 0.12rem;
+        white-space: nowrap;
+    }
+
+    .sale-date time {
+        color: var(--clario-muted);
+        font-size: 0.73rem;
+    }
+
+    .sale-id {
+        color: var(--clario-primary);
+        font-weight: 750;
+        white-space: nowrap;
+    }
+
+    .sale-customer {
+        font-weight: 650;
+    }
+
+    .sale-amount {
+        font-weight: 750;
+        white-space: nowrap;
+    }
+
+    .sale-status {
+        display: inline-flex;
+        padding: 0.3rem 0.6rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .sale-status--paid {
+        border-color: #cfe7d4;
+        background: #eef8f0;
+        color: #286d3b;
+    }
+
+    .sale-status--partial {
+        border-color: #f0dfb6;
+        background: #fff8e8;
+        color: #805c16;
+    }
+
+    .sale-status--credit {
+        border-color: #d6e2f0;
+        background: #f0f5fb;
+        color: #42648b;
+    }
+
+    .sale-details-link {
+        min-height: 36px;
+        padding: 0.35rem 0.7rem;
+        border-radius: 8px;
+        font-size: 0.78rem;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+
+    .sales-empty {
+        display: grid;
+        justify-items: center;
+        padding: clamp(2rem, 7vw, 3.5rem) 1.25rem;
+        text-align: center;
+    }
+
+    .sales-empty-icon {
+        display: grid;
+        width: 58px;
+        height: 58px;
+        margin-bottom: 1rem;
+        place-items: center;
+        border-radius: 18px;
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+        font-size: 1.7rem;
+    }
+
+    .sales-empty h3 {
+        margin: 0 0 0.4rem;
+        font-size: 1.08rem;
+    }
+
+    .sales-empty p {
+        max-width: 390px;
+        margin: 0;
+        color: var(--clario-muted);
+        font-size: 0.88rem;
+        line-height: 1.55;
+    }
+
+    .sales-empty .btn {
+        min-height: 44px;
+        margin-top: 1.1rem;
+    }
+
+    .sales-history-card .dt-container .dt-layout-row {
+        gap: 0.75rem;
+    }
+
+    .sales-history-card .dt-search input,
+    .sales-history-card .dt-length select {
+        min-height: 38px;
+        border: 1px solid var(--clario-border);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--clario-ink);
+    }
+
+    .sales-history-card .dt-search input {
+        padding: 0.35rem 0.65rem;
+    }
+
+    @media (max-width: 767.98px) {
+        .sales-heading {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .sales-heading-actions {
+            width: 100%;
+        }
+
+        .sales-heading-actions .btn {
+            flex: 1 1 auto;
+        }
+
+        .sales-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.65rem;
+        }
+
+        .sales-stat {
+            gap: 0.65rem;
+            padding: 0.8rem;
+        }
+
+        .sales-stat:last-child {
+            grid-column: 1 / -1;
+        }
+
+        .sales-history-header {
+            padding: 0.95rem 1rem;
+        }
+
+        .sales-table-wrap {
+            padding: 0.5rem 0.85rem 0.9rem;
+        }
+
+        .sales-history-card .dt-container .dt-layout-row:first-child {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .sales-history-card .dt-search input {
+            width: min(100%, 260px);
+        }
+    }
+
+    @media (max-width: 420px) {
+        .sales-summary {
+            grid-template-columns: 1fr;
+        }
+
+        .sales-stat:last-child {
+            grid-column: auto;
+        }
+
+        .sales-heading-actions {
+            flex-direction: column;
+        }
+
+        .sales-heading-actions .btn {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="card-title">Sales History</h5>
-            <div class="d-flex gap-2">
-                {% if perms.sales.export_sale and request.user|has_feature:'excel_export' %}
-                    <a href="{% url 'sales:export' %}" class="btn btn-outline-primary">Export to Excel</a>
-                {% endif %}
+<main class="container-xxl flex-grow-1 container-p-y sales-page">
+    <header class="sales-heading">
+        <div>
+            <p class="sales-eyebrow">Point of sale</p>
+            <h1>Sales history</h1>
+            <p>Review transactions, payment methods, and balances for your store.</p>
+        </div>
+        <div class="sales-heading-actions">
+            {% if perms.sales.export_sale and request.user|has_feature:'excel_export' %}
+                <a href="{% url 'sales:export' %}" class="btn btn-outline-primary">
+                    <i class="bx bx-download" aria-hidden="true"></i>
+                    Export
+                </a>
+            {% endif %}
+            {% if perms.sales.add_sale %}
+                <a href="{% url 'sales:add' %}" class="btn btn-primary">
+                    <i class="bx bx-plus" aria-hidden="true"></i>
+                    Record sale
+                </a>
+            {% endif %}
+        </div>
+    </header>
+
+    <section class="sales-summary" aria-label="Sales summary">
+        <article class="sales-stat">
+            <span class="sales-stat-icon" aria-hidden="true"><i class="bx bx-receipt"></i></span>
+            <div class="sales-stat-copy">
+                <span>Transactions</span>
+                <strong>{{ transaction_count }}</strong>
+                <small>Total recorded sales</small>
+            </div>
+        </article>
+        <article class="sales-stat sales-stat--value">
+            <span class="sales-stat-icon" aria-hidden="true"><i class="bx bx-trending-up"></i></span>
+            <div class="sales-stat-copy">
+                <span>Total sales value</span>
+                <strong>GHS {{ total_sales_value|floatformat:2 }}</strong>
+                <small>Across all transactions</small>
+            </div>
+        </article>
+        <article class="sales-stat sales-stat--balance">
+            <span class="sales-stat-icon" aria-hidden="true"><i class="bx bx-time-five"></i></span>
+            <div class="sales-stat-copy">
+                <span>Balance due</span>
+                <strong>GHS {{ outstanding_balance|floatformat:2 }}</strong>
+                <small>Payments still outstanding</small>
+            </div>
+        </article>
+    </section>
+
+    <section class="card sales-history-card" aria-labelledby="sales-history-title">
+        <header class="sales-history-header">
+            <div>
+                <h2 id="sales-history-title">Transactions</h2>
+                <p>Newest sales appear first.</p>
+            </div>
+            <span class="sales-record-count">{{ transaction_count }} sale{{ transaction_count|pluralize }}</span>
+        </header>
+
+        {% if transaction_count %}
+            <div class="table-responsive sales-table-wrap">
+                <table class="table display sales-table" id="saleTable">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Sale ID</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Total</th>
+                            <th scope="col">Method</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in sales %}
+                            <tr>
+                                <td>
+                                    <span class="sale-date">
+                                        <time datetime="{{ sale.created_at|date:'c' }}">{{ sale.created_at|date:"M j, Y" }}</time>
+                                        <time>{{ sale.created_at|date:"g:i A" }}</time>
+                                    </span>
+                                </td>
+                                <td><span class="sale-id">#{{ sale.pk }}</span></td>
+                                <td><span class="sale-customer">{{ sale.customer.name|default:"Walk-in customer" }}</span></td>
+                                <td><span class="sale-amount">GHS {{ sale.total_amount|floatformat:2 }}</span></td>
+                                <td>{{ sale.get_payment_method_display }}</td>
+                                <td>
+                                    <span class="sale-status {% if sale.status == 'paid' %}sale-status--paid{% elif sale.status == 'partially_paid' %}sale-status--partial{% else %}sale-status--credit{% endif %}">
+                                        {{ sale.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'sales:detail' sale.pk %}" class="btn btn-outline-primary sale-details-link">View sale</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="sales-empty" role="status">
+                <span class="sales-empty-icon" aria-hidden="true"><i class="bx bx-receipt"></i></span>
+                <h3>No sales recorded yet</h3>
+                <p>Once you complete a transaction, it will appear here with its customer, payment method, and balance details.</p>
                 {% if perms.sales.add_sale %}
-                    <a href="{% url 'sales:add' %}" class="btn btn-primary">Record New Sale</a>
+                    <a href="{% url 'sales:add' %}" class="btn btn-primary">
+                        <i class="bx bx-plus" aria-hidden="true"></i>
+                        Record your first sale
+                    </a>
                 {% endif %}
             </div>
-        </div>
-        <div class="table-responsive p-4">
-            <table class="table display" id="saleTable">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>ID</th>
-                        <th>Customer</th>
-                        <th>Amount</th>
-                        <th>Method</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for sale in sales %}
-                    <tr>
-                        <td>{{ sale.created_at|date:"Y-m-d H:i" }}</td>
-                        <td>#{{ sale.pk }}</td>
-                        <td>{{ sale.customer.name|default:"Walk-in" }}</td>
-                        <td>{{ sale.total_amount }}</td>
-                        <td>{{ sale.get_payment_method_display }}</td>
-                        <td>
-                            <a href="{% url 'sales:detail' sale.pk %}" class="btn btn-sm btn-info">Details</a>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
+        {% endif %}
+    </section>
+</main>
 {% endblock %}
 
 {% block scripts %}
+{% if transaction_count %}
 <script>
-    new DataTable("#saleTable", { order: [[0, 'desc']] });
+    new DataTable("#saleTable", {
+        order: [[0, "desc"]],
+        pageLength: 10,
+        language: {
+            search: "Search sales:",
+            lengthMenu: "Show _MENU_ sales"
+        }
+    });
 </script>
+{% endif %}
 {% endblock %}

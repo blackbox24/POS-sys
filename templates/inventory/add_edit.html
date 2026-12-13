@@ -1,31 +1,202 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
 {% block title %}{{ title }}{% endblock %}
 
+{% block styles %}
+<style>
+    .product-form-page { max-width: 1160px; margin-inline: auto; }
+    .product-form-back { display: inline-flex; min-height: 42px; align-items: center; gap: 0.4rem; margin-bottom: 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--clario-border); border-radius: 9px; background: var(--clario-surface); color: var(--clario-ink); font-size: 0.8rem; font-weight: 650; text-decoration: none; }
+    .product-form-back:hover { border-color: var(--clario-primary); background: var(--clario-primary-soft); color: var(--clario-primary); }
+    .product-form-heading { margin-bottom: 1.15rem; }
+    .product-form-eyebrow { margin: 0 0 0.3rem; color: var(--clario-primary); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .product-form-heading h1 { margin: 0; color: var(--clario-ink); font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: -0.035em; }
+    .product-form-heading p:last-child { margin: 0.4rem 0 0; color: var(--clario-muted); font-size: 0.86rem; }
+    .product-form-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(16rem, 0.75fr); align-items: start; gap: 1rem; }
+    .product-form-card, .product-form-guide { overflow: hidden; border: 1px solid var(--clario-border); border-radius: 14px; background: var(--clario-surface); box-shadow: 0 3px 12px rgba(34, 54, 38, 0.035); }
+    .product-form-card__header, .product-form-guide__header { padding: 1.1rem 1.25rem; border-bottom: 1px solid var(--clario-border); }
+    .product-form-card__header h2, .product-form-guide__header h2 { margin: 0; color: var(--clario-ink); font-size: 1rem; font-weight: 750; }
+    .product-form-card__header p, .product-form-guide__header p { margin: 0.25rem 0 0; color: var(--clario-muted); font-size: 0.77rem; line-height: 1.5; }
+    .product-form-card__body { padding: 1.25rem; }
+    .product-form-alert { display: flex; align-items: flex-start; gap: 0.65rem; margin-bottom: 1.1rem; padding: 0.8rem 0.9rem; border: 1px solid #f0c9c2; border-radius: 9px; background: #fff4f1; color: #8f3425; font-size: 0.8rem; line-height: 1.45; }
+    .product-form-alert i { flex: 0 0 auto; margin-top: 0.05rem; font-size: 1.05rem; }
+    .product-form-alert p { margin: 0; }
+    .product-form-section + .product-form-section { margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid var(--clario-border); }
+    .product-form-section__heading { margin: 0 0 0.9rem; color: var(--clario-ink); font-size: 0.86rem; font-weight: 750; }
+    .product-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .product-form-fields__section { grid-column: 1 / -1; margin: 0 0 -0.25rem; color: var(--clario-ink); font-size: 0.86rem; font-weight: 750; }
+    .product-field { min-width: 0; }
+    .product-field--wide { grid-column: 1 / -1; }
+    .product-field__label-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.4rem; }
+    .product-field__label { margin: 0; color: var(--clario-ink); font-size: 0.78rem; font-weight: 700; }
+    .product-field__requirement { flex: 0 0 auto; color: var(--clario-muted); font-size: 0.66rem; font-weight: 650; }
+    .product-field__requirement--required { color: var(--clario-primary); }
+    .product-field input, .product-field select { width: 100%; min-height: 46px; border: 1px solid var(--clario-border); border-radius: 9px; background-color: #fff; color: var(--clario-ink); font-size: 0.85rem; transition: border-color 140ms ease, box-shadow 140ms ease; }
+    .product-field input { padding: 0.65rem 0.75rem; }
+    .product-field select { padding: 0.55rem 2rem 0.55rem 0.75rem; }
+    .product-field input:focus, .product-field select:focus { border-color: var(--clario-primary); box-shadow: 0 0 0 3px rgba(40, 122, 63, 0.12); outline: 0; }
+    .product-field input[readonly] { background: #f5f7f5; color: #68756c; }
+    .product-field .select2-container { width: 100% !important; }
+    .product-field .select2-container--default .select2-selection--single { min-height: 46px; border: 1px solid var(--clario-border); border-radius: 9px; background: #fff; }
+    .product-field .select2-container--default .select2-selection--single .select2-selection__rendered { min-height: 44px; padding-left: 0.75rem; color: var(--clario-ink); line-height: 44px; }
+    .product-field .select2-container--default .select2-selection--single .select2-selection__placeholder { color: var(--clario-muted); }
+    .product-field .select2-container--default .select2-selection--single .select2-selection__arrow { top: 0.35rem; right: 0.35rem; }
+    .product-field__help { margin: 0.38rem 0 0; color: var(--clario-muted); font-size: 0.72rem; line-height: 1.45; }
+    .product-field__errors { margin: 0.4rem 0 0; padding: 0; color: #a53d2b; font-size: 0.73rem; font-weight: 600; list-style: none; }
+    .product-field--error input, .product-field--error select { border-color: #c94d3b; }
+    .product-field__generated { display: flex; min-height: 46px; align-items: center; gap: 0.5rem; padding: 0.65rem 0.75rem; border: 1px dashed var(--clario-border); border-radius: 9px; background: #f8faf8; color: var(--clario-muted); font-size: 0.78rem; }
+    .product-field__generated i { color: var(--clario-primary); font-size: 1rem; }
+    .product-form-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.3rem; padding-top: 1rem; border-top: 1px solid var(--clario-border); }
+    .product-form-actions .btn { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 0.4rem; padding-inline: 1rem; font-size: 0.82rem; font-weight: 700; }
+    .product-form-guide__body { padding: 1.15rem; }
+    .product-form-guide__note { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.85rem; border: 1px solid var(--clario-border); border-radius: 10px; background: #f8faf8; }
+    .product-form-guide__icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 10px; background: var(--clario-primary-soft); color: var(--clario-primary); font-size: 1.1rem; }
+    .product-form-guide__note strong { display: block; color: var(--clario-ink); font-size: 0.78rem; }
+    .product-form-guide__note p { margin: 0.2rem 0 0; color: var(--clario-muted); font-size: 0.74rem; line-height: 1.5; }
+    .product-form-guide__steps { display: grid; gap: 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+    .product-form-guide__step { display: grid; grid-template-columns: 25px minmax(0, 1fr); align-items: start; gap: 0.65rem; }
+    .product-form-guide__step-number { display: grid; width: 25px; height: 25px; place-items: center; border: 1px solid var(--clario-border); border-radius: 50%; color: var(--clario-primary); font-size: 0.68rem; font-weight: 800; }
+    .product-form-guide__step strong { display: block; color: var(--clario-ink); font-size: 0.76rem; }
+    .product-form-guide__step p { margin: 0.18rem 0 0; color: var(--clario-muted); font-size: 0.72rem; line-height: 1.45; }
+    @media (max-width: 900px) {
+        .product-form-layout { grid-template-columns: minmax(0, 1fr); }
+        .product-form-guide { grid-row: 2; }
+    }
+    @media (max-width: 575.98px) {
+        .product-form-heading { margin-bottom: 0.95rem; }
+        .product-form-card__header, .product-form-guide__header { padding: 0.95rem 1rem; }
+        .product-form-card__body { padding: 1rem; }
+        .product-form-fields { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+        .product-form-fields__section, .product-field--wide { grid-column: 1; }
+        .product-form-actions { flex-direction: column-reverse; }
+        .product-form-actions .btn { width: 100%; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header">
-            <h5 class="card-title">{{ title }}</h5>
-        </div>
-        <div class="card-body">
-            <form method="post">
-                {% csrf_token %}
-                <div class="row">
-                    {% for field in form %}
-                    <div class="col-md-6 mb-4">
-                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                        {{ field }}
-                        {% if field.errors %}
-                            <div class="invalid-feedback d-block">{{ field.errors|join:", " }}</div>
-                        {% endif %}
+<main class="container-xxl flex-grow-1 container-p-y product-form-page">
+    <a href="{% url 'inventory:list' %}" class="product-form-back">
+        <i class="bx bx-left-arrow-alt" aria-hidden="true"></i> Back to inventory
+    </a>
+
+    <header class="product-form-heading">
+        <p class="product-form-eyebrow">Product management</p>
+        <h1>{{ title }}</h1>
+        <p>{% if form.instance.pk %}Update the product details used in your catalog.{% else %}Add a product to your catalog so it is ready for sales and stock tracking.{% endif %}</p>
+    </header>
+
+    <div class="product-form-layout">
+        <section class="product-form-card" aria-labelledby="product-form-title">
+            <header class="product-form-card__header">
+                <h2 id="product-form-title">{% if form.instance.pk %}Product details{% else %}New product details{% endif %}</h2>
+                <p>Fields marked required must be completed before saving.</p>
+            </header>
+            <div class="product-form-card__body">
+                {% if form.errors %}
+                    <div class="product-form-alert" role="alert">
+                        <i class="bx bx-error-circle" aria-hidden="true"></i>
+                        <div>
+                            <strong>Please review the highlighted fields.</strong>
+                            {% if form.non_field_errors %}
+                                <ul class="product-field__errors">
+                                    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                                </ul>
+                            {% else %}
+                                <p>Correct the entries below, then try saving again.</p>
+                            {% endif %}
+                        </div>
                     </div>
-                    {% endfor %}
+                {% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="product-form-fields">
+                        <h3 class="product-form-fields__section">Product information</h3>
+                        {% for field in form %}
+                            {% if field.name == "current_selling_price" %}
+                                <h3 class="product-form-fields__section">Pricing and stock control</h3>
+                            {% endif %}
+                            <div class="product-field{% if field.name == 'name' or field.name == 'barcode' %} product-field--wide{% endif %}{% if field.errors %} product-field--error{% endif %}">
+                                <div class="product-field__label-row">
+                                    {% if field.name == "sku" and not form.instance.pk %}
+                                        <span class="product-field__label">{{ field.label }}</span>
+                                    {% else %}
+                                        <label class="product-field__label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.name == "current_selling_price" %} (GHS){% endif %}</label>
+                                    {% endif %}
+                                    <span class="product-field__requirement{% if field.field.required %} product-field__requirement--required{% endif %}">
+                                        {% if field.name == "sku" and not form.instance.pk %}Automatic{% elif field.field.required %}Required{% else %}Optional{% endif %}
+                                    </span>
+                                </div>
+                                {% if field.name == "sku" and not form.instance.pk %}
+                                    <div class="product-field__generated"><i class="bx bx-check-circle" aria-hidden="true"></i> Generated automatically when saved</div>
+                                {% else %}
+                                    {{ field }}
+                                {% endif %}
+                                {% if field.help_text %}
+                                    {% if field.name != "sku" or form.instance.pk %}<p class="product-field__help">{{ field.help_text }}</p>{% endif %}
+                                {% endif %}
+                                {% if field.name == "category" %}<p class="product-field__help">Search the list or choose Other if none of the categories fit.</p>{% endif %}
+                                {% if field.errors %}
+                                    <ul class="product-field__errors" id="{{ field.auto_id }}_errors" role="alert">
+                                        {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+                                    </ul>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="product-form-actions">
+                        <a href="{% url 'inventory:list' %}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bx bx-check" aria-hidden="true"></i>
+                            {% if form.instance.pk %}Save changes{% else %}Add product{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <aside class="product-form-guide" aria-labelledby="product-guide-title">
+            <header class="product-form-guide__header">
+                <h2 id="product-guide-title">A few helpful notes</h2>
+                <p>Know what happens after you save.</p>
+            </header>
+            <div class="product-form-guide__body">
+                <div class="product-form-guide__note">
+                    <span class="product-form-guide__icon" aria-hidden="true"><i class="bx bx-package"></i></span>
+                    <div>
+                        <strong>Stock starts at zero</strong>
+                        <p>Record a purchase after saving to add quantities to inventory.</p>
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-primary">Save Product</button>
-                <a href="{% url 'inventory:list' %}" class="btn btn-secondary">Cancel</a>
-            </form>
-        </div>
+                <ol class="product-form-guide__steps">
+                    <li class="product-form-guide__step">
+                        <span class="product-form-guide__step-number">1</span>
+                        <div><strong>Set the product details</strong><p>Name is required. Category and barcode can be added when available.</p></div>
+                    </li>
+                    <li class="product-form-guide__step">
+                        <span class="product-form-guide__step-number">2</span>
+                        <div><strong>Choose a selling price</strong><p>This is the price used when recording a sale.</p></div>
+                    </li>
+                    <li class="product-form-guide__step">
+                        <span class="product-form-guide__step-number">3</span>
+                        <div><strong>Set a reorder level</strong><p>You will be alerted when stock reaches this quantity or lower.</p></div>
+                    </li>
+                </ol>
+            </div>
+        </aside>
     </div>
-</div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const $productCategory = $(".product-category-select");
+    if ($productCategory.length && $.fn.select2) {
+        $productCategory.select2({
+            placeholder: "Search or select a category",
+            allowClear: true,
+            width: "100%"
+        });
+    }
+</script>
 {% endblock %}

@@ -2,98 +2,638 @@
 {% load static %}
 {% block title %}Record New Sale{% endblock %}
 
+{% block styles %}
+<style>
+    .sale-entry { --sale-accent: var(--clario-primary); }
+    .sale-entry__header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1.35rem;
+    }
+    .sale-entry__eyebrow {
+        margin: 0 0 0.35rem;
+        color: var(--clario-primary);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+    }
+    .sale-entry__header h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+    .sale-entry__description { max-width: 42rem; margin: 0.45rem 0 0; color: var(--clario-muted); }
+    .sale-entry__back {
+        display: inline-flex;
+        min-height: 42px;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 9px;
+        background: var(--clario-surface);
+        color: var(--clario-ink);
+        font-size: 0.84rem;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .sale-entry__back:hover { border-color: var(--clario-primary); background: var(--clario-primary-soft); color: var(--clario-primary); }
+    .sale-entry__back svg { width: 1rem; height: 1rem; }
+    .sale-progress { margin-bottom: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--clario-border); border-radius: 12px; background: var(--clario-surface); }
+    .sale-progress__meta { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; color: var(--clario-muted); font-size: 0.75rem; font-weight: 650; }
+    .sale-progress__meta strong { color: var(--clario-ink); }
+    .sale-progress__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+    .sale-progress__item { position: relative; display: flex; min-width: 0; align-items: center; gap: 0.55rem; color: var(--clario-muted); font-size: 0.78rem; font-weight: 650; }
+    .sale-progress__item:not(:last-child)::after { position: absolute; top: 50%; left: 2rem; z-index: 0; width: calc(100% - 1.7rem); height: 1px; background: var(--clario-border); content: ""; }
+    .sale-progress__number { position: relative; z-index: 1; display: grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border: 1px solid var(--clario-border); border-radius: 50%; background: var(--clario-surface); color: var(--clario-muted); font-size: 0.72rem; }
+    .sale-progress__item.is-current { color: var(--clario-primary); }
+    .sale-progress__item.is-current .sale-progress__number,
+    .sale-progress__item.is-complete .sale-progress__number { border-color: var(--clario-primary); background: var(--clario-primary); color: #fff; }
+    .sale-record-fields { margin: 0 0 1rem; padding: 0.75rem 1rem; border: 1px solid var(--clario-border); border-radius: 10px; background: #f9fbf9; }
+    .sale-record-fields strong { display: block; margin-bottom: 0.2rem; color: var(--clario-ink); font-size: 0.78rem; }
+    .sale-record-fields p { margin: 0; color: var(--clario-muted); font-size: 0.76rem; line-height: 1.5; }
+    .sale-step-panel[hidden] { display: none; }
+    .sale-step-panel { min-width: 0; }
+    .sale-step-actions { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+    .sale-step-actions--end { justify-content: flex-end; }
+    .sale-step-button { min-width: 9rem; min-height: 44px; }
+    .sale-entry__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); align-items: start; gap: 1rem; }
+    .sale-entry__main { display: grid; min-width: 0; gap: 1rem; }
+    .sale-entry__side { display: grid; gap: 1rem; }
+    .sale-panel {
+        min-width: 0;
+        padding: 1.2rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 14px;
+        background: var(--clario-surface);
+        box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045);
+    }
+    .sale-panel__heading {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.8rem;
+        margin-bottom: 1.15rem;
+    }
+    .sale-panel__step {
+        display: grid;
+        width: 2rem;
+        height: 2rem;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 10px;
+        background: var(--clario-primary-soft);
+        color: var(--clario-primary);
+        font-size: 0.75rem;
+        font-weight: 800;
+    }
+    .sale-panel__heading h2 { margin: 0; font-size: 1rem; letter-spacing: -0.02em; }
+    .sale-panel__heading p { margin: 0.2rem 0 0; color: var(--clario-muted); font-size: 0.8rem; }
+    .sale-entry__customer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+    .sale-entry__field { min-width: 0; }
+    .sale-entry__label-row { display: flex; min-height: 1.2rem; align-items: center; gap: 0.45rem; margin-bottom: 0.4rem; }
+    .sale-entry__field label { display: block; margin: 0; color: var(--clario-ink); font-size: 0.8rem; font-weight: 650; }
+    .sale-field-badge { display: inline-flex; align-items: center; padding: 0.12rem 0.4rem; border-radius: 999px; font-size: 0.62rem; font-weight: 750; line-height: 1.35; }
+    .sale-field-badge--optional { background: #f0f3f0; color: var(--clario-muted); }
+    .sale-field-badge--required { background: var(--clario-primary-soft); color: var(--clario-primary); }
+    .sale-entry__field .form-control, .sale-entry__field .form-select { width: 100%; }
+    .sale-entry__field-help { margin: 0.35rem 0 0; color: var(--clario-muted); font-size: 0.73rem; line-height: 1.4; }
+    .sale-entry__errors { margin: 0.35rem 0 0; padding: 0; color: #b54735; font-size: 0.76rem; list-style: none; }
+    .sale-items__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8rem; margin-bottom: 1rem; }
+    .sale-items__header .sale-panel__heading { margin: 0; }
+    .sale-items__add {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.7rem;
+        border: 1px solid var(--clario-primary);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--clario-primary);
+        font-size: 0.8rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .sale-items__add:hover { background: var(--clario-primary-soft); }
+    .sale-items__add svg { width: 1rem; height: 1rem; }
+    .sale-item-list { display: grid; gap: 0.7rem; }
+    .sale-item-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 7rem minmax(6.5rem, auto) 2.5rem;
+        align-items: end;
+        gap: 0.7rem;
+        padding: 0.85rem;
+        border: 1px solid var(--clario-border);
+        border-radius: 11px;
+        background: #fbfcfb;
+    }
+    .sale-item-row[hidden] { display: none; }
+    .sale-item-row .form-control, .sale-item-row .form-select { min-width: 0; }
+    .sale-item__meta { min-height: 1rem; margin: 0.35rem 0 0; color: var(--clario-muted); font-size: 0.72rem; }
+    .sale-item__meta.is-error { color: #b54735; font-weight: 650; }
+    .sale-item__subtotal { padding: 0 0.2rem 0.65rem; text-align: right; }
+    .sale-item__subtotal span { display: block; color: var(--clario-muted); font-size: 0.68rem; }
+    .sale-item__subtotal strong { display: block; margin-top: 0.15rem; color: var(--clario-ink); font-size: 0.82rem; white-space: nowrap; }
+    .sale-item__remove {
+        display: grid;
+        width: 2.4rem;
+        height: 2.4rem;
+        margin-bottom: 0.1rem;
+        place-items: center;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: #9a5147;
+    }
+    .sale-item__remove:hover:not(:disabled) { border-color: #f0d7d2; background: #fff1ee; color: #a93425; }
+    .sale-item__remove:disabled { color: #a8b0aa; cursor: not-allowed; }
+    .sale-item__remove svg { width: 1.05rem; height: 1.05rem; }
+    .sale-delete-field { display: none; }
+    .sale-items__hint { margin: 0.8rem 0 0; color: var(--clario-muted); font-size: 0.75rem; }
+    .sale-items__errors { margin: 0 0 0.75rem; padding: 0.65rem 0.8rem; border-radius: 8px; background: #fff1ee; color: #a93425; font-size: 0.8rem; }
+    .sale-entry__side .sale-panel { padding: 1.1rem; }
+    .sale-entry__payment { display: grid; gap: 0.9rem; }
+    .sale-entry__summary { position: sticky; top: 5.5rem; }
+    .sale-entry__summary h2 { font-size: 1.05rem; }
+    .sale-summary__total { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; padding: 0.1rem 0 0.9rem; border-bottom: 1px solid var(--clario-border); }
+    .sale-summary__total span { color: var(--clario-muted); font-size: 0.85rem; font-weight: 600; }
+    .sale-summary__total strong { color: var(--clario-ink); font-size: 1.45rem; letter-spacing: -0.04em; }
+    .sale-summary__rows { display: grid; gap: 0.6rem; padding: 0.85rem 0; }
+    .sale-summary__row { display: flex; justify-content: space-between; gap: 0.8rem; color: var(--clario-muted); font-size: 0.8rem; }
+    .sale-summary__row strong { color: var(--clario-ink); font-weight: 650; }
+    .sale-summary__due { padding-top: 0.7rem; border-top: 1px dashed var(--clario-border); }
+    .sale-summary__note { margin: 0 0 1rem; color: var(--clario-muted); font-size: 0.73rem; line-height: 1.5; }
+    .sale-entry__submit { width: 100%; min-height: 46px; }
+    .sale-entry__cancel { display: block; margin-top: 0.65rem; color: var(--clario-muted); font-size: 0.8rem; font-weight: 600; text-align: center; text-decoration: none; }
+    .sale-entry__cancel:hover { color: var(--clario-primary); }
+    .sale-delete-warning { margin: 0; color: #a93425; font-size: 0.78rem; }
+    @media (max-width: 991.98px) {
+        .sale-entry__layout { grid-template-columns: minmax(0, 1fr) 18rem; }
+        .sale-item-row { grid-template-columns: minmax(0, 1fr) 6.5rem minmax(5.5rem, auto) 2.25rem; gap: 0.5rem; }
+    }
+    @media (max-width: 767.98px) {
+        .sale-entry__layout { grid-template-columns: minmax(0, 1fr); }
+        .sale-entry__summary { position: static; }
+        .sale-entry__customer-grid { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+        .sale-entry__payment { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .sale-entry__payment .sale-panel__heading { grid-column: 1 / -1; }
+    }
+    @media (max-width: 520px) {
+        .sale-entry__header { flex-direction: column; }
+        .sale-entry__back { align-self: flex-start; }
+        .sale-progress { padding: 0.85rem; }
+        .sale-progress__list { gap: 0.35rem; }
+        .sale-progress__item { flex-direction: column; align-items: flex-start; gap: 0.3rem; font-size: 0.68rem; }
+        .sale-progress__item:not(:last-child)::after { top: 1rem; left: 1.75rem; width: calc(100% - 1.3rem); }
+        .sale-progress__number { width: 1.8rem; height: 1.8rem; }
+        .sale-panel { padding: 1rem; }
+        .sale-items__header { align-items: center; }
+        .sale-item-row { grid-template-columns: minmax(0, 1fr) minmax(5.5rem, auto) 2.25rem; align-items: end; padding: 0.7rem; }
+        .sale-item-row__product { grid-column: 1 / -1; grid-row: 1; }
+        .sale-item__subtotal { grid-column: 2; grid-row: 2; padding: 0.15rem 0 0; text-align: left; }
+        .sale-item__subtotal span, .sale-item__subtotal strong { display: inline; }
+        .sale-item__subtotal strong { margin-left: 0.25rem; }
+        .sale-item__remove { grid-column: 3; grid-row: 2; justify-self: end; margin: 0; }
+        .sale-entry__payment { grid-template-columns: minmax(0, 1fr); }
+        .sale-entry__payment .sale-panel__heading { grid-column: auto; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header">
-            <h5 class="card-title">Record New Sale</h5>
+<div class="container-xxl flex-grow-1 container-p-y sale-entry">
+    <header class="sale-entry__header">
+        <div>
+            <p class="sale-entry__eyebrow">Point of sale</p>
+            <h1>Record a sale</h1>
+            <p class="sale-entry__description">Add the products, choose how the customer is paying, and review the balance before saving.</p>
         </div>
-        <div class="card-body">
-            <form method="post" id="saleForm">
-                {% csrf_token %}
-                
-                <h5 class="mb-3">Customer Details</h5>
-                <div class="row">
-                    <div class="col-md-4 mb-3">
+        <a href="{% url 'sales:list' %}" class="sale-entry__back">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5M7.5 10H17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Sales history
+        </a>
+    </header>
+
+    <div class="sale-progress" aria-label="Sale setup progress">
+        <div class="sale-progress__meta">
+            <strong data-step-caption>Customer</strong>
+            <span data-step-count aria-live="polite">Step 1 of 3</span>
+        </div>
+        <ol class="sale-progress__list">
+            <li class="sale-progress__item is-current" data-step-indicator="0" aria-current="step">
+                <span class="sale-progress__number">1</span><span>Customer</span>
+            </li>
+            <li class="sale-progress__item" data-step-indicator="1">
+                <span class="sale-progress__number">2</span><span>Items</span>
+            </li>
+            <li class="sale-progress__item" data-step-indicator="2">
+                <span class="sale-progress__number">3</span><span>Payment &amp; review</span>
+            </li>
+        </ol>
+    </div>
+    <aside class="sale-record-fields" aria-label="Sale record fields">
+        <strong>Fields saved with this sale</strong>
+        <p>Customer full name, optional email and phone, product and quantity, payment method, and amount received. Total, balance due, and payment status are calculated automatically.</p>
+    </aside>
+
+    <form method="post" id="saleForm" novalidate>
+        {% csrf_token %}
+        {{ formset.management_form }}
+        <section class="sale-step-panel" data-step-panel="0" aria-labelledby="customer-heading">
+            <section class="sale-panel">
+                <div class="sale-panel__heading">
+                    <span class="sale-panel__step" aria-hidden="true">01</span>
+                    <div>
+                        <h2 id="customer-heading">Customer details</h2>
+                        <p>Enter the customer's full name. Email and phone are optional.</p>
+                    </div>
+                </div>
+                <div class="sale-entry__customer-grid">
+                    <div class="sale-entry__field">
+                        <div class="sale-entry__label-row">
+                            {{ form.customer_name.label_tag }}
+                            <span class="sale-field-badge sale-field-badge--required">Required</span>
+                        </div>
                         {{ form.customer_name }}
+                        {% for error in form.customer_name.errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
                     </div>
-                    <div class="col-md-4 mb-3">
+                    <div class="sale-entry__field">
+                        <div class="sale-entry__label-row">
+                            {{ form.customer_email.label_tag }}
+                            <span class="sale-field-badge sale-field-badge--optional">Optional</span>
+                        </div>
                         {{ form.customer_email }}
+                        {% for error in form.customer_email.errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
                     </div>
-                    <div class="col-md-4 mb-3">
+                    <div class="sale-entry__field">
+                        <div class="sale-entry__label-row">
+                            {{ form.customer_phone.label_tag }}
+                            <span class="sale-field-badge sale-field-badge--optional">Optional</span>
+                        </div>
                         {{ form.customer_phone }}
+                        {% for error in form.customer_phone.errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
                     </div>
+                </div>
+            </section>
+            <div class="sale-step-actions sale-step-actions--end">
+                <button type="button" class="btn btn-primary sale-step-button" data-step-next>Continue to items</button>
+            </div>
+        </section>
+
+        <section class="sale-step-panel" data-step-panel="1" aria-labelledby="items-heading" hidden>
+            <section class="sale-panel">
+                <div class="sale-items__header">
+                    <div class="sale-panel__heading">
+                        <span class="sale-panel__step" aria-hidden="true">02</span>
+                        <div>
+                            <h2 id="items-heading">Sale items</h2>
+                            <p>Add each product and the quantity sold.</p>
+                        </div>
+                    </div>
+                    <button type="button" id="add-item" class="sale-items__add">
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        Add item
+                    </button>
                 </div>
 
-                <h5 class="mt-4 mb-3">Sale Details</h5>
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        {{ form.payment_method.label_tag }}
-                        {{ form.payment_method }}
+                {% if formset.non_form_errors %}
+                    <div class="sale-items__errors" role="alert">{{ formset.non_form_errors }}</div>
+                {% endif %}
+                {% if not has_products %}
+                    <div class="sale-items__errors" role="status">
+                        There are no products in this store yet. <a href="{% url 'inventory:add' %}">Add a product</a> before recording a sale.
                     </div>
-                    <div class="col-md-6 mb-3">
-                        {{ form.paid_amount.label_tag }}
-                        {{ form.paid_amount }}
-                    </div>
-                </div>
-                
-                <h5 class="mt-4">Sale Items</h5>
-                {{ formset.management_form }}
-                <div id="formset-container">
+                {% endif %}
+                <p class="sale-delete-warning" id="sale-stock-error" role="alert" hidden></p>
+
+                <div id="formset-container" class="sale-item-list" data-searchable-select-container>
                     {% for item_form in formset %}
-                        <div class="row mb-3 sale-item-row align-items-center">
-                            <div class="col-md-5">{{ item_form.product }}</div>
-                            <div class="col-md-3">{{ item_form.quantity }}</div>
-                            <div class="col-md-2">
-                                <button type="button" class="btn btn-danger btn-sm remove-item">Delete</button>
+                        <div class="sale-item-row" data-sale-item>
+                            <div class="sale-entry__field sale-item-row__product">
+                                <div class="sale-entry__label-row">
+                                    {{ item_form.product.label_tag }}
+                                    <span class="sale-field-badge sale-field-badge--required">Required</span>
+                                </div>
+                                {{ item_form.product }}
+                                <p class="sale-item__meta" data-product-meta aria-live="polite"></p>
+                                {% for error in item_form.non_field_errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
+                                {% for error in item_form.product.errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
                             </div>
+                            <div class="sale-entry__field">
+                                <div class="sale-entry__label-row">
+                                    {{ item_form.quantity.label_tag }}
+                                    <span class="sale-field-badge sale-field-badge--required">Required</span>
+                                </div>
+                                {{ item_form.quantity }}
+                                {% for error in item_form.quantity.errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
+                            </div>
+                            <div class="sale-item__subtotal">
+                                <span>Line total</span>
+                                <strong data-line-total>GHS 0.00</strong>
+                            </div>
+                            <button type="button" class="sale-item__remove" data-remove-item aria-label="Remove item" title="At least one item is required" disabled>
+                                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 6h11m-9.5 0 .6 10h5.8l.6-10M8 6V4.5h4V6m-3 3v4m2-4v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                            <span class="sale-delete-field">{{ item_form.DELETE }}</span>
                         </div>
                     {% endfor %}
                 </div>
-                
-                <button type="button" id="add-item" class="btn btn-secondary btn-sm mb-3">Add Item</button>
-                <br>
-                <button type="submit" class="btn btn-primary">Complete Sale</button>
-                <a href="{% url 'sales:list' %}" class="btn btn-secondary">Cancel</a>
-            </form>
-        </div>
-    </div>
+                <p class="sale-items__hint">Prices and stock update when you choose a product. The sale total is calculated from current selling prices.</p>
+            </section>
+            <div class="sale-step-actions">
+                <button type="button" class="btn btn-outline-secondary sale-step-button" data-step-back>Back to customer</button>
+                <button type="button" class="btn btn-primary sale-step-button" data-step-next>Continue to payment</button>
+            </div>
+        </section>
+
+        <section class="sale-step-panel" data-step-panel="2" aria-labelledby="payment-heading" hidden>
+            <div class="sale-entry__layout">
+                <div class="sale-entry__main">
+                    <section class="sale-panel">
+                        <div class="sale-panel__heading">
+                            <span class="sale-panel__step" aria-hidden="true">03</span>
+                            <div>
+                                <h2 id="payment-heading">Payment details</h2>
+                                <p>Choose the payment method and record what the customer is paying now.</p>
+                            </div>
+                        </div>
+                        {% for error in form.non_field_errors %}<p class="sale-entry__errors" role="alert">{{ error }}</p>{% endfor %}
+                        <div class="sale-entry__payment">
+                            <div class="sale-entry__field">
+                                <div class="sale-entry__label-row">
+                                    {{ form.payment_method.label_tag }}
+                                    <span class="sale-field-badge sale-field-badge--required">Required</span>
+                                </div>
+                                {{ form.payment_method }}
+                                {% if form.payment_method.help_text %}<p class="sale-entry__field-help">{{ form.payment_method.help_text }}</p>{% endif %}
+                                {% for error in form.payment_method.errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
+                            </div>
+                            <div class="sale-entry__field">
+                                <div class="sale-entry__label-row">
+                                    {{ form.paid_amount.label_tag }}
+                                    <span class="sale-field-badge sale-field-badge--required">Required</span>
+                                </div>
+                                {{ form.paid_amount }}
+                                <p class="sale-entry__field-help">Enter 0.00 if no payment has been received yet.</p>
+                                {% for error in form.paid_amount.errors %}<p class="sale-entry__errors">{{ error }}</p>{% endfor %}
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <aside class="sale-entry__side" aria-label="Sale summary">
+                    <section class="sale-panel sale-entry__summary" aria-labelledby="summary-heading">
+                        <p class="sale-entry__eyebrow">Review</p>
+                        <h2 id="summary-heading" class="mb-3">Sale summary</h2>
+                        <div class="sale-summary__total">
+                            <span>Estimated total</span>
+                            <strong data-sale-total>GHS 0.00</strong>
+                        </div>
+                        <div class="sale-summary__rows">
+                            <div class="sale-summary__row"><span>Items</span><strong data-item-count>0</strong></div>
+                            <div class="sale-summary__row"><span>Paid now</span><strong data-paid-total>GHS 0.00</strong></div>
+                            <div class="sale-summary__row sale-summary__due"><span data-balance-label>Balance due</span><strong data-balance-total>GHS 0.00</strong></div>
+                        </div>
+                        <p class="sale-summary__note">The final total uses each product's current selling price. Confirm quantities and payment before completing the sale.</p>
+                        <button type="submit" class="btn btn-primary sale-entry__submit">Complete sale</button>
+                        <a href="{% url 'sales:list' %}" class="sale-entry__cancel">Cancel and return to sales</a>
+                    </section>
+                </aside>
+            </div>
+            <div class="sale-step-actions">
+                <button type="button" class="btn btn-outline-secondary sale-step-button" data-step-back>Back to items</button>
+            </div>
+        </section>
+    </form>
 </div>
 
 <script id="empty-form" type="text/template">
-    <div class="row mb-3 sale-item-row align-items-center">
-        <div class="col-md-5">{{ formset.empty_form.product }}</div>
-        <div class="col-md-3">{{ formset.empty_form.quantity }}</div>
-        <div class="col-md-2">
-            <button type="button" class="btn btn-danger btn-sm remove-item">Delete</button>
+    <div class="sale-item-row" data-sale-item>
+        <div class="sale-entry__field sale-item-row__product">
+            <div class="sale-entry__label-row">
+                {{ formset.empty_form.product.label_tag }}
+                <span class="sale-field-badge sale-field-badge--required">Required</span>
+            </div>
+            {{ formset.empty_form.product }}
+            <p class="sale-item__meta" data-product-meta aria-live="polite"></p>
         </div>
+        <div class="sale-entry__field">
+            <div class="sale-entry__label-row">
+                {{ formset.empty_form.quantity.label_tag }}
+                <span class="sale-field-badge sale-field-badge--required">Required</span>
+            </div>
+            {{ formset.empty_form.quantity }}
+        </div>
+        <div class="sale-item__subtotal">
+            <span>Line total</span>
+            <strong data-line-total>GHS 0.00</strong>
+        </div>
+        <button type="button" class="sale-item__remove" data-remove-item aria-label="Remove item">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 6h11m-9.5 0 .6 10h5.8l.6-10M8 6V4.5h4V6m-3 3v4m2-4v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span class="sale-delete-field">{{ formset.empty_form.DELETE }}</span>
     </div>
 </script>
+{% endblock %}
 
+{% block scripts %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const formsetContainer = document.getElementById('formset-container');
-        const addButton = document.getElementById('add-item');
-        const totalForms = document.getElementById('id_items-TOTAL_FORMS');
-        const emptyFormTemplate = document.getElementById('empty-form').innerHTML;
+    document.addEventListener("DOMContentLoaded", () => {
+        const form = document.getElementById("saleForm");
+        const formsetContainer = document.getElementById("formset-container");
+        const addButton = document.getElementById("add-item");
+        const totalForms = document.getElementById("id_items-TOTAL_FORMS");
+        const template = document.getElementById("empty-form");
+        const paidAmount = document.getElementById("id_paid_amount");
+        const stockError = document.getElementById("sale-stock-error");
+        const currency = (amount) => `GHS ${amount.toFixed(2)}`;
 
-        addButton.addEventListener('click', function() {
-            const formCount = parseInt(totalForms.value);
-            const newFormHtml = emptyFormTemplate.replace(/__prefix__/g, formCount);
-            
-            const div = document.createElement('div');
-            div.innerHTML = newFormHtml;
-            formsetContainer.appendChild(div.firstElementChild);
-            
-            totalForms.value = formCount + 1;
+        if (!form || !formsetContainer || !addButton || !totalForms || !template) return;
+
+        const panels = [...form.querySelectorAll("[data-step-panel]")];
+        const indicators = [...document.querySelectorAll("[data-step-indicator]")];
+        const stepCaption = document.querySelector("[data-step-caption]");
+        const stepCount = document.querySelector("[data-step-count]");
+        const stepNames = ["Customer", "Items", "Payment & review"];
+
+        let currentStep = 0;
+        const showStep = (index, moveFocus = false) => {
+            currentStep = index;
+            panels.forEach((panel, panelIndex) => {
+                panel.hidden = panelIndex !== index;
+            });
+            indicators.forEach((indicator, indicatorIndex) => {
+                indicator.classList.toggle("is-current", indicatorIndex === index);
+                indicator.classList.toggle("is-complete", indicatorIndex < index);
+                if (indicatorIndex === index) {
+                    indicator.setAttribute("aria-current", "step");
+                } else {
+                    indicator.removeAttribute("aria-current");
+                }
+            });
+            stepCaption.textContent = stepNames[index];
+            stepCount.textContent = `Step ${index + 1} of ${panels.length}`;
+
+            if (moveFocus) {
+                const heading = panels[index].querySelector("h2");
+                heading.setAttribute("tabindex", "-1");
+                heading.focus();
+                panels[index].scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        };
+
+        const firstInvalidControl = (panel) =>
+            [...panel.querySelectorAll("input, select, textarea")].find(
+                (control) => !control.disabled && !control.closest("[data-sale-item][hidden]") && !control.checkValidity(),
+            );
+        const validateCurrentStep = () => {
+            const invalidControl = firstInvalidControl(panels[currentStep]);
+            if (invalidControl) {
+                invalidControl.reportValidity();
+                invalidControl.focus();
+                return false;
+            }
+            if (currentStep === 1 && !stockError.hidden) {
+                stockError.scrollIntoView({ behavior: "smooth", block: "center" });
+                return false;
+            }
+            return true;
+        };
+
+        const firstErrorPanel = panels.findIndex((panel) =>
+            panel.querySelector(".sale-entry__errors, .sale-items__errors"),
+        );
+        showStep(firstErrorPanel >= 0 ? firstErrorPanel : 0);
+
+        form.querySelectorAll("[data-step-next]").forEach((button) => {
+            button.addEventListener("click", () => {
+                if (!validateCurrentStep()) return;
+                showStep(Math.min(currentStep + 1, panels.length - 1), true);
+            });
         });
 
-        formsetContainer.addEventListener('click', function(e) {
-            if (e.target.classList.contains('remove-item')) {
-                e.target.closest('.sale-item-row').remove();
-                totalForms.value = parseInt(totalForms.value) - 1;
+        form.querySelectorAll("[data-step-back]").forEach((button) => {
+            button.addEventListener("click", () => showStep(Math.max(currentStep - 1, 0), true));
+        });
+
+        const activeRows = () => [...formsetContainer.querySelectorAll("[data-sale-item]:not([hidden])")];
+
+        const updateRemoveButtons = () => {
+            const rows = activeRows();
+            rows.forEach((row) => {
+                const button = row.querySelector("[data-remove-item]");
+                button.disabled = rows.length <= 1;
+                button.title = button.disabled ? "At least one item is required" : "Remove item";
+            });
+        };
+
+        const updateSummary = () => {
+            const rows = activeRows();
+            const requestedByProduct = new Map();
+            let total = 0;
+            let quantityTotal = 0;
+
+            rows.forEach((row) => {
+                const productSelect = row.querySelector("select");
+                const quantityInput = row.querySelector('input[type="number"]');
+                const option = productSelect.selectedOptions[0];
+                const price = Number(option?.dataset.price || 0);
+                const available = Number(option?.dataset.stock || 0);
+                const quantity = Math.max(Number(quantityInput.value) || 0, 0);
+                const productId = productSelect.value;
+                const lineTotal = price * quantity;
+
+                productSelect.setCustomValidity(productId ? "" : "Choose a product for this sale item.");
+                quantityInput.setCustomValidity(quantity >= 1 ? "" : "Enter a quantity of at least 1.");
+                row.querySelector("[data-line-total]").textContent = currency(lineTotal);
+                const meta = row.querySelector("[data-product-meta]");
+
+                if (!productId) {
+                    meta.textContent = "";
+                    meta.classList.remove("is-error");
+                    return;
+                }
+
+                const requested = (requestedByProduct.get(productId)?.requested || 0) + quantity;
+                requestedByProduct.set(productId, { requested, available, meta });
+                meta.textContent = `GHS ${price.toFixed(2)} each · ${available} in stock`;
+                meta.classList.remove("is-error");
+                total += lineTotal;
+                quantityTotal += quantity;
+            });
+
+            let stockMessage = "";
+            requestedByProduct.forEach(({ requested, available, meta }) => {
+                if (requested > available) {
+                    stockMessage = `Quantity exceeds available stock (${available}). Update the item quantities to continue.`;
+                    meta.textContent = `Only ${available} in stock · ${requested} requested`;
+                    meta.classList.add("is-error");
+                }
+            });
+
+            stockError.hidden = !stockMessage;
+            stockError.textContent = stockMessage;
+            document.querySelector("[data-sale-total]").textContent = currency(total);
+            document.querySelector("[data-item-count]").textContent = `${rows.length} line${rows.length === 1 ? "" : "s"} · ${quantityTotal} unit${quantityTotal === 1 ? "" : "s"}`;
+
+            const paid = Math.max(Number(paidAmount.value) || 0, 0);
+            const changeDue = paid > total;
+            document.querySelector("[data-paid-total]").textContent = currency(paid);
+            document.querySelector("[data-balance-label]").textContent = changeDue ? "Change due" : "Balance due";
+            document.querySelector("[data-balance-total]").textContent = currency(Math.abs(total - paid));
+            updateRemoveButtons();
+        };
+
+        addButton.addEventListener("click", () => {
+            const index = Number.parseInt(totalForms.value, 10);
+            const rowHtml = template.innerHTML.replace(/__prefix__/g, String(index));
+            const holder = document.createElement("div");
+            holder.innerHTML = rowHtml.trim();
+            formsetContainer.appendChild(holder.firstElementChild);
+            totalForms.value = String(index + 1);
+            updateSummary();
+            formsetContainer.lastElementChild.querySelector("select").focus();
+        });
+
+        formsetContainer.addEventListener("click", (event) => {
+            const button = event.target.closest("[data-remove-item]");
+            if (!button || button.disabled) return;
+
+            const row = button.closest("[data-sale-item]");
+            const deleteField = row.querySelector('input[name$="-DELETE"]');
+            if (deleteField) deleteField.checked = true;
+            row.hidden = true;
+            updateSummary();
+            activeRows()[0]?.querySelector("select").focus();
+        });
+
+        formsetContainer.addEventListener("input", updateSummary);
+        formsetContainer.addEventListener("change", updateSummary);
+        paidAmount.addEventListener("input", updateSummary);
+        form.addEventListener("submit", (event) => {
+            const invalidStep = panels.findIndex((panel) => firstInvalidControl(panel));
+            if (invalidStep >= 0) {
+                event.preventDefault();
+                showStep(invalidStep, true);
+                const invalidControl = firstInvalidControl(panels[invalidStep]);
+                invalidControl?.reportValidity();
+                invalidControl?.focus();
+                return;
+            }
+
+            if (!activeRows().length || !stockError.hidden) {
+                event.preventDefault();
+                showStep(1, true);
+                if (!activeRows().length) {
+                    stockError.hidden = false;
+                    stockError.textContent = "Add at least one product before completing this sale.";
+                }
+                stockError.scrollIntoView({ behavior: "smooth", block: "center" });
             }
         });
+
+        updateSummary();
     });
 </script>
 {% endblock %}

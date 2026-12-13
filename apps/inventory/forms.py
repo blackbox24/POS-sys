@@ -1,6 +1,8 @@
+from typing import cast
+
 from django import forms
 
-from .models import Product, Purchase, PurchaseItem
+from .models import Category, Product, Purchase, PurchaseItem
 
 
 class ProductForm(forms.ModelForm):
@@ -9,7 +11,7 @@ class ProductForm(forms.ModelForm):
         fields = ["name", "category", "sku", "barcode", "current_selling_price", "reorder_level"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Enter product name"}),
-            "category": forms.Select(attrs={"class": "form-select"}),
+            "category": forms.Select(attrs={"class": "form-select product-category-select"}),
             "sku": forms.TextInput(attrs={"class": "form-control", "readonly": "readonly", "placeholder": "Auto-generated"}),
             "barcode": forms.TextInput(attrs={"class": "form-control", "placeholder": "Scan or enter barcode"}),
             "current_selling_price": forms.NumberInput(attrs={"class": "form-control", "placeholder": "0.00"}),
@@ -30,6 +32,10 @@ class ProductForm(forms.ModelForm):
             "current_selling_price": "The price at which the product is sold.",
             "reorder_level": "Threshold quantity to trigger restocking alert.",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        cast("forms.ModelChoiceField[Category]", self.fields["category"]).queryset = Category.objects.order_by("name")
 
 
 class PurchaseForm(forms.ModelForm):
@@ -59,25 +65,51 @@ class PurchaseForm(forms.ModelForm):
             self.fields["budget"].required = True
 
 
-PurchaseItemFormSet = forms.inlineformset_factory(  # type: ignore
+class PurchaseItemForm(forms.ModelForm):
+    class Meta:
+        model = PurchaseItem
+        fields = ["product", "quantity", "cost_price"]
+        widgets = {
+            "product": forms.Select(attrs={"class": "form-select purchase-product-select"}),
+            "quantity": forms.NumberInput(attrs={"class": "form-control", "placeholder": "Enter quantity", "min": 1}),
+            "cost_price": forms.NumberInput(attrs={"class": "form-control", "placeholder": "0.00", "min": 0, "step": "0.01"}),
+        }
+        labels = {
+            "product": "Product",
+            "quantity": "Quantity received",
+            "cost_price": "Unit cost",
+        }
+        help_texts = {
+            "product": "Choose a product from your inventory.",
+            "quantity": "Number of units added to stock.",
+            "cost_price": "Purchase cost per unit, in GHS.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        store = kwargs.pop("store", None)
+        super().__init__(*args, **kwargs)
+        product_queryset = Product.objects.none() if store is None else Product.objects.filter(store=store)
+        cast("forms.ModelChoiceField[Product]", self.fields["product"]).queryset = product_queryset.order_by("name")
+
+    def clean_quantity(self):
+        quantity = self.cleaned_data["quantity"]
+        if quantity < 1:
+            raise forms.ValidationError("Enter at least one unit.")
+        return quantity
+
+    def clean_cost_price(self):
+        cost_price = self.cleaned_data["cost_price"]
+        if cost_price < 0:
+            raise forms.ValidationError("Unit cost cannot be negative.")
+        return cost_price
+
+
+PurchaseItemFormSet = forms.inlineformset_factory(
     Purchase,
     PurchaseItem,
-    fields=["product", "quantity", "cost_price"],
-    extra=1,
-    can_delete=False,
-    widgets={
-        "product": forms.Select(attrs={"class": "form-select"}),
-        "quantity": forms.NumberInput(attrs={"class": "form-control", "placeholder": "Enter quantity"}),
-        "cost_price": forms.NumberInput(attrs={"class": "form-control", "placeholder": "0.00"}),
-    },
-    labels={
-        "product": "Product",
-        "quantity": "Quantity",
-        "cost_price": "Cost Price",
-    },
-    help_texts={
-        "product": "Select the item being purchased.",
-        "quantity": "The number of units purchased.",
-        "cost_price": "Enter the cost price per unit",
-    },
+    form=PurchaseItemForm,
+    extra=0,
+    can_delete=True,
+    min_num=1,
+    validate_min=True,
 )
