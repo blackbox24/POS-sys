@@ -99,6 +99,11 @@
             <p class="expenses-subtitle">Review, classify, and export recorded expense entries.</p>
         </div>
         <div class="expenses-actions">
+            {% if perms.finance.add_expense %}
+            <a href="{% url 'finance:request_spending' %}" class="btn btn-outline-primary">
+                <i class="bx bx-message-square-add" aria-hidden="true"></i> Request spending
+            </a>
+            {% endif %}
             <a href="{% url 'finance:export_expenses' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="btn btn-outline-primary">
                 <i class="bx bx-download" aria-hidden="true"></i> Export CSV
             </a>
@@ -224,11 +229,13 @@
                                     {% elif not expense.is_capitalized and perms.finance.change_expense %}
                                     <a class="dropdown-item" href="{% url 'finance:expense_edit' expense.pk %}"><i class="bx bx-purchase-tag-alt me-1" aria-hidden="true"></i>Convert to asset</a>
                                     {% endif %}
-                                    {% if perms.finance.delete_expense %}
+                                    {% if perms.finance.delete_expense and expense.spend_request.category != "inventory" %}
                                     <form method="post" action="{% url 'finance:expense_delete' expense.pk %}" class="dropdown-item-form" onsubmit="return confirm('Delete expense EXP-{{ expense.pk }}? Its linked asset will remain; budget totals will be recalculated.');">
                                         {% csrf_token %}
                                         <button type="submit" class="dropdown-item-button"><i class="bx bx-trash-alt me-1" aria-hidden="true"></i>Delete entry</button>
                                     </form>
+                                    {% elif expense.spend_request.category == "inventory" %}
+                                    <span class="dropdown-item-text text-muted">Received inventory cannot be deleted here</span>
                                     {% endif %}
                                 </div>
                             </div>

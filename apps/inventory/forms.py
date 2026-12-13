@@ -2,6 +2,8 @@ from typing import cast
 
 from django import forms
 
+from apps.finance.models import SpendRequest
+
 from .models import Category, Product, Purchase, PurchaseItem
 
 
@@ -39,6 +41,14 @@ class ProductForm(forms.ModelForm):
 
 
 class PurchaseForm(forms.ModelForm):
+    spend_request = forms.ModelChoiceField(
+        queryset=SpendRequest.objects.none(),
+        required=False,
+        label="Approved spending request",
+        widget=forms.Select(attrs={"class": "form-select"}),
+        help_text="Select an approved inventory request when this purchase needs approval.",
+    )
+
     class Meta:
         model = Purchase
         fields = ["supplier_name", "budget"]
@@ -61,8 +71,9 @@ class PurchaseForm(forms.ModelForm):
         if not has_advanced_finance:
             self.fields["budget"].required = False
             self.fields["budget"].widget = forms.HiddenInput()
+            del self.fields["spend_request"]
         else:
-            self.fields["budget"].required = True
+            self.fields["budget"].required = False
 
 
 class PurchaseItemForm(forms.ModelForm):

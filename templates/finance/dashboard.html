@@ -196,12 +196,21 @@
         <div class="finance-header-actions">
             {% if perms.finance.add_expense %}
             <a href="{% url 'finance:add_expense' %}" class="btn btn-primary"><i class="bx bx-plus" aria-hidden="true"></i> Record expense</a>
+            <a href="{% url 'finance:request_spending' %}" class="btn btn-outline-primary"><i class="bx bx-message-square-add" aria-hidden="true"></i> Request spending</a>
             {% endif %}
             {% if perms.sales.add_sale %}
             <a href="{% url 'sales:add' %}" class="btn btn-outline-primary"><i class="bx bx-receipt" aria-hidden="true"></i> Record sale</a>
             {% endif %}
         </div>
     </header>
+
+    {% if finance_policy_needs_setup and can_manage_finance_policy %}
+    <section class="finance-alert" role="status" aria-labelledby="finance-policy-setup-title">
+        <h2 id="finance-policy-setup-title">Set your spending approval limit</h2>
+        <p class="mb-2">Routine expenses stay simple when staff know how much they can spend without approval. Until a limit is set, all direct expenses need approval.</p>
+        <a href="{% url 'finance:policy' %}" class="btn btn-sm btn-primary">Set approval limit</a>
+    </section>
+    {% endif %}
 
     <nav class="finance-period-bar" aria-label="Reporting period">
         <div class="finance-period-tabs">
@@ -274,6 +283,12 @@
             <p class="finance-support-label">Pending capital requests</p>
             <p class="finance-support-value">{{ pending_project_count }} request{{ pending_project_count|pluralize }}</p>
             <p class="finance-support-note">GH₵ {{ pending_project_total|floatformat:2 }} requested</p>
+        </article>
+        <article class="finance-support-card">
+            <p class="finance-support-label">{% if can_review_spend_requests %}Spending requests to review{% else %}My pending spending requests{% endif %}</p>
+            <p class="finance-support-value">{{ pending_request_count }} request{{ pending_request_count|pluralize }}</p>
+            <p class="finance-support-note">GH₵ {{ pending_request_total|floatformat:2 }} awaiting a decision</p>
+            <a href="{% url 'finance:spend_requests' %}" class="small">View requests</a>
         </article>
     </section>
 

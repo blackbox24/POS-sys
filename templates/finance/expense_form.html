@@ -33,6 +33,8 @@
     .expense-capitalization-copy strong { font-size: 0.8rem; }
     .expense-capitalization-copy small { color: var(--expense-muted); font-size: 0.7rem; font-weight: 400; line-height: 1.45; }
     .expense-form-errors { margin: 1rem 1.1rem 0; padding: 0.75rem 0.9rem; border-radius: 9px; background: #fff1ef; color: #a4352b; font-size: 0.78rem; }
+    .expense-form-note { display: flex; gap: 0.55rem; margin-bottom: 1rem; padding: 0.7rem 0.85rem; border: 1px solid #dfe8df; border-radius: 9px; background: #f8faf8; color: #536157; font-size: 0.75rem; line-height: 1.45; }
+    .expense-form-note i { margin-top: 0.05rem; color: var(--expense-green); }
     .expense-form-actions { display: flex; justify-content: flex-end; gap: 0.6rem; padding: 1rem 1.1rem; background: #fbfcfb; }
     @media (max-width: 600px) {
         .expense-form-header { flex-direction: column; }
@@ -54,11 +56,29 @@
             <p class="expense-form-eyebrow">Finance / Expenses</p>
             <h1 class="expense-form-title">{{ title }}</h1>
             <p class="expense-form-subtitle">
-                {% if is_edit %}Update the entry details and keep its budget and asset treatment accurate.{% else %}Record when it happened, who or what it relates to, and how it should be classified.{% endif %}
+                {% if linked_spend_request %}Correct the purchase date if needed. Other details are locked to the approved spending request.{% elif is_edit %}Update the entry details and keep its budget and asset treatment accurate.{% else %}Record when it happened, who or what it relates to, and how it should be classified.{% endif %}
             </p>
         </div>
         <a href="{% url 'finance:expenses' %}" class="btn btn-outline-secondary"><i class="bx bx-arrow-back" aria-hidden="true"></i> Back to expenses</a>
     </header>
+
+    {% if not is_edit %}
+    <aside class="expense-form-note" aria-label="When to request approval">
+        <i class="bx bx-info-circle" aria-hidden="true"></i>
+        <span>
+            Record routine purchases only when they are within the direct-spend limit and have enough budget.
+            {% if finance_policy_needs_setup %}
+            The spending limit has not been configured yet. Ask an administrator to set it, or
+            {% else %}
+            For a larger, unbudgeted, over-budget, or asset purchase,
+            {% endif %}
+            <a href="{% url 'finance:request_spending' %}">request approval before purchasing</a>.
+            {% if finance_policy_needs_setup and can_manage_finance_policy %}
+            <a href="{% url 'finance:policy' %}">Set the limit</a>.
+            {% endif %}
+        </span>
+    </aside>
+    {% endif %}
 
     <div class="expense-form-card">
         {% if form.non_field_errors %}

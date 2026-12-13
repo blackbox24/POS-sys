@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, TypedDict, cast
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,8 +17,20 @@ from django.views.decorators.http import require_POST
 from apps.sales.models import Sale
 from utils.decorators import check_feature
 
-from .forms import AssetForm, BudgetForm, CapitalProjectForm, DepartmentForm, ExpenseFilterForm, ExpenseForm, VendorForm
-from .models import Asset, Budget, CapitalProject, Department, Expense, Vendor
+from .forms import (
+    AssetForm,
+    BudgetForm,
+    CapitalProjectForm,
+    DepartmentForm,
+    ExpenseFilterForm,
+    ExpenseForm,
+    FinancePolicyForm,
+    SpendFulfillmentForm,
+    SpendRequestForm,
+    SpendRequestReviewForm,
+    VendorForm,
+)
+from .models import Asset, Budget, CapitalProject, Department, Expense, FinancePolicy, SpendRequest, Vendor
 
 if TYPE_CHECKING:
     from django import forms
@@ -128,6 +142,12 @@ def finance_dashboard(request) -> HttpResponse:
     pending_projects = list(pending_projects_query.select_related("department").order_by("-created_at")[:5])
     pending_project_summary = pending_projects_query.aggregate(count=Count("pk"), total=Sum("estimated_cost"))
 
+    pending_requests_query = SpendRequest.objects.filter(store=store, status=SpendRequest.Status.PENDING)
+    if request.user.role not in {"admin", "manager"} and not request.user.is_superuser:
+        pending_requests_query = pending_requests_query.filter(requested_by=request.user)
+    pending_request_summary = pending_requests_query.aggregate(count=Count("pk"), total=Sum("amount"))
+    finance_policy = FinancePolicy.objects.filter(store=store).first()
+
     activity: list[ActivityEntry] = []
     for sale in sales.select_related("customer").order_by("-created_at")[:8]:
         customer_name = sale.customer.name if sale.customer else "Walk-in customer"
@@ -186,6 +206,12 @@ def finance_dashboard(request) -> HttpResponse:
         "pending_projects": pending_projects,
         "pending_project_count": pending_project_summary["count"],
         "pending_project_total": pending_project_summary["total"] or Decimal("0.00"),
+        "pending_request_count": pending_request_summary["count"],
+        "pending_request_total": pending_request_summary["total"] or Decimal("0.00"),
+        "can_review_spend_requests": request.user.is_superuser or request.user.role in {"admin", "manager"},
+        "finance_policy": finance_policy,
+        "finance_policy_needs_setup": finance_policy is None,
+        "can_manage_finance_policy": request.user.is_superuser or request.user.role == "admin",
         "activity": activity[:8],
         "overspending_alerts": overspending_alerts,
         "budget_chart_data": budget_chart_data,
@@ -198,6 +224,21 @@ def finance_dashboard(request) -> HttpResponse:
 
 
 # ================== EXPENSES ==================
+
+
+def _expense_approval_reasons(*, amount, budget, is_capitalized, policy):
+    reasons = []
+    if policy is None:
+        reasons.append("Set a direct-spend limit before recording routine expenses.")
+    elif amount > policy.expense_approval_limit:
+        reasons.append("The amount is above the direct-spend limit.")
+    if budget is None:
+        reasons.append("No budget is assigned.")
+    elif amount > budget.remaining_amount:
+        reasons.append("The amount is above the budget balance.")
+    if is_capitalized:
+        reasons.append("Asset purchases need approval.")
+    return reasons
 
 
 def _configure_expense_form(form, store, can_create_asset: bool) -> None:
@@ -306,18 +347,34 @@ def export_expenses_view(request) -> HttpResponse:
 @permission_required("finance.add_expense", raise_exception=True)
 def add_expense_view(request) -> HttpResponse:
     form = ExpenseForm(request.POST if request.method == "POST" else None)
+    store = request.user.store
     can_create_asset = request.user.has_perm("finance.add_asset")
-    _configure_expense_form(form, request.user.store, can_create_asset)
+    _configure_expense_form(form, store, can_create_asset)
+    finance_policy = FinancePolicy.objects.filter(store=store).first()
 
     if request.method == "POST" and form.is_valid():
-        expense = form.save(commit=False)
-        expense.store = request.user.store
-        expense.save()
-        if expense.is_capitalized and not expense.asset:
-            messages.success(request, "Expense recorded. Complete the asset details to finish capitalization.")
-            return redirect(reverse("finance:add_asset") + f"?expense_id={expense.pk}")
-        messages.success(request, "Expense recorded successfully.")
-        return redirect("finance:expenses")
+        with transaction.atomic():
+            budget = form.cleaned_data["budget"]
+            if budget:
+                budget = get_object_or_404(Budget.objects.select_for_update(), pk=budget.pk, department__store=store)
+            finance_policy = FinancePolicy.objects.select_for_update().filter(store=store).first()
+            approval_reasons = _expense_approval_reasons(
+                amount=form.cleaned_data["amount"],
+                budget=budget,
+                is_capitalized=form.cleaned_data["is_capitalized"],
+                policy=finance_policy,
+            )
+            if approval_reasons:
+                form.add_error(None, "This purchase needs approval before you buy it. Submit a spending request instead.")
+            else:
+                expense = form.save(commit=False)
+                expense.store = store
+                expense.save()
+                if expense.is_capitalized and not expense.asset:
+                    messages.success(request, "Expense recorded. Complete the asset details to finish capitalization.")
+                    return redirect(reverse("finance:add_asset") + f"?expense_id={expense.pk}")
+                messages.success(request, "Expense recorded successfully.")
+                return redirect("finance:expenses")
     return render(
         request,
         "finance/expense_form.html",
@@ -328,6 +385,8 @@ def add_expense_view(request) -> HttpResponse:
             "title": "Add expense",
             "is_edit": False,
             "can_create_asset": can_create_asset,
+            "finance_policy_needs_setup": finance_policy is None,
+            "can_manage_finance_policy": request.user.is_superuser or request.user.role == "admin",
         },
     )
 
@@ -340,6 +399,10 @@ def expense_edit(request, pk):
     form = ExpenseForm(request.POST if request.method == "POST" else None, instance=expense)
     can_create_asset = request.user.has_perm("finance.add_asset")
     _configure_expense_form(form, request.user.store, can_create_asset)
+    if expense.spend_request_id:
+        for field_name in ("amount", "category", "description", "vendor", "department", "budget", "is_capitalized"):
+            form.fields[field_name].disabled = True
+            form.fields[field_name].help_text = "This approved purchase detail cannot be changed after recording."
 
     if request.method == "POST" and form.is_valid():
         expense = form.save(commit=False)
@@ -367,6 +430,7 @@ def expense_edit(request, pk):
             "is_edit": True,
             "expense": expense,
             "can_create_asset": can_create_asset,
+            "linked_spend_request": expense.spend_request_id is not None,
         },
     )
 
@@ -377,9 +441,223 @@ def expense_edit(request, pk):
 @require_POST
 def expense_delete(request, pk):
     expense = get_object_or_404(Expense, pk=pk, store=request.user.store)
+    if expense.spend_request_id and expense.spend_request.category == Expense.Category.INVENTORY:
+        messages.error(request, "This expense is tied to received inventory. Correct stock and purchasing records before removing it.")
+        return redirect("finance:expenses")
     expense.delete()
     messages.success(request, "Expense deleted.")
     return redirect("finance:expenses")
+
+
+@login_required
+@check_feature("advanced_finance")
+@permission_required("finance.add_expense", raise_exception=True)
+def request_spending_view(request) -> HttpResponse:
+    form = SpendRequestForm(request.POST if request.method == "POST" else None, store=request.user.store)
+    if request.method == "POST" and form.is_valid():
+        spend_request = form.save(commit=False)
+        spend_request.store = request.user.store
+        spend_request.requested_by = request.user
+        spend_request.save()
+        messages.success(request, "Spending request submitted. Wait for approval before making the purchase.")
+        return redirect("finance:spend_requests")
+
+    return render(
+        request,
+        "finance/spend_request_form.html",
+        {
+            "section": "finance",
+            "subsection": "spend_requests",
+            "form": form,
+        },
+    )
+
+
+@login_required
+@check_feature("advanced_finance")
+def spend_requests_view(request) -> HttpResponse:
+    user = request.user
+    can_review = user.is_superuser or user.role in {"admin", "manager"}
+    if not (can_review or user.has_perm("finance.view_expense") or user.has_perm("finance.add_expense")):
+        raise PermissionDenied
+
+    requests = SpendRequest.objects.filter(store=user.store).select_related(
+        "department", "budget__department", "vendor", "requested_by", "reviewed_by"
+    )
+    if not can_review:
+        requests = requests.filter(requested_by=user)
+
+    context = {
+        "section": "finance",
+        "subsection": "spend_requests",
+        "spend_requests": requests,
+        "can_review": can_review,
+        "can_manage_finance_policy": user.is_superuser or user.role == "admin",
+        "can_record_expense": user.has_perm("finance.add_expense"),
+        "can_record_inventory_purchase": user.has_perm("inventory.add_purchase"),
+        "can_record_asset_purchase": user.has_perm("finance.add_asset"),
+        "pending_request_count": requests.filter(status=SpendRequest.Status.PENDING).count(),
+    }
+    return render(request, "finance/spend_requests.html", context)
+
+
+@login_required
+@check_feature("advanced_finance")
+@require_POST
+def review_spend_request_view(request, pk) -> HttpResponse:
+    if not (request.user.is_superuser or request.user.role in {"admin", "manager"}):
+        raise PermissionDenied
+
+    form = SpendRequestReviewForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Add a reason when declining a spending request.")
+        return redirect("finance:spend_requests")
+
+    with transaction.atomic():
+        spend_request = get_object_or_404(
+            SpendRequest.objects.select_for_update(),
+            pk=pk,
+            store=request.user.store,
+        )
+        if spend_request.status != SpendRequest.Status.PENDING:
+            messages.error(request, "This request has already been reviewed.")
+        elif spend_request.requested_by_id == request.user.pk:
+            messages.error(request, "You cannot review your own spending request.")
+        else:
+            budget = (
+                get_object_or_404(
+                    Budget.objects.select_for_update(),
+                    pk=spend_request.budget_id,
+                    department__store=request.user.store,
+                )
+                if spend_request.budget_id
+                else None
+            )
+
+            review_note = form.cleaned_data["review_note"].strip()
+            is_budget_exception = (
+                budget is None
+                or spend_request.amount > budget.remaining_amount
+                or spend_request.is_capitalized
+            )
+            if form.cleaned_data["action"] == "approve" and is_budget_exception and not review_note:
+                messages.error(request, "Add a decision note when approving an unbudgeted, over-budget, or asset purchase.")
+            else:
+                spend_request.status = (
+                    SpendRequest.Status.APPROVED
+                    if form.cleaned_data["action"] == "approve"
+                    else SpendRequest.Status.REJECTED
+                )
+                spend_request.reviewed_by = request.user
+                spend_request.reviewed_at = timezone.now()
+                spend_request.review_note = review_note
+                spend_request.save()
+                if spend_request.status == SpendRequest.Status.APPROVED:
+                    messages.success(request, "Request approved. The budget is reserved until the purchase is recorded.")
+                else:
+                    messages.success(request, "Request declined.")
+
+    return redirect("finance:spend_requests")
+
+
+@login_required
+@check_feature("advanced_finance")
+@permission_required("finance.add_expense", raise_exception=True)
+def record_approved_spend_view(request, pk) -> HttpResponse:
+    spend_request = get_object_or_404(SpendRequest, pk=pk, store=request.user.store)
+    if spend_request.status != SpendRequest.Status.APPROVED:
+        messages.error(request, "Only approved requests can be recorded as expenses.")
+        return redirect("finance:spend_requests")
+    if spend_request.category == Expense.Category.INVENTORY:
+        messages.info(request, "Record this purchase through Inventory so the received stock and expense stay in sync.")
+        return redirect(f"{reverse('inventory:add_purchase')}?spend_request={spend_request.pk}")
+    if spend_request.is_capitalized and not request.user.has_perm("finance.add_asset"):
+        messages.error(request, "An asset-permitted finance user must record this purchase.")
+        return redirect("finance:spend_requests")
+
+    form = SpendFulfillmentForm(
+        request.POST if request.method == "POST" else None,
+        initial={"amount": spend_request.amount, "expense_date": spend_request.expected_date},
+    )
+    if request.method == "POST" and form.is_valid():
+        if form.cleaned_data["amount"] > spend_request.amount:
+            form.add_error("amount", "The actual amount cannot exceed the approved amount. Request approval for the difference first.")
+        else:
+            with transaction.atomic():
+                spend_request = get_object_or_404(
+                    SpendRequest.objects.select_for_update(),
+                    pk=pk,
+                    store=request.user.store,
+                )
+                if spend_request.status != SpendRequest.Status.APPROVED:
+                    messages.error(request, "This request is no longer available to record.")
+                    return redirect("finance:spend_requests")
+                if spend_request.budget_id:
+                    get_object_or_404(
+                        Budget.objects.select_for_update(),
+                        pk=spend_request.budget_id,
+                        department__store=request.user.store,
+                    )
+
+                expense = Expense(
+                    store=spend_request.store,
+                    department=spend_request.department,
+                    budget=spend_request.budget,
+                    vendor=spend_request.vendor,
+                    amount=form.cleaned_data["amount"],
+                    expense_date=form.cleaned_data["expense_date"],
+                    category=spend_request.category,
+                    description=spend_request.description,
+                    is_capitalized=spend_request.is_capitalized,
+                    spend_request=spend_request,
+                )
+                expense.save()
+                spend_request.status = SpendRequest.Status.COMPLETED
+                spend_request.save()
+
+            messages.success(request, "Purchase recorded as an expense.")
+            if expense.is_capitalized and request.user.has_perm("finance.add_asset"):
+                return redirect(reverse("finance:add_asset") + f"?expense_id={expense.pk}")
+            return redirect("finance:spend_requests")
+
+    return render(
+        request,
+        "finance/spend_fulfillment_form.html",
+        {
+            "section": "finance",
+            "subsection": "spend_requests",
+            "form": form,
+            "spend_request": spend_request,
+        },
+    )
+
+
+@login_required
+@check_feature("advanced_finance")
+def finance_policy_view(request) -> HttpResponse:
+    if not (request.user.is_superuser or request.user.role == "admin"):
+        raise PermissionDenied
+
+    store = request.user.store
+    policy = FinancePolicy.objects.filter(store=store).first() or FinancePolicy(store=store)
+    form = FinancePolicyForm(request.POST if request.method == "POST" else None, instance=policy)
+    if request.method == "POST" and form.is_valid():
+        policy = form.save(commit=False)
+        policy.store = store
+        policy.updated_by = request.user
+        policy.save()
+        messages.success(request, "Spending approval limit saved.")
+        return redirect("finance:policy")
+
+    return render(
+        request,
+        "finance/approval_policy.html",
+        {
+            "section": "finance",
+            "subsection": "finance_policy",
+            "form": form,
+        },
+    )
 
 
 # ================== PROJECTS ==================

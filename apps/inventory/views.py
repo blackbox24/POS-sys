@@ -8,7 +8,7 @@ from django.http.response import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from apps.finance.models import Budget, Expense
+from apps.finance.models import Budget, Expense, FinancePolicy, SpendRequest
 from apps.inventory.forms import ProductForm, PurchaseForm, PurchaseItemFormSet
 from apps.inventory.models import Product, Purchase, PurchaseItem
 from utils.decorators import check_subscription
@@ -108,51 +108,116 @@ def add_purchase_view(request) -> HttpResponse:
         form = PurchaseForm(request.POST, has_advanced_finance=has_advanced_finance)
         if has_advanced_finance:
             cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
+            cast("forms.ModelChoiceField", form.fields["spend_request"]).queryset = SpendRequest.objects.filter(
+                store=request.user.store,
+                status=SpendRequest.Status.APPROVED,
+                category=Expense.Category.INVENTORY,
+                is_capitalized=False,
+            ).order_by("-created_at")
         formset = PurchaseItemFormSet(request.POST, form_kwargs={"store": request.user.store})
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
-                purchase = form.save(commit=False)
-                purchase.store = request.user.store
-                purchase.total_cost = 0
-                purchase.save()
-
-                total_cost = 0
-                for item_form in formset:
-                    if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE"):
-                        item = item_form.save(commit=False)
-                        item.purchase = purchase
-                        item.subtotal = item.quantity * item.cost_price
-                        item.save()
-                        total_cost += item.subtotal
-
-                        # Update product
-                        product = item.product
-                        product.stock_quantity += item.quantity
-                        product.current_cost_price = item.cost_price  # Update last cost price
-                        product.save()
-
-                purchase.total_cost = total_cost
-                purchase.save()
-
-                # Bridge to Finance: ONLY Create Expense if tier has advanced_finance
-                if has_advanced_finance:
-                    Expense.objects.create(
+                selected_request = form.cleaned_data.get("spend_request")
+                spend_request = (
+                    SpendRequest.objects.select_for_update()
+                    .filter(
+                        pk=selected_request.pk,
                         store=request.user.store,
-                        budget=purchase.budget,
-                        amount=total_cost,
-                        expense_date=timezone.now().date(),
+                        status=SpendRequest.Status.APPROVED,
                         category=Expense.Category.INVENTORY,
-                        description=f"Purchase #{purchase.pk} - {purchase.supplier_name}",
+                        is_capitalized=False,
+                    )
+                    .first()
+                    if selected_request
+                    else None
+                )
+                budget = form.cleaned_data.get("budget")
+                if budget:
+                    budget = get_object_or_404(
+                        Budget.objects.select_for_update(),
+                        pk=budget.pk,
+                        department__store=request.user.store,
                     )
 
-                messages.success(request, "Purchase recorded successfully.")
-                return redirect("inventory:list_purchases")
+                total_cost = sum(
+                    item_form.cleaned_data["quantity"] * item_form.cleaned_data["cost_price"]
+                    for item_form in formset
+                    if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE")
+                )
+                finance_policy = FinancePolicy.objects.select_for_update().filter(store=request.user.store).first()
+                approval_required = has_advanced_finance and (
+                    finance_policy is None
+                    or total_cost > finance_policy.expense_approval_limit
+                    or budget is None
+                    or total_cost > budget.remaining_amount
+                )
+
+                if selected_request and not spend_request:
+                    form.add_error("spend_request", "This approved request is no longer available. Refresh and choose an active request.")
+                elif spend_request and spend_request.budget_id != (budget.pk if budget else None):
+                    form.add_error("spend_request", "Choose the same budget that was approved in the spending request.")
+                elif spend_request and total_cost > spend_request.amount:
+                    form.add_error("spend_request", "The purchase total cannot exceed the approved amount.")
+                elif approval_required and not spend_request and not selected_request:
+                    form.add_error(
+                        None,
+                        "This purchase needs approval before stock is received. Submit an inventory spending request first.",
+                    )
+
+                if not form.errors:
+                    purchase = form.save(commit=False)
+                    purchase.store = request.user.store
+                    purchase.total_cost = 0
+                    purchase.save()
+
+                    for item_form in formset:
+                        if item_form.cleaned_data and not item_form.cleaned_data.get("DELETE"):
+                            item = item_form.save(commit=False)
+                            item.purchase = purchase
+                            item.subtotal = item.quantity * item.cost_price
+                            item.save()
+
+                            # Update product
+                            product = item.product
+                            product.stock_quantity += item.quantity
+                            product.current_cost_price = item.cost_price  # Update last cost price
+                            product.save()
+
+                    purchase.total_cost = total_cost
+                    purchase.save()
+
+                    if has_advanced_finance:
+                        Expense.objects.create(
+                            store=request.user.store,
+                            budget=budget,
+                            amount=total_cost,
+                            expense_date=timezone.now().date(),
+                            category=Expense.Category.INVENTORY,
+                            description=f"Purchase #{purchase.pk} - {purchase.supplier_name}",
+                            spend_request=spend_request,
+                        )
+                        if spend_request:
+                            spend_request.status = SpendRequest.Status.COMPLETED
+                            spend_request.save()
+
+                    messages.success(request, "Purchase recorded successfully.")
+                    return redirect("inventory:list_purchases")
         else:
             messages.error(request, "Failed to record purchase. Please correct the errors.")
     else:
         form = PurchaseForm(has_advanced_finance=has_advanced_finance)
         if has_advanced_finance:
             cast("forms.ModelChoiceField", form.fields["budget"]).queryset = Budget.objects.filter(department__store=request.user.store)
+            cast("forms.ModelChoiceField", form.fields["spend_request"]).queryset = SpendRequest.objects.filter(
+                store=request.user.store,
+                status=SpendRequest.Status.APPROVED,
+                category=Expense.Category.INVENTORY,
+                is_capitalized=False,
+            ).order_by("-created_at")
+            selected_request = form.fields["spend_request"].queryset.filter(pk=request.GET.get("spend_request")).first()
+            if selected_request:
+                form.initial["spend_request"] = selected_request.pk
+                form.initial["budget"] = selected_request.budget_id
         formset = PurchaseItemFormSet(form_kwargs={"store": request.user.store})
 
     template_name = "inventory/add_purchase.html"
@@ -165,8 +230,6 @@ def add_purchase_view(request) -> HttpResponse:
         "has_advanced_finance": has_advanced_finance,
     }
     return render(request, template_name, context)
-
-
 @login_required
 @permission_required("inventory.view_purchase", raise_exception=True)
 def purchase_list_view(request) -> HttpResponse:

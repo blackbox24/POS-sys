@@ -102,7 +102,7 @@
 
         <!-- Finance (Enterprise Tier Only) -->
         {% if tier_features.advanced_finance %}
-        {% if perms.finance.view_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
+        {% if perms.finance.view_expense or perms.finance.add_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
         <li class="menu-item {% if section == 'finance' %} active open {% endif %}" id="sidebar-finance">
             <a href="javascript:void(0);" class="menu-link menu-toggle" aria-expanded="{% if section == 'finance' %}true{% else %}false{% endif %}" aria-controls="sidebar-finance-submenu">
                 <i class="menu-icon tf-icons bx bx-wallet"></i>
@@ -115,6 +115,16 @@
                 {% if perms.finance.view_expense %}
                 <li class="menu-item {% if subsection == 'expense' %} active{% endif %}">
                     <a href="{% url 'finance:expenses' %}" class="menu-link" {% if subsection == 'expense' %}aria-current="page"{% endif %}>Expenses</a>
+                </li>
+                {% endif %}
+                {% if perms.finance.add_expense or perms.finance.view_expense or request.user.role == 'admin' or request.user.role == 'manager' %}
+                <li class="menu-item {% if subsection == 'spend_requests' %} active{% endif %}">
+                    <a href="{% url 'finance:spend_requests' %}" class="menu-link" {% if subsection == 'spend_requests' %}aria-current="page"{% endif %}>Spending requests</a>
+                </li>
+                {% endif %}
+                {% if request.user.role == 'admin' or request.user.is_superuser %}
+                <li class="menu-item {% if subsection == 'finance_policy' %} active{% endif %}">
+                    <a href="{% url 'finance:policy' %}" class="menu-link" {% if subsection == 'finance_policy' %}aria-current="page"{% endif %}>Approval settings</a>
                 </li>
                 {% endif %}
                 {% if perms.finance.view_asset %}

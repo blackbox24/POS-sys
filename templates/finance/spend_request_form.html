@@ -1,0 +1,78 @@
+{% extends 'apps/adminbase.html' %}
+{% block title %}Request spending{% endblock %}
+
+{% block styles %}
+<style>
+    .finance-request-page { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .finance-request-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .finance-request-eyebrow { margin: 0 0 0.25rem; color: var(--finance-green); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+    .finance-request-title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-request-subtitle { margin: 0.3rem 0 0; color: var(--finance-muted); font-size: 0.86rem; }
+    .finance-request-card { max-width: 900px; overflow: hidden; border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045); }
+    .finance-request-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; padding: 1.1rem; }
+    .finance-request-field { min-width: 0; }
+    .finance-request-field--full { grid-column: 1 / -1; }
+    .finance-request-field label { display: block; margin-bottom: 0.35rem; color: #435047; font-size: 0.78rem; font-weight: 700; }
+    .finance-request-field .form-control, .finance-request-field .form-select { min-height: 44px; }
+    .finance-request-field textarea.form-control { min-height: 100px; }
+    .finance-request-field .form-text { color: var(--finance-muted); font-size: 0.7rem; }
+    .finance-request-field-error { margin: 0.25rem 0 0; color: #b54735; font-size: 0.72rem; }
+    .finance-request-callout { margin: 1rem 1.1rem 0; padding: 0.8rem 0.9rem; border: 1px solid #dfe8df; border-radius: 10px; background: #f8faf8; color: #536157; font-size: 0.78rem; line-height: 1.5; }
+    .finance-request-actions { display: flex; justify-content: flex-end; gap: 0.6rem; padding: 1rem 1.1rem; border-top: 1px solid #edf1ed; background: #fbfcfb; }
+    @media (max-width: 600px) {
+        .finance-request-header { flex-direction: column; }
+        .finance-request-fields { grid-template-columns: 1fr; }
+        .finance-request-field--full { grid-column: auto; }
+        .finance-request-actions { position: sticky; bottom: 0; z-index: 2; justify-content: stretch; }
+        .finance-request-actions .btn { flex: 1; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="container-xxl flex-grow-1 container-p-y finance-request-page">
+    <header class="finance-request-header">
+        <div>
+            <p class="finance-request-eyebrow">Finance / Spending</p>
+            <h1 class="finance-request-title">Request spending</h1>
+            <p class="finance-request-subtitle">Get approval before committing to a purchase that needs review.</p>
+        </div>
+        <a href="{% url 'finance:spend_requests' %}" class="btn btn-outline-secondary">Back to requests</a>
+    </header>
+
+    <div class="finance-request-card">
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger m-3 mb-0" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="finance-request-callout" role="note">
+            Requests without a budget, above the budget balance, above your store's direct-spend limit, or for an asset must be approved before purchase. A request reserves budget only after approval.
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            <div class="finance-request-fields">
+                {% for field in form %}
+                {% if field.name != "is_capitalized" %}
+                <div class="finance-request-field{% if field.name == 'description' %} finance-request-field--full{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for error in field.errors %}<p class="finance-request-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+                <div class="finance-request-field finance-request-field--full">
+                    <label class="form-check-label d-flex align-items-start gap-2" for="{{ form.is_capitalized.id_for_label }}">
+                        {{ form.is_capitalized }}
+                        <span><strong>{{ form.is_capitalized.label }}</strong><span class="form-text d-block">{{ form.is_capitalized.help_text }}</span></span>
+                    </label>
+                    {% for error in form.is_capitalized.errors %}<p class="finance-request-field-error">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+            <div class="finance-request-actions">
+                <a href="{% url 'finance:spend_requests' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Submit for approval</button>
+            </div>
+        </form>
+    </div>
+</main>
+{% endblock %}

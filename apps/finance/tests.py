@@ -10,8 +10,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.billings.models import Subscription, TierConfig
-from apps.finance.forms import ExpenseFilterForm, ExpenseForm
-from apps.finance.models import Asset, Budget, CapitalProject, Department, Expense, Vendor
+from apps.finance.forms import ExpenseFilterForm, ExpenseForm, SpendRequestForm
+from apps.finance.models import Asset, Budget, CapitalProject, Department, Expense, FinancePolicy, SpendRequest, Vendor
 from apps.sales.models import Sale
 from apps.users.models import CustomUser, Store
 
@@ -28,6 +28,47 @@ class FinanceTests(TestCase):
 
         self.dept = Department.objects.create(store=self.store, name="Operations", code="OPS")
         self.budget = Budget.objects.create(department=self.dept, fiscal_year=2026, budget_type=Budget.BudgetType.CAPITAL, allocated_amount=Decimal("1000000.00"))
+
+    def test_budget_reservations_are_recomputed_from_approved_projects_and_requests(self):
+        CapitalProject.objects.create(
+            department=self.dept,
+            budget=self.budget,
+            title="Equipment",
+            estimated_cost=Decimal("75.00"),
+            approval_status=CapitalProject.ApprovalStatus.APPROVED,
+        )
+        SpendRequest.objects.create(
+            store=self.store,
+            department=self.dept,
+            budget=self.budget,
+            requested_by=self.user,
+            amount=Decimal("125.00"),
+            expected_date=timezone.localdate(),
+            category=Expense.Category.SUPPLIES,
+            description="Office supplies",
+            status=SpendRequest.Status.APPROVED,
+        )
+
+        for _ in range(3):
+            self.budget.recalculate_totals()
+            self.budget.refresh_from_db()
+            self.assertEqual(self.budget.reserved_amount, Decimal("200.00"))
+
+    def test_spend_request_with_an_explicit_new_primary_key_can_be_saved(self):
+        spend_request = SpendRequest(
+            pk=9001,
+            store=self.store,
+            department=self.dept,
+            requested_by=self.user,
+            amount=Decimal("50.00"),
+            expected_date=timezone.localdate(),
+            category=Expense.Category.SUPPLIES,
+            description="Office supplies",
+        )
+
+        spend_request.save()
+
+        self.assertTrue(SpendRequest.objects.filter(pk=9001).exists())
 
     def test_capital_project_lifecycle(self):
         # 1. Create Project
@@ -295,26 +336,28 @@ class ExpensePageTests(TestCase):
         self.assertFalse(mismatched_form.is_valid())
         self.assertIn("budget", mismatched_form.errors)
 
-    def test_capitalized_expense_redirects_to_create_asset(self):
+    def test_capitalized_purchase_is_routed_to_spending_approval(self):
         self.grant_permissions("add_expense", "add_asset")
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
         response = self.client.post(
-            reverse("finance:add_expense"),
+            reverse("finance:request_spending"),
             {
-                "department": "",
+                "department": str(department.pk),
                 "budget": "",
                 "vendor": "",
                 "amount": "275.00",
-                "expense_date": self.today.isoformat(),
+                "expected_date": self.today.isoformat(),
                 "category": Expense.Category.SUPPLIES,
                 "description": "Replacement freezer",
                 "is_capitalized": "on",
             },
         )
 
-        expense = Expense.objects.get(store=self.store)
-        self.assertTrue(expense.is_capitalized)
+        spend_request = SpendRequest.objects.get(store=self.store)
+        self.assertTrue(spend_request.is_capitalized)
+        self.assertEqual(spend_request.status, SpendRequest.Status.PENDING)
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response["Location"], f"{reverse('finance:add_asset')}?expense_id={expense.pk}")
+        self.assertEqual(response["Location"], reverse("finance:spend_requests"))
 
     def test_expense_form_rejects_references_from_another_store(self):
         self.grant_permissions("add_expense")
@@ -361,3 +404,409 @@ class ExpensePageTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 405)
         self.assertEqual(self.client.post(url).status_code, 302)
         self.assertFalse(Expense.objects.filter(pk=expense.pk).exists())
+
+    def test_expense_linked_to_approved_spend_keeps_approved_details_locked(self):
+        self.grant_permissions("change_expense")
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=self.today.year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("500.00"),
+        )
+        spend_request = SpendRequest.objects.create(
+            store=self.store,
+            department=department,
+            budget=budget,
+            requested_by=self.user,
+            amount=Decimal("100.00"),
+            expected_date=self.today,
+            category=Expense.Category.SUPPLIES,
+            description="Approved supplies",
+            status=SpendRequest.Status.COMPLETED,
+        )
+        expense = Expense.objects.create(
+            store=self.store,
+            department=department,
+            budget=budget,
+            spend_request=spend_request,
+            amount=Decimal("80.00"),
+            expense_date=self.today,
+            category=Expense.Category.SUPPLIES,
+            description="Approved supplies",
+        )
+
+        response = self.client.post(
+            reverse("finance:expense_edit", args=[expense.pk]),
+            {
+                "amount": "999.00",
+                "expense_date": (self.today - datetime.timedelta(days=1)).isoformat(),
+                "category": Expense.Category.OTHER,
+                "description": "Altered after approval",
+                "vendor": "",
+                "department": str(department.pk),
+                "budget": str(budget.pk),
+                "is_capitalized": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        expense.refresh_from_db()
+        self.assertEqual(expense.amount, Decimal("80.00"))
+        self.assertEqual(expense.category, Expense.Category.SUPPLIES)
+        self.assertEqual(expense.description, "Approved supplies")
+        self.assertEqual(expense.expense_date, self.today - datetime.timedelta(days=1))
+
+    def test_inventory_expense_linked_to_received_stock_cannot_be_deleted(self):
+        self.grant_permissions("delete_expense")
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        spend_request = SpendRequest.objects.create(
+            store=self.store,
+            department=department,
+            requested_by=self.user,
+            amount=Decimal("80.00"),
+            expected_date=self.today,
+            category=Expense.Category.INVENTORY,
+            description="Rice restock",
+            status=SpendRequest.Status.COMPLETED,
+        )
+        expense = Expense.objects.create(
+            store=self.store,
+            department=department,
+            spend_request=spend_request,
+            amount=Decimal("80.00"),
+            expense_date=self.today,
+            category=Expense.Category.INVENTORY,
+            description="Rice restock",
+        )
+
+        response = self.client.post(reverse("finance:expense_delete", args=[expense.pk]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Expense.objects.filter(pk=expense.pk).exists())
+        spend_request.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.COMPLETED)
+
+    def test_routine_expense_under_policy_limit_records_directly(self):
+        self.grant_permissions("add_expense")
+        FinancePolicy.objects.create(store=self.store, expense_approval_limit=Decimal("100.00"))
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=self.today.year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("500.00"),
+        )
+
+        response = self.client.post(
+            reverse("finance:add_expense"),
+            {
+                "department": str(department.pk),
+                "budget": str(budget.pk),
+                "vendor": "",
+                "amount": "75.00",
+                "expense_date": self.today.isoformat(),
+                "category": Expense.Category.SUPPLIES,
+                "description": "Cleaning supplies",
+                "is_capitalized": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        expense = Expense.objects.get(store=self.store)
+        self.assertEqual(expense.amount, Decimal("75.00"))
+        self.assertEqual(budget.expenses.count(), 1)
+
+    def test_direct_expense_over_policy_limit_must_use_request_workflow(self):
+        self.grant_permissions("add_expense")
+        FinancePolicy.objects.create(store=self.store, expense_approval_limit=Decimal("100.00"))
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=self.today.year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("500.00"),
+        )
+
+        response = self.client.post(
+            reverse("finance:add_expense"),
+            {
+                "department": str(department.pk),
+                "budget": str(budget.pk),
+                "vendor": "",
+                "amount": "150.00",
+                "expense_date": self.today.isoformat(),
+                "category": Expense.Category.SUPPLIES,
+                "description": "Replacement equipment",
+                "is_capitalized": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Submit a spending request instead")
+        self.assertFalse(Expense.objects.filter(store=self.store).exists())
+
+    def test_unbudgeted_spend_cannot_be_recorded_directly_and_requires_review_note(self):
+        self.grant_permissions("add_expense")
+        FinancePolicy.objects.create(store=self.store, expense_approval_limit=Decimal("100.00"))
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        expense_data = {
+            "department": str(department.pk),
+            "budget": "",
+            "vendor": "",
+            "amount": "75.00",
+            "expense_date": self.today.isoformat(),
+            "category": Expense.Category.SUPPLIES,
+            "description": "Cleaning supplies",
+            "is_capitalized": "",
+        }
+
+        direct_response = self.client.post(reverse("finance:add_expense"), expense_data)
+
+        self.assertEqual(direct_response.status_code, 200)
+        self.assertFalse(Expense.objects.filter(store=self.store).exists())
+
+        request_response = self.client.post(
+            reverse("finance:request_spending"),
+            {**expense_data, "expected_date": self.today.isoformat()},
+        )
+        self.assertEqual(request_response.status_code, 302)
+        spend_request = SpendRequest.objects.get(store=self.store)
+        reviewer = CustomUser.objects.create_user(
+            email="unbudgeted-approver@example.com",
+            password="password",
+            store=self.store,
+            role="manager",
+        )
+        self.client.force_login(reviewer)
+        self.client.post(
+            reverse("finance:review_spend_request", args=[spend_request.pk]),
+            {"action": "approve", "review_note": ""},
+        )
+        spend_request.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.PENDING)
+        self.client.post(
+            reverse("finance:review_spend_request", args=[spend_request.pk]),
+            {"action": "approve", "review_note": "Approved as an operational exception."},
+        )
+        spend_request.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.APPROVED)
+
+    def test_spending_request_is_reserved_only_after_approval_and_recorded_at_actual_amount(self):
+        self.grant_permissions("add_expense")
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=self.today.year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("500.00"),
+        )
+        request_data = {
+            "department": str(department.pk),
+            "budget": str(budget.pk),
+            "vendor": "",
+            "amount": "200.00",
+            "expected_date": self.today.isoformat(),
+            "category": Expense.Category.SUPPLIES,
+            "description": "Printer paper",
+            "is_capitalized": "",
+        }
+        response = self.client.post(reverse("finance:request_spending"), request_data)
+        self.assertEqual(response.status_code, 302)
+        spend_request = SpendRequest.objects.get(store=self.store)
+        self.assertEqual(spend_request.status, SpendRequest.Status.PENDING)
+        budget.refresh_from_db()
+        self.assertEqual(budget.reserved_amount, Decimal("0.00"))
+
+        self.client.post(
+            reverse("finance:review_spend_request", args=[spend_request.pk]),
+            {"action": "approve", "review_note": ""},
+        )
+        spend_request.refresh_from_db()
+        budget.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.PENDING)
+        self.assertEqual(budget.reserved_amount, Decimal("0.00"))
+
+        reviewer = CustomUser.objects.create_user(
+            email="approver@example.com",
+            password="password",
+            store=self.store,
+            role="manager",
+        )
+        reviewer.user_permissions.add(Permission.objects.get(codename="add_expense", content_type__app_label="finance"))
+        self.client.force_login(reviewer)
+        review_response = self.client.post(
+            reverse("finance:review_spend_request", args=[spend_request.pk]),
+            {"action": "approve", "review_note": ""},
+        )
+        self.assertEqual(review_response.status_code, 302)
+        spend_request.refresh_from_db()
+        budget.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.APPROVED)
+        self.assertEqual(budget.reserved_amount, Decimal("200.00"))
+
+        record_url = reverse("finance:record_approved_spend", args=[spend_request.pk])
+        over_limit_response = self.client.post(
+            record_url,
+            {"amount": "201.00", "expense_date": self.today.isoformat()},
+        )
+        self.assertEqual(over_limit_response.status_code, 200)
+        self.assertFalse(Expense.objects.filter(spend_request=spend_request).exists())
+
+        record_response = self.client.post(
+            record_url,
+            {"amount": "175.00", "expense_date": self.today.isoformat()},
+        )
+        self.assertEqual(record_response.status_code, 302)
+        spend_request.refresh_from_db()
+        budget.refresh_from_db()
+        expense = Expense.objects.get(spend_request=spend_request)
+        self.assertEqual(spend_request.status, SpendRequest.Status.COMPLETED)
+        self.assertEqual(expense.amount, Decimal("175.00"))
+        self.assertEqual(budget.reserved_amount, Decimal("0.00"))
+        self.assertEqual(budget.used_amount, Decimal("175.00"))
+
+        expense.delete()
+        spend_request.refresh_from_db()
+        budget.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.APPROVED)
+        self.assertEqual(budget.reserved_amount, Decimal("200.00"))
+        self.assertEqual(budget.used_amount, Decimal("0.00"))
+
+    def test_over_budget_request_requires_a_reason_and_reserves_funds_after_approval(self):
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=self.today.year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("100.00"),
+        )
+        spend_request = SpendRequest.objects.create(
+            store=self.store,
+            department=department,
+            budget=budget,
+            requested_by=self.user,
+            amount=Decimal("150.00"),
+            expected_date=self.today,
+            category=Expense.Category.SUPPLIES,
+            description="Urgent repair",
+        )
+        reviewer = CustomUser.objects.create_user(
+            email="second-approver@example.com",
+            password="password",
+            store=self.store,
+            role="manager",
+        )
+        self.client.force_login(reviewer)
+        review_url = reverse("finance:review_spend_request", args=[spend_request.pk])
+
+        self.client.post(review_url, {"action": "approve", "review_note": ""})
+        spend_request.refresh_from_db()
+        budget.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.PENDING)
+        self.assertEqual(budget.reserved_amount, Decimal("0.00"))
+
+        self.client.post(
+            review_url,
+            {"action": "approve", "review_note": "Urgent repair required for safe operation."},
+        )
+        spend_request.refresh_from_db()
+        budget.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.APPROVED)
+        self.assertEqual(budget.reserved_amount, Decimal("150.00"))
+        self.assertEqual(budget.remaining_amount, Decimal("-50.00"))
+
+    def test_spend_request_requires_a_future_purchase_date_and_store_scoped_references(self):
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=self.today.year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("500.00"),
+        )
+        valid_data = {
+            "department": str(department.pk),
+            "budget": str(budget.pk),
+            "vendor": "",
+            "amount": "75.00",
+            "expected_date": (self.today - datetime.timedelta(days=1)).isoformat(),
+            "category": Expense.Category.SUPPLIES,
+            "description": "Cleaning supplies",
+            "is_capitalized": "",
+        }
+
+        past_date_form = SpendRequestForm(valid_data, store=self.store)
+        self.assertFalse(past_date_form.is_valid())
+        self.assertIn("expected_date", past_date_form.errors)
+
+        other_store = Store.objects.create(name="Another Store", address="2 Main St", phone="0987654321")
+        other_department = Department.objects.create(store=other_store, name="Other", code="OTH")
+        cross_store_form = SpendRequestForm(
+            {**valid_data, "department": str(other_department.pk)},
+            store=self.store,
+        )
+        self.assertFalse(cross_store_form.is_valid())
+        self.assertIn("department", cross_store_form.errors)
+
+    def test_policy_limit_can_only_be_changed_by_store_admin(self):
+        response = self.client.post(
+            reverse("finance:policy"),
+            {"expense_approval_limit": "250.00"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(FinancePolicy.objects.filter(store=self.store).exists())
+
+        admin = CustomUser.objects.create_user(
+            email="admin@example.com",
+            password="password",
+            store=self.store,
+            role="admin",
+        )
+        self.client.force_login(admin)
+        response = self.client.post(
+            reverse("finance:policy"),
+            {"expense_approval_limit": "250.00"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        policy = FinancePolicy.objects.get(store=self.store)
+        self.assertEqual(policy.expense_approval_limit, Decimal("250.00"))
+        self.assertEqual(policy.updated_by, admin)
+
+    def test_spending_workflow_screens_render_for_requesters_and_administrators(self):
+        self.grant_permissions("add_expense")
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+
+        request_form_response = self.client.get(reverse("finance:request_spending"))
+        request_list_response = self.client.get(reverse("finance:spend_requests"))
+
+        self.assertEqual(request_form_response.status_code, 200)
+        self.assertContains(request_form_response, "Submit for approval")
+        self.assertEqual(request_list_response.status_code, 200)
+        self.assertContains(request_list_response, "No spending requests yet")
+
+        spend_request = SpendRequest.objects.create(
+            store=self.store,
+            department=department,
+            requested_by=self.user,
+            amount=Decimal("50.00"),
+            expected_date=self.today,
+            category=Expense.Category.SUPPLIES,
+            description="Printer paper",
+            status=SpendRequest.Status.APPROVED,
+        )
+        fulfillment_response = self.client.get(reverse("finance:record_approved_spend", args=[spend_request.pk]))
+        self.assertEqual(fulfillment_response.status_code, 200)
+        self.assertContains(fulfillment_response, "Record expense")
+
+        admin = CustomUser.objects.create_user(
+            email="workflow-admin@example.com",
+            password="password",
+            store=self.store,
+            role="admin",
+        )
+        self.client.force_login(admin)
+        policy_response = self.client.get(reverse("finance:policy"))
+
+        self.assertEqual(policy_response.status_code, 200)
+        self.assertContains(policy_response, "Direct-spend limit")

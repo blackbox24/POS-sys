@@ -1,0 +1,52 @@
+{% extends 'apps/adminbase.html' %}
+{% block title %}Spending approval settings{% endblock %}
+
+{% block styles %}
+<style>
+    .finance-policy-page { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .finance-policy-card { max-width: 700px; overflow: hidden; border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045); }
+    .finance-policy-heading, .finance-policy-fields, .finance-policy-actions { padding: 1.1rem; }
+    .finance-policy-heading { border-bottom: 1px solid #edf1ed; }
+    .finance-policy-heading p { margin: 0.3rem 0 0; color: var(--finance-muted); font-size: 0.82rem; }
+    .finance-policy-fields label { display: block; margin-bottom: 0.35rem; font-size: 0.8rem; font-weight: 700; }
+    .finance-policy-fields .form-control { min-height: 44px; }
+    .finance-policy-fields .form-text { color: var(--finance-muted); font-size: 0.74rem; }
+    .finance-policy-actions { display: flex; justify-content: flex-end; gap: 0.6rem; border-top: 1px solid #edf1ed; background: #fbfcfb; }
+    @media (max-width: 600px) { .finance-policy-actions { justify-content: stretch; } .finance-policy-actions .btn { flex: 1; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="container-xxl flex-grow-1 container-p-y finance-policy-page">
+    <header class="mb-3">
+        <p class="text-uppercase fw-bold text-success small mb-1">Finance / Setup</p>
+        <h1 class="h3 mb-1">Spending approval settings</h1>
+        <p class="text-muted mb-0">Choose the amount staff can spend directly when a budget has enough funds.</p>
+    </header>
+
+    <section class="finance-policy-card">
+        <div class="finance-policy-heading">
+            <h2 class="h5 mb-0">Approval limit</h2>
+            <p>Amounts above this limit need approval before purchase. Unbudgeted, over-budget, and asset purchases always need approval.</p>
+        </div>
+        {% if form.non_field_errors %}<div class="alert alert-danger m-3 mb-0" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <form method="post">
+            {% csrf_token %}
+            <div class="finance-policy-fields">
+                {% for field in form %}
+                <div>
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for error in field.errors %}<p class="text-danger small mb-0">{{ error }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="finance-policy-actions">
+                <a href="{% url 'finance:dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save limit</button>
+            </div>
+        </form>
+    </section>
+</main>
+{% endblock %}
