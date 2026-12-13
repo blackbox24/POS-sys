@@ -7,6 +7,7 @@ app_name = "finance"
 urlpatterns = [
     # Dashboard
     path("dashboard/", views.finance_dashboard, name="dashboard"),
+    path("setup/", views.finance_setup_wizard_view, name="setup_wizard"),
     # Departments
     path("departments/", views.manage_departments_view, name="departments"),
     path("departments/<int:pk>/edit/", views.department_edit, name="department_edit"),

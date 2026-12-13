@@ -123,6 +123,130 @@ class FinancePolicyForm(forms.ModelForm):
         return limit
 
 
+class FinanceSetupDepartmentForm(forms.Form):
+    name = forms.CharField(
+        required=False,
+        max_length=100,
+        label="Department name",
+        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
+    )
+    code = forms.CharField(
+        required=False,
+        max_length=20,
+        label="Short code",
+        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data or cleaned_data.get("DELETE") or not self.has_changed():
+            return cleaned_data
+
+        name = " ".join(cleaned_data.get("name", "").split())
+        code = cleaned_data.get("code", "").strip().upper()
+        if not name:
+            self.add_error("name", "Enter a department name.")
+        if not code:
+            self.add_error("code", "Enter a short code.")
+        cleaned_data["name"] = name
+        cleaned_data["code"] = code
+        return cleaned_data
+
+
+class FinanceSetupBudgetForm(forms.Form):
+    department_code = forms.CharField(
+        required=False,
+        max_length=20,
+        label="Department code",
+        widget=forms.TextInput(attrs={"class": "form-control", "list": "finance-department-codes", "autocomplete": "off"}),
+    )
+    fiscal_year = forms.IntegerField(
+        required=False,
+        min_value=1900,
+        max_value=9999,
+        label="Fiscal year",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "1900", "max": "9999"}),
+    )
+    budget_type = forms.ChoiceField(
+        required=False,
+        choices=[("", "Choose a budget type"), *Budget.BudgetType.choices],
+        label="Budget type",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    allocated_amount = forms.DecimalField(
+        required=False,
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        label="Allocated amount (GH₵)",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0.01", "step": "0.01"}),
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data or cleaned_data.get("DELETE") or not self.has_changed():
+            return cleaned_data
+
+        department_code = cleaned_data.get("department_code", "").strip().upper()
+        cleaned_data["department_code"] = department_code
+        for field_name in ("department_code", "fiscal_year", "budget_type", "allocated_amount"):
+            if cleaned_data.get(field_name) in (None, ""):
+                self.add_error(field_name, "Complete every field for this budget row.")
+        return cleaned_data
+
+
+class FinanceSetupVendorForm(forms.Form):
+    name = forms.CharField(
+        required=False,
+        max_length=200,
+        label="Vendor name",
+        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "organization"}),
+    )
+    contact_info = forms.CharField(
+        required=False,
+        label="Contact information (optional)",
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data or cleaned_data.get("DELETE") or not self.has_changed():
+            return cleaned_data
+
+        name = " ".join(cleaned_data.get("name", "").split())
+        cleaned_data["name"] = name
+        if not name:
+            self.add_error("name", "Enter a vendor name, or remove this blank row.")
+        cleaned_data["contact_info"] = cleaned_data.get("contact_info", "").strip()
+        return cleaned_data
+
+
+FinanceSetupDepartmentFormSet = forms.formset_factory(
+    FinanceSetupDepartmentForm,
+    extra=1,
+    can_delete=True,
+    max_num=50,
+    validate_max=True,
+    absolute_max=50,
+)
+FinanceSetupBudgetFormSet = forms.formset_factory(
+    FinanceSetupBudgetForm,
+    extra=1,
+    can_delete=True,
+    max_num=100,
+    validate_max=True,
+    absolute_max=100,
+)
+FinanceSetupVendorFormSet = forms.formset_factory(
+    FinanceSetupVendorForm,
+    extra=1,
+    can_delete=True,
+    max_num=100,
+    validate_max=True,
+    absolute_max=100,
+)
+
+
 class SpendRequestForm(forms.ModelForm):
     class Meta:
         model = SpendRequest
@@ -243,6 +367,22 @@ class DepartmentForm(forms.ModelForm):
         }
         help_texts = {"name": "Full name of the department.", "code": "A unique short code (e.g., OPS, IT, MKT)."}
 
+    def __init__(self, *args, store=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.store = store or (self.instance.store if self.instance.pk else None)
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].split())
+        if self.store and Department.objects.filter(store=self.store, name__iexact=name).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("A department with this name already exists in your store.")
+        return name
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip().upper()
+        if self.store and Department.objects.filter(store=self.store, code__iexact=code).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("This department code already exists in your store.")
+        return code
+
 
 ...
 
@@ -259,6 +399,29 @@ class BudgetForm(forms.ModelForm):
         }
         help_texts = {"department": "The department this budget applies to.", "fiscal_year": "Enter the 4-digit fiscal year (e.g., 2026).", "budget_type": "Capital is for long-term assets; Operational is for day-to-day expenses.", "allocated_amount": "Total funds allocated for this budget."}
 
+    def __init__(self, *args, store=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.store = store or (self.instance.department.store if self.instance.pk else None)
+        if self.store:
+            cast("forms.ModelChoiceField[Department]", self.fields["department"]).queryset = Department.objects.filter(store=self.store)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data:
+            return cleaned_data
+        department = cleaned_data.get("department")
+        fiscal_year = cleaned_data.get("fiscal_year")
+        budget_type = cleaned_data.get("budget_type")
+        if department and fiscal_year and budget_type:
+            duplicate = Budget.objects.filter(
+                department=department,
+                fiscal_year=fiscal_year,
+                budget_type=budget_type,
+            ).exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                self.add_error("budget_type", "A budget with this department, year, and type already exists.")
+        return cleaned_data
+
 
 ...
 
@@ -272,6 +435,16 @@ class VendorForm(forms.ModelForm):
             "contact_info": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
         }
         help_texts = {"name": "The name of the vendor or supplier.", "contact_info": "Include email, phone number, and address if available."}
+
+    def __init__(self, *args, store=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.store = store or (self.instance.store if self.instance.pk else None)
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].split())
+        if self.store and Vendor.objects.filter(store=self.store, name__iexact=name).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("A vendor with this name already exists in your store.")
+        return name
 
 
 class AssetForm(forms.ModelForm):

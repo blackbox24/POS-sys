@@ -1,83 +1,149 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
+{% load humanize %}
 {% block title %}Assets{% endblock %}
 
+{% block styles %}
+<style>
+    .finance-register { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .finance-register__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .finance-register__eyebrow { margin: 0 0 .25rem; color: var(--finance-green); font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .finance-register__title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-register__subtitle { margin: .3rem 0 0; color: var(--finance-muted); font-size: .86rem; }
+    .finance-register__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1rem; }
+    .finance-register__metric, .finance-register__panel { border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, .045); }
+    .finance-register__metric { padding: .95rem 1.05rem; }
+    .finance-register__metric-label { display: block; color: var(--finance-muted); font-size: .74rem; font-weight: 650; }
+    .finance-register__metric-value { display: block; margin-top: .25rem; font-size: 1.2rem; font-weight: 750; }
+    .finance-register__panel { overflow: hidden; }
+    .finance-register__panel-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 1.15rem; border-bottom: 1px solid #edf1ed; }
+    .finance-register__panel-head h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .finance-register__panel-head p { margin: .2rem 0 0; color: var(--finance-muted); font-size: .74rem; }
+    .finance-register__table-wrap { padding: .35rem 1rem 1rem; }
+    .finance-register__table { min-width: 760px; margin: 0; }
+    .finance-register__table th { color: #748077; font-size: .7rem; font-weight: 750; letter-spacing: .045em; text-transform: uppercase; }
+    .finance-register__table th, .finance-register__table td { padding: .8rem .7rem; vertical-align: middle; }
+    .finance-register__primary { display: block; color: var(--finance-ink); font-weight: 700; }
+    .finance-register__secondary { display: block; margin-top: .15rem; color: var(--finance-muted); font-size: .72rem; }
+    .finance-register__amount { white-space: nowrap; font-weight: 700; }
+    .finance-register__empty { padding: 2.75rem 1rem; color: var(--finance-muted); text-align: center; }
+    .finance-register__empty-icon { display: grid; width: 46px; height: 46px; place-items: center; margin: 0 auto .8rem; border-radius: 14px; background: #eef5ef; color: var(--finance-green); font-size: 1.25rem; }
+    .finance-register__empty h3 { margin: 0 0 .35rem; color: var(--finance-ink); font-size: 1rem; font-weight: 700; }
+    .finance-register__empty p { max-width: 440px; margin: 0 auto 1rem; font-size: .82rem; }
+    .finance-register .dt-container .dt-search, .finance-register .dt-container .dt-length { margin: .5rem 0 .8rem; }
+    .finance-register .dt-container .dt-input { min-height: 38px; border: 1px solid var(--finance-line); border-radius: 8px; padding: .4rem .65rem; }
+    @media (max-width: 720px) {
+        .finance-register__header { flex-direction: column; }
+        .finance-register__header > .btn { width: 100%; }
+        .finance-register__metrics { grid-template-columns: 1fr; gap: .6rem; }
+        .finance-register__metric { padding: .8rem .9rem; }
+        .finance-register__metric-value { font-size: 1.05rem; }
+        .finance-register__panel-head { align-items: flex-start; padding: .9rem; }
+        .finance-register__table-wrap { padding: .65rem; }
+        #assetTable thead { display: none; }
+        #assetTable, #assetTable tbody, #assetTable tr, #assetTable td { display: block; width: 100%; }
+        #assetTable tbody tr { margin-bottom: .7rem; padding: .45rem .7rem; border: 1px solid #e8eee8; border-radius: 10px; }
+        #assetTable tbody tr:last-child { margin-bottom: 0; }
+        #assetTable tbody td { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid #f0f3f0; text-align: right; }
+        #assetTable tbody td:last-child { border-bottom: 0; }
+        #assetTable tbody td::before { content: attr(data-label); color: #7a867d; font-size: .72rem; font-weight: 650; text-align: left; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center py-3 mb-4">
-            <h5 class="card-title">Corporate Assets</h5>
-            {% if perms.finance.add_asset %}
-                <a href="{% url 'finance:add_asset' %}" class="btn btn-primary">Add Asset Manually</a>
-            {% endif %}
+<main class="container-xxl flex-grow-1 container-p-y finance-register">
+    <header class="finance-register__header">
+        <div>
+            <p class="finance-register__eyebrow">Finance / Resources</p>
+            <h1 class="finance-register__title">Asset register</h1>
+            <p class="finance-register__subtitle">Keep a clear record of what your business owns and what it is worth today.</p>
         </div>
-        <div class="table-responsive p-4">
-            <table class="table display" id="assetTable">
+        {% if perms.finance.add_asset %}
+        <a href="{% url 'finance:add_asset' %}" class="btn btn-primary"><i class="bx bx-plus" aria-hidden="true"></i> Add asset</a>
+        {% endif %}
+    </header>
+
+    <section class="finance-register__metrics" aria-label="Asset summary">
+        <div class="finance-register__metric">
+            <span class="finance-register__metric-label">Assets tracked</span>
+            <strong class="finance-register__metric-value">{{ asset_summary.total|default:0|intcomma }}</strong>
+        </div>
+        <div class="finance-register__metric">
+            <span class="finance-register__metric-label">Original purchase value</span>
+            <strong class="finance-register__metric-value">GH₵ {{ asset_summary.initial_value|default:0|floatformat:2|intcomma }}</strong>
+        </div>
+        <div class="finance-register__metric">
+            <span class="finance-register__metric-label">Current recorded value</span>
+            <strong class="finance-register__metric-value">GH₵ {{ asset_summary.current_value|default:0|floatformat:2|intcomma }}</strong>
+        </div>
+    </section>
+
+    <section class="finance-register__panel" aria-labelledby="asset-list-heading">
+        <div class="finance-register__panel-head">
+            <div>
+                <h2 id="asset-list-heading">All assets</h2>
+                <p>Assets recorded from projects, expenses, or manual entry.</p>
+            </div>
+            <span class="badge bg-label-secondary">{{ asset_summary.total|default:0 }} total</span>
+        </div>
+        {% if assets %}
+        <div class="finance-register__table-wrap table-responsive">
+            <table class="table table-hover align-middle finance-register__table" id="assetTable">
                 <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Purchase Date</th>
-                        <th>Initial Value</th>
-                        <th>Current Value</th>
-                        <th>Origin</th>
-                        <th>Actions</th>
-                    </tr>
+                    <tr><th>Asset</th><th>Purchase date</th><th>Purchase value</th><th>Current value</th><th>Recorded from</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                     {% for asset in assets %}
                     <tr>
-                        <td><strong>{{ asset.name }}</strong></td>
-                        <td>{{ asset.purchase_date|date:"Y-m-d" }}</td>
-                        <td>GH₵ {{ asset.initial_value }}</td>
-                        <td>GH₵ {{ asset.current_value }}</td>
-                        <td>
+                        <td data-label="Asset"><span class="finance-register__primary">{{ asset.name }}</span>{% if asset.useful_life_years %}<span class="finance-register__secondary">{{ asset.useful_life_years }}-year useful life</span>{% endif %}</td>
+                        <td data-label="Purchase date">{{ asset.purchase_date|date:"M j, Y" }}</td>
+                        <td data-label="Purchase value"><span class="finance-register__amount">GH₵ {{ asset.initial_value|floatformat:2|intcomma }}</span></td>
+                        <td data-label="Current value"><span class="finance-register__amount">GH₵ {{ asset.current_value|floatformat:2|intcomma }}</span></td>
+                        <td data-label="Recorded from">
                             {% if asset.project %}
-                                <span class="badge bg-label-primary">Capital Project</span>
-                            {% elif asset.source_expenses.first %}
-                                <span class="badge bg-label-info">Converted Expense</span>
+                            <span class="badge bg-label-primary">Capital project</span><span class="finance-register__secondary">{{ asset.project.title }}</span>
+                            {% elif asset.source_expenses.all %}
+                            <span class="badge bg-label-info">Converted expense</span>
                             {% else %}
-                                <span class="badge bg-label-secondary">Manual</span>
+                            <span class="badge bg-label-secondary">Manual entry</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Actions">
+                            {% if perms.finance.change_asset or perms.finance.delete_asset %}
                             <div class="dropdown">
-                                <button
-                                type="button"
-                                class="btn p-0 dropdown-toggle hide-arrow"
-                                data-bs-toggle="dropdown"
-                                >
-                                <i class="icon-base bx bx-dots-vertical-rounded"></i>
-                                </button>
-                                <div class="dropdown-menu">
-                                {% if perms.finance.change_asset  %}
-                                    <a class="dropdown-item" href="{% url 'finance:asset_edit' asset.id %}"
-                                    ><i class="icon-base bx bx-edit-alt me-1"></i> Edit Asset</a
-                                    >
-                                {% endif %}
-                                {% if perms.finance.delete_asset  %}
-                                    <a class="dropdown-item" href="{% url 'finance:asset_delete' asset.id %}" onclick="return confirm('Delete this asset?')"
-                                    ><i class="icon-base bx bx-trash-alt me-1"></i> Delete Asset</a
-                                    >
-                                {% endif %}
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Actions for {{ asset.name }}">Actions</button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    {% if perms.finance.change_asset %}<a class="dropdown-item" href="{% url 'finance:asset_edit' asset.id %}"><i class="bx bx-edit-alt me-1" aria-hidden="true"></i> Edit asset</a>{% endif %}
+                                    {% if perms.finance.delete_asset %}<a class="dropdown-item text-danger" href="{% url 'finance:asset_delete' asset.id %}" onclick="return confirm('Delete this asset?')"><i class="bx bx-trash-alt me-1" aria-hidden="true"></i> Delete asset</a>{% endif %}
                                 </div>
                             </div>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
-</div>
+        {% else %}
+        <div class="finance-register__empty" role="status">
+            <div class="finance-register__empty-icon" aria-hidden="true"><i class="bx bx-buildings"></i></div>
+            <h3>No assets recorded yet</h3>
+            <p>When you purchase a long-term item, add it here to keep its cost and useful-life details together.</p>
+            {% if perms.finance.add_asset %}<a href="{% url 'finance:add_asset' %}" class="btn btn-primary">Add your first asset</a>{% endif %}
+        </div>
+        {% endif %}
+    </section>
+</main>
 {% endblock %}
 
 {% block scripts %}
+{% if assets %}
 <script>
-    new DataTable("#assetTable",({
-        "language": {
-            "emptyTable": "No assets found in the registry."
-        }
-    }));
-;
+    new DataTable("#assetTable", {
+        order: [[1, "desc"]],
+        columnDefs: [{ targets: [5], orderable: false }],
+        language: { emptyTable: "No assets found in the registry." }
+    });
 </script>
+{% endif %}
 {% endblock %}

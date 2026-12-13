@@ -1,0 +1,461 @@
+{% extends 'apps/adminbase.html' %}
+{% block title %}Guided Finance setup{% endblock %}
+
+{% block styles %}
+<style>
+    .finance-setup-page { --setup-ink: #202a24; --setup-muted: #637067; --setup-line: #e1e8e1; --setup-green: #287a3f; color: var(--setup-ink); }
+    .finance-setup-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .finance-setup-eyebrow { margin: 0 0 0.25rem; color: var(--setup-green); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+    .finance-setup-title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-setup-subtitle { margin: 0.3rem 0 0; color: var(--setup-muted); font-size: 0.86rem; }
+    .finance-setup-card { overflow: hidden; border: 1px solid var(--setup-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045); }
+    .finance-setup-progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; padding: 1rem; border-bottom: 1px solid var(--setup-line); background: #fbfcfb; }
+    .finance-setup-progress-item { display: flex; align-items: center; gap: 0.45rem; min-width: 0; color: var(--setup-muted); font-size: 0.72rem; font-weight: 650; }
+    .finance-setup-progress-number { display: grid; width: 1.65rem; height: 1.65rem; flex: 0 0 auto; place-items: center; border: 1px solid #cbd6cc; border-radius: 50%; background: #fff; }
+    .finance-setup-progress-item[aria-current="step"] { color: var(--setup-green); }
+    .finance-setup-progress-item[aria-current="step"] .finance-setup-progress-number { border-color: var(--setup-green); background: var(--setup-green); color: #fff; }
+    .finance-setup-step { padding: clamp(1rem, 3vw, 1.5rem); }
+    .finance-setup-step h2 { margin: 0; font-size: 1.08rem; }
+    .finance-setup-step-intro { max-width: 720px; margin: 0.35rem 0 1.2rem; color: var(--setup-muted); font-size: 0.8rem; line-height: 1.5; }
+    .finance-setup-policy { max-width: 600px; }
+    .finance-setup-policy label, .finance-setup-field label { display: block; margin-bottom: 0.35rem; color: #435047; font-size: 0.78rem; font-weight: 700; }
+    .finance-setup-policy .form-control, .finance-setup-field .form-control, .finance-setup-field .form-select { min-height: 44px; }
+    .finance-setup-policy .form-text, .finance-setup-field .form-text { color: var(--setup-muted); font-size: 0.7rem; }
+    .finance-setup-row-list { display: grid; gap: 0.75rem; }
+    .finance-setup-row { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0.8rem; padding: 1rem; border: 1px solid var(--setup-line); border-radius: 11px; background: #fff; }
+    .finance-setup-row--budget { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .finance-setup-row--vendor { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+    .finance-setup-field { min-width: 0; }
+    .finance-setup-field-error { margin: 0.25rem 0 0; color: #b54735; font-size: 0.72rem; }
+    .finance-setup-remove { grid-column: 1 / -1; justify-self: end; padding: 0.2rem 0; border: 0; background: transparent; color: #a4352b; font-size: 0.75rem; }
+    .finance-setup-add { margin-top: 0.8rem; }
+    .finance-setup-existing { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+    .finance-setup-existing li { padding: 0.3rem 0.55rem; border: 1px solid var(--setup-line); border-radius: 999px; background: #f8faf8; color: #536157; font-size: 0.7rem; }
+    .finance-setup-note { display: flex; align-items: flex-start; gap: 0.55rem; margin-top: 1rem; padding: 0.75rem 0.85rem; border: 1px solid #dfe8df; border-radius: 9px; background: #f8faf8; color: #536157; font-size: 0.74rem; line-height: 1.45; }
+    .finance-setup-note i { margin-top: 0.06rem; color: var(--setup-green); }
+    .finance-setup-errors { margin: 1rem 1rem 0; }
+    .finance-setup-actions { display: flex; justify-content: space-between; gap: 0.6rem; padding: 1rem; border-top: 1px solid var(--setup-line); background: #fbfcfb; }
+    .finance-setup-actions-end { display: flex; gap: 0.6rem; margin-left: auto; }
+    .finance-setup-review { display: grid; gap: 0.85rem; }
+    .finance-setup-review-card { padding: 0.9rem; border: 1px solid var(--setup-line); border-radius: 10px; }
+    .finance-setup-review-card h3 { margin: 0 0 0.45rem; font-size: 0.84rem; }
+    .finance-setup-review-card p, .finance-setup-review-card ul { margin: 0; color: var(--setup-muted); font-size: 0.76rem; }
+    .finance-setup-review-card ul { padding-left: 1.1rem; }
+    .finance-setup-review-card li + li { margin-top: 0.2rem; }
+    @media (max-width: 760px) {
+        .finance-setup-progress { grid-template-columns: repeat(5, minmax(2.2rem, 1fr)); }
+        .finance-setup-progress-item { justify-content: center; }
+        .finance-setup-progress-label { display: none; }
+        .finance-setup-row--budget { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+        .finance-setup-header { flex-direction: column; }
+        .finance-setup-row, .finance-setup-row--budget, .finance-setup-row--vendor { grid-template-columns: 1fr; }
+        .finance-setup-actions { position: sticky; bottom: 0; z-index: 2; }
+        .finance-setup-actions .btn { flex: 1; }
+        .finance-setup-actions-end { flex: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .finance-setup-page *, .finance-setup-page *::before, .finance-setup-page *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="container-xxl flex-grow-1 container-p-y finance-setup-page">
+    <header class="finance-setup-header">
+        <div>
+            <p class="finance-setup-eyebrow">Finance / Guided setup</p>
+            <h1 class="finance-setup-title">Set up Finance</h1>
+            <p class="finance-setup-subtitle">Add the teams, budgets, approval limit, and suppliers you need in one guided flow.</p>
+        </div>
+        <a href="{% url 'finance:dashboard' %}" class="btn btn-outline-secondary"><i class="bx bx-arrow-back" aria-hidden="true"></i> Back to overview</a>
+    </header>
+
+    <section class="finance-setup-card" aria-label="Finance setup wizard">
+        {% if policy_form.non_field_errors %}
+        <div class="alert alert-danger finance-setup-errors" role="alert">{{ policy_form.non_field_errors }}</div>
+        {% endif %}
+        <form method="post" id="financeSetupForm" novalidate>
+            {% csrf_token %}
+            {{ department_formset.management_form }}
+            {{ budget_formset.management_form }}
+            {{ vendor_formset.management_form }}
+
+            <ol class="finance-setup-progress" aria-label="Setup progress">
+                <li class="finance-setup-progress-item" data-progress-step aria-current="step"><span class="finance-setup-progress-number">1</span><span class="finance-setup-progress-label">Approval limit</span></li>
+                <li class="finance-setup-progress-item" data-progress-step><span class="finance-setup-progress-number">2</span><span class="finance-setup-progress-label">Departments</span></li>
+                <li class="finance-setup-progress-item" data-progress-step><span class="finance-setup-progress-number">3</span><span class="finance-setup-progress-label">Budgets</span></li>
+                <li class="finance-setup-progress-item" data-progress-step><span class="finance-setup-progress-number">4</span><span class="finance-setup-progress-label">Vendors</span></li>
+                <li class="finance-setup-progress-item" data-progress-step><span class="finance-setup-progress-number">5</span><span class="finance-setup-progress-label">Review</span></li>
+            </ol>
+
+            <section class="finance-setup-step" data-wizard-step aria-labelledby="setup-policy-heading">
+                <h2 id="setup-policy-heading" tabindex="-1">1. Choose the direct-spend limit</h2>
+                <p class="finance-setup-step-intro">This is the most a staff member can spend without asking first, when a budget has enough funds. Unbudgeted, over-budget, and asset purchases still need approval.</p>
+                <div class="finance-setup-policy">
+                    <label for="{{ policy_form.expense_approval_limit.id_for_label }}">{{ policy_form.expense_approval_limit.label }}</label>
+                    {{ policy_form.expense_approval_limit }}
+                    {% if policy_form.expense_approval_limit.help_text %}<div class="form-text">{{ policy_form.expense_approval_limit.help_text }}</div>{% endif %}
+                    {% for error in policy_form.expense_approval_limit.errors %}<p class="finance-setup-field-error">{{ error }}</p>{% endfor %}
+                </div>
+                <aside class="finance-setup-note" role="note"><i class="bx bx-info-circle" aria-hidden="true"></i><span>Set the limit to zero if every purchase should be approved before it is made.</span></aside>
+            </section>
+
+            <section class="finance-setup-step" data-wizard-step data-required-row="department" data-existing-count="{{ existing_departments|length }}" aria-labelledby="setup-departments-heading">
+                <h2 id="setup-departments-heading" tabindex="-1">2. Add departments</h2>
+                <p class="finance-setup-step-intro">Departments show which team is responsible for a budget or expense. Use a short code people will recognize.</p>
+                {% if existing_departments %}
+                <p class="small text-muted mb-2">Already set up:</p>
+                <ul class="finance-setup-existing">
+                    {% for department in existing_departments %}<li>{{ department.name }} · {{ department.code }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+                {% if department_formset.non_form_errors %}<div class="alert alert-danger" role="alert">{{ department_formset.non_form_errors }}</div>{% endif %}
+                <div class="finance-setup-row-list" data-formset-rows="departments">
+                    {% for form in department_formset.forms %}
+                    <div class="finance-setup-row" data-form-row data-row-kind="department">
+                        {% for field in form.visible_fields %}
+                            {% if field.name != "DELETE" %}
+                            <div class="finance-setup-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<p class="finance-setup-field-error" role="alert">{{ error }}</p>{% endfor %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                        <div hidden>{{ form.DELETE }}</div>
+                        <button type="button" class="finance-setup-remove" data-remove-row>Remove department</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <template data-empty-formset="departments">
+                    <div class="finance-setup-row" data-form-row data-row-kind="department">
+                        {% for field in department_formset.empty_form.visible_fields %}
+                            {% if field.name != "DELETE" %}
+                            <div class="finance-setup-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                        <div hidden>{{ department_formset.empty_form.DELETE }}</div>
+                        <button type="button" class="finance-setup-remove" data-remove-row>Remove department</button>
+                    </div>
+                </template>
+                <button type="button" class="btn btn-sm btn-outline-primary finance-setup-add" data-add-row="departments"><i class="bx bx-plus" aria-hidden="true"></i> Add another department</button>
+                <datalist id="finance-department-codes">
+                    {% for department in existing_departments %}<option value="{{ department.code }}"></option>{% endfor %}
+                </datalist>
+            </section>
+
+            <section class="finance-setup-step" data-wizard-step data-required-row="budget" data-existing-count="{{ existing_budgets|length }}" aria-labelledby="setup-budgets-heading">
+                <h2 id="setup-budgets-heading" tabindex="-1">3. Set department budgets</h2>
+                <p class="finance-setup-step-intro">A budget tracks how much each team can use. Enter a department code from the previous step or an existing department.</p>
+                {% if existing_budgets %}
+                <p class="small text-muted mb-2">Already set up:</p>
+                <ul class="finance-setup-existing">
+                    {% for budget in existing_budgets %}<li>{{ budget.department.code }} · {{ budget.fiscal_year }} · {{ budget.get_budget_type_display }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+                {% if budget_formset.non_form_errors %}<div class="alert alert-danger" role="alert">{{ budget_formset.non_form_errors }}</div>{% endif %}
+                <div class="finance-setup-row-list" data-formset-rows="budgets">
+                    {% for form in budget_formset.forms %}
+                    <div class="finance-setup-row finance-setup-row--budget" data-form-row data-row-kind="budget">
+                        {% for field in form.visible_fields %}
+                            {% if field.name != "DELETE" %}
+                            <div class="finance-setup-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<p class="finance-setup-field-error" role="alert">{{ error }}</p>{% endfor %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                        <div hidden>{{ form.DELETE }}</div>
+                        <button type="button" class="finance-setup-remove" data-remove-row>Remove budget</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <template data-empty-formset="budgets">
+                    <div class="finance-setup-row finance-setup-row--budget" data-form-row data-row-kind="budget">
+                        {% for field in budget_formset.empty_form.visible_fields %}
+                            {% if field.name != "DELETE" %}
+                            <div class="finance-setup-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                        <div hidden>{{ budget_formset.empty_form.DELETE }}</div>
+                        <button type="button" class="finance-setup-remove" data-remove-row>Remove budget</button>
+                    </div>
+                </template>
+                <button type="button" class="btn btn-sm btn-outline-primary finance-setup-add" data-add-row="budgets"><i class="bx bx-plus" aria-hidden="true"></i> Add another budget</button>
+            </section>
+
+            <section class="finance-setup-step" data-wizard-step aria-labelledby="setup-vendors-heading">
+                <h2 id="setup-vendors-heading" tabindex="-1">4. Add vendors (optional)</h2>
+                <p class="finance-setup-step-intro">Add suppliers you pay often. You can skip this step and add vendors later.</p>
+                {% if existing_vendors %}
+                <p class="small text-muted mb-2">{{ existing_vendors|length }} vendor{{ existing_vendors|length|pluralize }} already set up.</p>
+                {% endif %}
+                {% if vendor_formset.non_form_errors %}<div class="alert alert-danger" role="alert">{{ vendor_formset.non_form_errors }}</div>{% endif %}
+                <div class="finance-setup-row-list" data-formset-rows="vendors">
+                    {% for form in vendor_formset.forms %}
+                    <div class="finance-setup-row finance-setup-row--vendor" data-form-row data-row-kind="vendor">
+                        {% for field in form.visible_fields %}
+                            {% if field.name != "DELETE" %}
+                            <div class="finance-setup-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% for error in field.errors %}<p class="finance-setup-field-error" role="alert">{{ error }}</p>{% endfor %}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                        <div hidden>{{ form.DELETE }}</div>
+                        <button type="button" class="finance-setup-remove" data-remove-row>Remove vendor</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <template data-empty-formset="vendors">
+                    <div class="finance-setup-row finance-setup-row--vendor" data-form-row data-row-kind="vendor">
+                        {% for field in vendor_formset.empty_form.visible_fields %}
+                            {% if field.name != "DELETE" %}
+                            <div class="finance-setup-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                        <div hidden>{{ vendor_formset.empty_form.DELETE }}</div>
+                        <button type="button" class="finance-setup-remove" data-remove-row>Remove vendor</button>
+                    </div>
+                </template>
+                <button type="button" class="btn btn-sm btn-outline-primary finance-setup-add" data-add-row="vendors"><i class="bx bx-plus" aria-hidden="true"></i> Add another vendor</button>
+                <aside class="finance-setup-note" role="note"><i class="bx bx-shield-quarter" aria-hidden="true"></i><span>Duplicate checks are limited to this store. Other stores may use the same department or vendor names.</span></aside>
+            </section>
+
+            <section class="finance-setup-step" data-wizard-step aria-labelledby="setup-review-heading">
+                <h2 id="setup-review-heading" tabindex="-1">5. Review and save</h2>
+                <p class="finance-setup-step-intro">Check your entries. Nothing is saved until you choose “Save Finance setup”. All steps are validated and saved together.</p>
+                <div class="finance-setup-review">
+                    <article class="finance-setup-review-card">
+                        <h3>Direct-spend limit</h3>
+                        <p data-review-policy>GH₵ 0.00</p>
+                    </article>
+                    <article class="finance-setup-review-card">
+                        <h3>Departments</h3>
+                        <ul data-review-departments><li>No new departments added</li></ul>
+                    </article>
+                    <article class="finance-setup-review-card">
+                        <h3>Budgets</h3>
+                        <ul data-review-budgets><li>No new budgets added</li></ul>
+                    </article>
+                    <article class="finance-setup-review-card">
+                        <h3>Vendors</h3>
+                        <ul data-review-vendors><li>No new vendors added</li></ul>
+                    </article>
+                </div>
+                <aside class="finance-setup-note" role="note"><i class="bx bx-lock-alt" aria-hidden="true"></i><span>Your setup is saved as one transaction. If a value is invalid or duplicates an existing record in this store, nothing is saved and you can correct it in the relevant step.</span></aside>
+            </section>
+
+            <div class="finance-setup-actions">
+                <button type="button" class="btn btn-outline-secondary" data-step-back hidden>Back</button>
+                <div class="finance-setup-actions-end">
+                    <button type="button" class="btn btn-primary" data-step-next hidden>Continue</button>
+                    <button type="submit" class="btn btn-primary" data-step-submit>Save Finance setup</button>
+                </div>
+            </div>
+        </form>
+    </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        const form = document.getElementById("financeSetupForm");
+        if (!form) return;
+
+        const steps = Array.from(form.querySelectorAll("[data-wizard-step]"));
+        const progressItems = Array.from(form.querySelectorAll("[data-progress-step]"));
+        const backButton = form.querySelector("[data-step-back]");
+        const nextButton = form.querySelector("[data-step-next]");
+        const submitButton = form.querySelector("[data-step-submit]");
+        const departmentDatalist = document.getElementById("finance-department-codes");
+        let currentStep = 0;
+
+        function setStep(index) {
+            currentStep = index;
+            steps.forEach(function (step, stepIndex) {
+                step.hidden = stepIndex !== currentStep;
+            });
+            progressItems.forEach(function (item, stepIndex) {
+                if (stepIndex === currentStep) {
+                    item.setAttribute("aria-current", "step");
+                } else {
+                    item.removeAttribute("aria-current");
+                }
+            });
+            backButton.hidden = currentStep === 0;
+            nextButton.hidden = currentStep === steps.length - 1;
+            submitButton.hidden = currentStep !== steps.length - 1;
+            if (currentStep === steps.length - 1) updateSummary();
+            steps[currentStep].querySelector("h2").focus({ preventScroll: true });
+            steps[currentStep].scrollIntoView({
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                block: "start"
+            });
+        }
+
+        function rowFields(row) {
+            return Array.from(row.querySelectorAll("input:not([type=checkbox]), select, textarea")).filter(function (field) {
+                return !field.disabled;
+            });
+        }
+
+        function isFilled(row) {
+            if (row.hidden) return false;
+            return rowFields(row).some(function (field) {
+                return field.value.trim() !== "";
+            });
+        }
+
+        function validateRows(step) {
+            step.querySelectorAll("[data-form-row]").forEach(function (row) {
+                rowFields(row).forEach(function (field) {
+                    field.setCustomValidity("");
+                });
+                if (row.hidden) return;
+                const fields = rowFields(row);
+                const filled = isFilled(row);
+                if (!filled) return;
+
+                let requiredNames = [];
+                if (row.dataset.rowKind === "department") requiredNames = ["name", "code"];
+                if (row.dataset.rowKind === "budget") requiredNames = ["department_code", "fiscal_year", "budget_type", "allocated_amount"];
+                if (row.dataset.rowKind === "vendor" && fields.some(function (field) { return field.name.endsWith("-contact_info") && field.value.trim(); })) {
+                    requiredNames = ["name"];
+                }
+                requiredNames.forEach(function (name) {
+                    const field = fields.find(function (item) { return item.name.endsWith("-" + name); });
+                    if (field && !field.value.trim()) field.setCustomValidity("Complete this field or remove the empty row.");
+                });
+            });
+            if (Number(step.dataset.existingCount) === 0 && step.dataset.requiredRow) {
+                const hasEntry = Array.from(step.querySelectorAll("[data-form-row]")).some(isFilled);
+                if (!hasEntry) {
+                    const firstRow = Array.from(step.querySelectorAll("[data-form-row]")).find(function (row) { return !row.hidden; });
+                    const firstField = firstRow && firstRow.querySelector('input:not([type=checkbox])');
+                    if (firstField) firstField.setCustomValidity("Add at least one entry to continue.");
+                }
+            }
+        }
+
+        function updateDepartmentCodes() {
+            if (!departmentDatalist) return;
+            const codes = new Set(Array.from(departmentDatalist.options).map(function (option) { return option.value.toUpperCase(); }));
+            form.querySelectorAll('[data-row-kind="department"] input[name$="-code"]').forEach(function (field) {
+                if (!field.closest("[data-form-row]").hidden && field.value.trim()) codes.add(field.value.trim().toUpperCase());
+            });
+            departmentDatalist.replaceChildren();
+            codes.forEach(function (code) {
+                const option = document.createElement("option");
+                option.value = code;
+                departmentDatalist.appendChild(option);
+            });
+        }
+
+        function updateList(selector, items, emptyLabel) {
+            const list = form.querySelector(selector);
+            list.replaceChildren();
+            (items.length ? items : [emptyLabel]).forEach(function (text) {
+                const item = document.createElement("li");
+                item.textContent = text;
+                list.appendChild(item);
+            });
+        }
+
+        function updateSummary() {
+            const limit = form.querySelector('[name="policy-expense_approval_limit"]').value || "0.00";
+            form.querySelector("[data-review-policy]").textContent = "GH₵ " + Number(limit).toFixed(2);
+            const departments = Array.from(form.querySelectorAll('[data-row-kind="department"]')).filter(isFilled).map(function (row) {
+                const name = row.querySelector('input[name$="-name"]').value.trim();
+                const code = row.querySelector('input[name$="-code"]').value.trim();
+                return name + " · " + code;
+            });
+            const budgets = Array.from(form.querySelectorAll('[data-row-kind="budget"]')).filter(isFilled).map(function (row) {
+                const code = row.querySelector('input[name$="-department_code"]').value.trim();
+                const year = row.querySelector('input[name$="-fiscal_year"]').value;
+                const type = row.querySelector("select").selectedOptions[0].textContent;
+                const amount = row.querySelector('input[name$="-allocated_amount"]').value;
+                return code + " · " + year + " · " + type + " · GH₵ " + (amount || "0.00");
+            });
+            const vendors = Array.from(form.querySelectorAll('[data-row-kind="vendor"]')).filter(isFilled).map(function (row) {
+                return row.querySelector('input[name$="-name"]').value.trim();
+            });
+            updateList("[data-review-departments]", departments, "No new departments added");
+            updateList("[data-review-budgets]", budgets, "No new budgets added");
+            updateList("[data-review-vendors]", vendors, "No new vendors added");
+        }
+
+        form.addEventListener("input", updateDepartmentCodes);
+        form.addEventListener("change", updateDepartmentCodes);
+        form.querySelectorAll("[data-add-row]").forEach(function (button) {
+            button.addEventListener("click", function () {
+                const name = button.dataset.addRow;
+                const container = form.querySelector('[data-formset-rows="' + name + '"]');
+                const totalForms = form.querySelector('[name="' + name + '-TOTAL_FORMS"]');
+                const maxForms = Number(form.querySelector('[name="' + name + '-MAX_NUM_FORMS"]').value);
+                const index = Number(totalForms.value);
+                if (index >= maxForms) return;
+                const template = form.querySelector('template[data-empty-formset="' + name + '"]');
+                const markup = template.innerHTML.replace(/__prefix__/g, String(index));
+                container.insertAdjacentHTML("beforeend", markup);
+                totalForms.value = String(index + 1);
+                updateDepartmentCodes();
+                container.lastElementChild.querySelector("input, select, textarea").focus();
+            });
+        });
+        form.addEventListener("click", function (event) {
+            const button = event.target.closest("[data-remove-row]");
+            if (!button) return;
+            const row = button.closest("[data-form-row]");
+            const deleteField = row.querySelector('input[name$="-DELETE"]');
+            if (deleteField) deleteField.checked = true;
+            row.hidden = true;
+            rowFields(row).forEach(function (field) { field.setCustomValidity(""); });
+            updateDepartmentCodes();
+        });
+        backButton.addEventListener("click", function () {
+            if (currentStep > 0) setStep(currentStep - 1);
+        });
+        nextButton.addEventListener("click", function () {
+            validateRows(steps[currentStep]);
+            const invalidField = steps[currentStep].querySelector(":invalid");
+            if (invalidField) {
+                invalidField.reportValidity();
+                return;
+            }
+            setStep(Math.min(currentStep + 1, steps.length - 1));
+        });
+        form.addEventListener("submit", function (event) {
+            steps.forEach(validateRows);
+            const invalidField = form.querySelector(":invalid");
+            if (invalidField) {
+                event.preventDefault();
+                const step = invalidField.closest("[data-wizard-step]");
+                setStep(steps.indexOf(step));
+                invalidField.reportValidity();
+            }
+        });
+
+        updateDepartmentCodes();
+        const erroredStep = steps.findIndex(function (step) { return step.querySelector('[aria-invalid="true"], .finance-setup-field-error, .alert-danger'); });
+        setStep(erroredStep === -1 ? 0 : erroredStep);
+        backButton.hidden = currentStep === 0;
+        nextButton.hidden = currentStep === steps.length - 1;
+        submitButton.hidden = currentStep !== steps.length - 1;
+    })();
+</script>
+{% endblock %}

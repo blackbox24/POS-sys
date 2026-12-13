@@ -104,6 +104,9 @@
     .finance-alert h2 { margin: 0 0 0.65rem; color: #71410d; font-size: 0.95rem; }
     .finance-alert-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
     .finance-alert-list li { font-size: 0.8rem; }
+    .finance-setup-checklist { display: grid; gap: 0.4rem; margin: 0 0 0.85rem; padding: 0; list-style: none; }
+    .finance-setup-checklist li { display: flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; }
+    .finance-setup-checklist .is-complete { color: var(--finance-green); }
     .finance-support-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 1rem 0; }
     .finance-support-card { padding: 0.9rem 1rem; }
     .finance-support-label { margin: 0; color: var(--finance-muted); font-size: 0.75rem; font-weight: 650; }
@@ -204,11 +207,16 @@
         </div>
     </header>
 
-    {% if finance_policy_needs_setup and can_manage_finance_policy %}
+    {% if not finance_setup_complete and can_manage_finance_policy %}
     <section class="finance-alert" role="status" aria-labelledby="finance-policy-setup-title">
-        <h2 id="finance-policy-setup-title">Set your spending approval limit</h2>
-        <p class="mb-2">Routine expenses stay simple when staff know how much they can spend without approval. Until a limit is set, all direct expenses need approval.</p>
-        <a href="{% url 'finance:policy' %}" class="btn btn-sm btn-primary">Set approval limit</a>
+        <h2 id="finance-policy-setup-title">Get Finance ready</h2>
+        <p class="mb-2">A short guided setup helps you add the teams, budgets, and spending limit needed to get started.</p>
+        <ul class="finance-setup-checklist" aria-label="Finance setup progress">
+            <li class="{% if has_finance_departments %}is-complete{% endif %}"><i class="bx {% if has_finance_departments %}bx-check-circle{% else %}bx-circle{% endif %}" aria-hidden="true"></i> Departments</li>
+            <li class="{% if has_finance_budgets %}is-complete{% endif %}"><i class="bx {% if has_finance_budgets %}bx-check-circle{% else %}bx-circle{% endif %}" aria-hidden="true"></i> Budgets</li>
+            <li class="{% if finance_policy %}is-complete{% endif %}"><i class="bx {% if finance_policy %}bx-check-circle{% else %}bx-circle{% endif %}" aria-hidden="true"></i> Approval limit</li>
+        </ul>
+        <a href="{% url 'finance:setup_wizard' %}" class="btn btn-sm btn-primary">Start guided setup</a>
     </section>
     {% endif %}
 
