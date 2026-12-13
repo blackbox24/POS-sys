@@ -932,6 +932,23 @@ class FinanceSetupWizardTests(TestCase):
         self.assertEqual(setup_response.status_code, 200)
         self.assertContains(setup_response, "Set up Finance")
         self.assertContains(setup_response, "Save Finance setup")
+        for help_text in (
+            "Required when adding a department. Use a name staff recognize",
+            "Required for each department. Use a short code such as OPS or IT",
+            "Choose an existing department or one added in Step 2",
+            "Enter the year this budget covers, for example",
+            "Capital is for long-term purchases; Operational is for day-to-day running costs",
+            "Enter the total funds available for this budget",
+            "Required when adding a vendor. Use the supplier name shown on invoices",
+            "Optional phone number, email, or address",
+        ):
+            with self.subTest(help_text=help_text):
+                self.assertContains(setup_response, help_text)
+        self.assertContains(
+            setup_response,
+            'aria-describedby="id_departments-0-name-help id_departments-0-name-error id_departments-0-name-client-error"',
+            html=False,
+        )
         dashboard_response = self.client.get(reverse("finance:dashboard"))
         self.assertContains(dashboard_response, "Start guided setup")
 
@@ -981,6 +998,7 @@ class FinanceSetupWizardTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Correct the highlighted fields")
         self.assertIn("code", response.context["department_formset"].forms[0].errors)
         self.assertIn("budget_type", response.context["budget_formset"].forms[0].errors)
         self.assertIn("name", response.context["vendor_formset"].forms[0].errors)

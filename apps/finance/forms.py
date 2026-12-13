@@ -8,6 +8,14 @@ from django.utils import timezone
 from .models import Asset, Budget, CapitalProject, Department, Expense, FinancePolicy, SpendRequest, Vendor
 
 
+def _attach_help_text_descriptions(form):
+    for field_name in form.fields:
+        bound_field = form[field_name]
+        form.fields[field_name].widget.attrs["aria-describedby"] = (
+            f"{bound_field.auto_id}-help {bound_field.auto_id}-error {bound_field.auto_id}-client-error"
+        )
+
+
 class ExpenseFilterForm(forms.Form):
     date_from = forms.DateField(
         required=False,
@@ -105,6 +113,10 @@ class ExpenseForm(forms.ModelForm):
 
 
 class FinancePolicyForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _attach_help_text_descriptions(self)
+
     class Meta:
         model = FinancePolicy
         fields = ["expense_approval_limit"]
@@ -123,17 +135,25 @@ class FinancePolicyForm(forms.ModelForm):
         return limit
 
 
-class FinanceSetupDepartmentForm(forms.Form):
+class FinanceSetupForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _attach_help_text_descriptions(self)
+
+
+class FinanceSetupDepartmentForm(FinanceSetupForm):
     name = forms.CharField(
         required=False,
         max_length=100,
         label="Department name",
+        help_text="Required when adding a department. Use a name staff recognize; it must be unique in this store.",
         widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
     )
     code = forms.CharField(
         required=False,
         max_length=20,
         label="Short code",
+        help_text="Required for each department. Use a short code such as OPS or IT. It is saved in uppercase and must be unique in this store.",
         widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "off"}),
     )
 
@@ -153,11 +173,12 @@ class FinanceSetupDepartmentForm(forms.Form):
         return cleaned_data
 
 
-class FinanceSetupBudgetForm(forms.Form):
+class FinanceSetupBudgetForm(FinanceSetupForm):
     department_code = forms.CharField(
         required=False,
         max_length=20,
         label="Department code",
+        help_text="Choose an existing department or one added in Step 2. The code must belong to this store.",
         widget=forms.TextInput(attrs={"class": "form-control", "list": "finance-department-codes", "autocomplete": "off"}),
     )
     fiscal_year = forms.IntegerField(
@@ -165,12 +186,14 @@ class FinanceSetupBudgetForm(forms.Form):
         min_value=1900,
         max_value=9999,
         label="Fiscal year",
+        help_text="Enter the year this budget covers, for example 2026.",
         widget=forms.NumberInput(attrs={"class": "form-control", "min": "1900", "max": "9999"}),
     )
     budget_type = forms.ChoiceField(
         required=False,
         choices=[("", "Choose a budget type"), *Budget.BudgetType.choices],
         label="Budget type",
+        help_text="Capital is for long-term purchases; Operational is for day-to-day running costs.",
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     allocated_amount = forms.DecimalField(
@@ -179,6 +202,7 @@ class FinanceSetupBudgetForm(forms.Form):
         decimal_places=2,
         min_value=Decimal("0.01"),
         label="Allocated amount (GH₵)",
+        help_text="Enter the total funds available for this budget. The amount must be greater than zero.",
         widget=forms.NumberInput(attrs={"class": "form-control", "min": "0.01", "step": "0.01"}),
     )
 
@@ -195,16 +219,18 @@ class FinanceSetupBudgetForm(forms.Form):
         return cleaned_data
 
 
-class FinanceSetupVendorForm(forms.Form):
+class FinanceSetupVendorForm(FinanceSetupForm):
     name = forms.CharField(
         required=False,
         max_length=200,
         label="Vendor name",
+        help_text="Required when adding a vendor. Use the supplier name shown on invoices; it must be unique in this store.",
         widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "organization"}),
     )
     contact_info = forms.CharField(
         required=False,
         label="Contact information (optional)",
+        help_text="Optional phone number, email, or address to help staff identify and contact this supplier.",
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
     )
 

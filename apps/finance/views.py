@@ -829,6 +829,14 @@ def finance_setup_wizard_view(request) -> HttpResponse:
     context = {
         "section": "finance",
         "subsection": "finance_setup",
+        "has_setup_errors": request.method == "POST"
+        and (
+            bool(policy_form.errors)
+            or any(
+                formset.non_form_errors() or any(form.errors for form in formset.forms)
+                for formset in (department_formset, budget_formset, vendor_formset)
+            )
+        ),
         "policy_form": policy_form,
         "department_formset": department_formset,
         "budget_formset": budget_formset,
