@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, F, Sum
@@ -36,6 +36,8 @@ def dashboard(request) -> HttpResponse:
     period = request.GET.get("period", "month")
     start_date = request.GET.get("start")
     end_date = request.GET.get("end")
+    date_filter_error = None
+    end_exclusive = None
 
     now = timezone.now()
     if period == "today":
@@ -44,17 +46,29 @@ def dashboard(request) -> HttpResponse:
     elif period == "week":
         start = now - timedelta(days=7)
         period_label = "Last 7 days"
-    elif period == "custom" and start_date and end_date:
-        start = datetime.strptime(start_date, "%Y-%m-%d")
-        end = datetime.strptime(end_date, "%Y-%m-%d")
-        period_label = f"{start_date} to {end_date}"
+    elif period == "custom":
+        try:
+            custom_start = date.fromisoformat(start_date or "")
+            custom_end = date.fromisoformat(end_date or "")
+            if custom_start > custom_end:
+                raise ValueError
+        except ValueError:
+            date_filter_error = "Enter valid dates, with the start date on or before the end date."
+            period = "month"
+            start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            period_label = "This Month"
+        else:
+            current_timezone = timezone.get_current_timezone()
+            start = timezone.make_aware(datetime.combine(custom_start, time.min), current_timezone)
+            end_exclusive = timezone.make_aware(datetime.combine(custom_end + timedelta(days=1), time.min), current_timezone)
+            period_label = f"{start_date} to {end_date}"
     else:  # Month
         start = now.replace(day=1, hour=0, minute=0, second=0)
         period_label = "This Month"
 
     sales_qs = Sale.objects.filter(store=store, created_at__gte=start)
-    if period == "custom" and start_date and end_date:
-        sales_qs = sales_qs.filter(created_at__lte=end)
+    if end_exclusive is not None:
+        sales_qs = sales_qs.filter(created_at__lt=end_exclusive)
 
     # KPIs
     total_sales_data = sales_qs.aggregate(total=Sum("total_amount"), count=Count("id"))
@@ -65,7 +79,7 @@ def dashboard(request) -> HttpResponse:
 
     # P&L
     cogs = 0
-    for sale in sales_qs:
+    for sale in sales_qs.prefetch_related("items__product"):
         for item in sale.items.all():  # pyright: ignore[reportAttributeAccessIssue]
             cogs += item.quantity * item.product.current_cost_price  # type: ignore
 
@@ -90,6 +104,7 @@ def dashboard(request) -> HttpResponse:
         "current_period": period,
         "custom_start": start_date,
         "custom_end": end_date,
+        "date_filter_error": date_filter_error,
         "recent_transactions": sales_qs.order_by("-created_at")[:5],
         "total_revenue": f"{total_sales:,.2f}",
         "total_cogs": f"{cogs:,.2f}",

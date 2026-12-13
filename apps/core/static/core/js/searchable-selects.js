@@ -42,5 +42,7 @@
         });
     });
 
-    observer.observe(document.body, { childList: true, subtree: true });
+    document.querySelectorAll("[data-searchable-select-container]").forEach((container) => {
+        observer.observe(container, { childList: true, subtree: true });
+    });
 })();

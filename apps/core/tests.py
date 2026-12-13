@@ -1,13 +1,19 @@
+from datetime import datetime
+
 from django.contrib.auth.models import Permission
 from django.contrib.messages import constants
 from django.contrib.messages.storage.base import Message
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.billings.models import ManualPaymentDetails, Payment, TierConfig
 from apps.core.views import server_error
-from apps.sales.models import Sale
+from apps.inventory.models import Product
+from apps.sales.models import Sale, SaleItem
 from apps.users.models import CustomUser, Store
 
 
@@ -159,6 +165,71 @@ class CoreDashboardTests(TestCase):
         response = self.client.get(reverse("core:dashboard") + "?period=custom&start=2026-08-01&end=2026-08-02")
         self.assertEqual(response.context["current_period"], "custom")
         self.assertEqual(response.context["custom_start"], "2026-08-01")
+
+    def test_custom_date_filter_includes_the_entire_end_date(self):
+        sale = Sale.objects.create(
+            store=self.store,
+            cashier=self.user,
+            total_amount="25.00",
+            payment_method="cash",
+        )
+        Sale.objects.filter(pk=sale.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 8, 2, 23, 59))
+        )
+
+        response = self.client.get(
+            reverse("core:dashboard") + "?period=custom&start=2026-08-01&end=2026-08-02"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_revenue"], "25.00")
+
+    def test_invalid_custom_date_filter_falls_back_to_month_with_a_message(self):
+        for date_params in (
+            "start=invalid&end=2026-08-02",
+            "start=2026-08-03&end=2026-08-02",
+            "start=2026-08-01",
+        ):
+            with self.subTest(date_params=date_params):
+                response = self.client.get(
+                    reverse("core:dashboard") + f"?period=custom&{date_params}"
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["current_period"], "month")
+                self.assertContains(response, "Enter valid dates")
+
+    def test_dashboard_cogs_uses_bounded_related_queries(self):
+        product = Product.objects.create(
+            store=self.store,
+            name="Dashboard product",
+            sku="DASH-001",
+            current_cost_price="5.00",
+            current_selling_price="10.00",
+        )
+        for _ in range(3):
+            sale = Sale.objects.create(
+                store=self.store,
+                cashier=self.user,
+                total_amount="10.00",
+                payment_method="cash",
+            )
+            SaleItem.objects.create(
+                sale=sale,
+                product=product,
+                quantity=2,
+                unit_price="5.00",
+                subtotal="10.00",
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("core:dashboard"))
+
+        item_queries = [
+            query for query in queries.captured_queries if "sales_saleitem" in query["sql"].lower()
+        ]
+        self.assertEqual(len(item_queries), 1)
+        self.assertEqual(response.context["total_cogs"], "30.00")
 
     def test_dashboard_shows_empty_states_when_store_has_no_sales(self):
         response = self.client.get(reverse("core:dashboard"))

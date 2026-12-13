@@ -54,6 +54,10 @@
       </div>
     </section>
 
+    {% if date_filter_error %}
+    <div class="alert alert-warning" role="alert">{{ date_filter_error }}</div>
+    {% endif %}
+
     <section class="row g-3 g-xl-4 dashboard-kpis" aria-label="Key business metrics">
       {% for kpi in kpi_data %}
       <div class="col-12 col-sm-6 col-xl-3">
