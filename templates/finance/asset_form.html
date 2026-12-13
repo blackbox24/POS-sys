@@ -1,41 +1,73 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
 {% block title %}{{ title }}{% endblock %}
 
+{% block styles %}
+<style>
+    .finance-form-page { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .finance-form-page__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; }
+    .finance-form-page__eyebrow { margin: 0 0 .25rem; color: var(--finance-green); font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .finance-form-page__title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-form-page__subtitle { margin: .3rem 0 0; color: var(--finance-muted); font-size: .86rem; }
+    .finance-form-page__card { max-width: 860px; overflow: hidden; border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, .045); }
+    .finance-form-page__intro { padding: 1rem 1.2rem; border-bottom: 1px solid #edf1ed; }
+    .finance-form-page__intro h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .finance-form-page__intro p { margin: .25rem 0 0; color: var(--finance-muted); font-size: .76rem; }
+    .finance-form-page__note { margin: 1rem 1.2rem 0; padding: .8rem .9rem; border: 1px solid #dfe8df; border-radius: 10px; background: #f8faf8; color: #536157; font-size: .77rem; line-height: 1.5; }
+    .finance-form-page__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; padding: 1rem 1.2rem 1.2rem; }
+    .finance-form-page__field { min-width: 0; }
+    .finance-form-page__field--full { grid-column: 1 / -1; }
+    .finance-form-page__field label { display: block; margin-bottom: .35rem; color: #435047; font-size: .78rem; font-weight: 700; }
+    .finance-form-page__field .form-control, .finance-form-page__field .form-select { min-height: 44px; }
+    .finance-form-page__field .form-text { color: var(--finance-muted); font-size: .71rem; }
+    .finance-form-page__field-error { margin: .25rem 0 0; color: #b54735; font-size: .73rem; }
+    .finance-form-page__actions { display: flex; justify-content: flex-end; gap: .6rem; padding: .95rem 1.2rem; border-top: 1px solid #edf1ed; background: #fbfcfb; }
+    @media (max-width: 600px) {
+        .finance-form-page__header { flex-direction: column; }
+        .finance-form-page__fields { grid-template-columns: 1fr; padding: .9rem; }
+        .finance-form-page__field--full { grid-column: auto; }
+        .finance-form-page__intro, .finance-form-page__actions { padding: .9rem; }
+        .finance-form-page__note { margin: .9rem .9rem 0; }
+        .finance-form-page__actions { position: sticky; bottom: 0; z-index: 2; justify-content: stretch; }
+        .finance-form-page__actions .btn { flex: 1; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light">Finance /</span> {{ title }}</h4>
-    
-    <div class="row">
-        <div class="col-md-8 mx-auto">
-            <div class="card mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">{{ title }}</h5>
-                </div>
-                <div class="card-body">
-                    <form method="POST">
-                        {% csrf_token %}
-                        {% for field in form %}
-                        <div class="mb-3">
-                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                            {{ field }}
-                            {% if field.help_text %}
-                            <div class="form-text text-muted">{{ field.help_text }}</div>
-                            {% endif %}
-                            {% if field.errors %}
-                            <div class="text-danger mt-1">{{ field.errors }}</div>
-                            {% endif %}
-                        </div>
-                        {% endfor %}
-                        
-                        <div class="mt-4">
-                            <button type="submit" class="btn btn-primary me-2">Save Asset</button>
-                            <a href="{% url 'finance:assets' %}" class="btn btn-outline-secondary">Cancel</a>
-                        </div>
-                    </form>
-                </div>
-            </div>
+<main class="container-xxl flex-grow-1 container-p-y finance-form-page">
+    <header class="finance-form-page__header">
+        <div>
+            <p class="finance-form-page__eyebrow"><a href="{% url 'finance:assets' %}" class="text-success text-decoration-none">Finance / Assets</a></p>
+            <h1 class="finance-form-page__title">{{ title }}</h1>
+            <p class="finance-form-page__subtitle">Record the purchase details and useful-life information for this business asset.</p>
         </div>
-    </div>
-</div>
+        <a href="{% url 'finance:assets' %}" class="btn btn-outline-secondary">Back to asset register</a>
+    </header>
+
+    <section class="finance-form-page__card" aria-labelledby="asset-form-heading">
+        <div class="finance-form-page__intro">
+            <h2 id="asset-form-heading">Asset details</h2>
+            <p>Enter the original cost and purchase date. Optional lifespan details support future depreciation tracking.</p>
+        </div>
+        {% if form.non_field_errors %}<div class="alert alert-danger m-3 mb-0" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="finance-form-page__note" role="note">The current recorded value starts at the purchase value. You can update the asset record as its value changes.</div>
+        <form method="post">
+            {% csrf_token %}
+            <div class="finance-form-page__fields">
+                {% for field in form %}
+                <div class="finance-form-page__field{% if field.name == 'name' %} finance-form-page__field--full{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for error in field.errors %}<p class="finance-form-page__field-error">{{ error }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="finance-form-page__actions">
+                <a href="{% url 'finance:assets' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">{% if title == "Edit Asset" %}Save changes{% else %}Save asset{% endif %}</button>
+            </div>
+        </form>
+    </section>
+</main>
 {% endblock %}

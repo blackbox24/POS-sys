@@ -102,7 +102,7 @@
 
         <!-- Finance (Enterprise Tier Only) -->
         {% if tier_features.advanced_finance %}
-        {% if perms.finance.view_expense or perms.finance.add_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset %}
+        {% if perms.finance.view_expense or perms.finance.add_expense or perms.finance.view_capitalproject or perms.finance.view_department or perms.finance.view_budget or perms.finance.view_vendor or perms.finance.view_asset or request.user.role == 'admin' or request.user.is_superuser %}
         <li class="menu-item {% if section == 'finance' %} active open {% endif %}" id="sidebar-finance">
             <a href="javascript:void(0);" class="menu-link menu-toggle" aria-expanded="{% if section == 'finance' %}true{% else %}false{% endif %}" aria-controls="sidebar-finance-submenu">
                 <i class="menu-icon tf-icons bx bx-wallet"></i>
@@ -112,6 +112,11 @@
                 <li class="menu-item {% if subsection == 'finance_dash' %} active{% endif %}">
                     <a href="{% url 'finance:dashboard' %}" class="menu-link" {% if subsection == 'finance_dash' %}aria-current="page"{% endif %}>Overview</a>
                 </li>
+                {% if request.user.role == 'admin' or request.user.is_superuser %}
+                <li class="menu-item {% if subsection == 'finance_setup' %} active{% endif %}">
+                    <a href="{% url 'finance:setup_wizard' %}" class="menu-link" {% if subsection == 'finance_setup' %}aria-current="page"{% endif %}>Guided setup</a>
+                </li>
+                {% endif %}
                 {% if perms.finance.view_expense %}
                 <li class="menu-item {% if subsection == 'expense' %} active{% endif %}">
                     <a href="{% url 'finance:expenses' %}" class="menu-link" {% if subsection == 'expense' %}aria-current="page"{% endif %}>Expenses</a>

@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.billings.models import Subscription, TierConfig
-from apps.finance.forms import ExpenseFilterForm, ExpenseForm, SpendRequestForm
+from apps.finance.forms import BudgetForm, DepartmentForm, ExpenseFilterForm, ExpenseForm, SpendRequestForm, VendorForm
 from apps.finance.models import Asset, Budget, CapitalProject, Department, Expense, FinancePolicy, SpendRequest, Vendor
 from apps.sales.models import Sale
 from apps.users.models import CustomUser, Store
@@ -810,3 +810,263 @@ class ExpensePageTests(TestCase):
 
         self.assertEqual(policy_response.status_code, 200)
         self.assertContains(policy_response, "Direct-spend limit")
+
+
+class FinanceRegisterPageTests(TestCase):
+    def setUp(self):
+        self.store = Store.objects.create(name="Register Store", address="1 Main St", phone="1234567890")
+        self.user = CustomUser.objects.create_user(email="register@example.com", password="password", store=self.store, role="admin")
+        tier = TierConfig.objects.create(tier_name="enterprise", display_name="Enterprise", features={"advanced_finance": True})
+        Subscription.objects.create(
+            store=self.store,
+            tier=tier,
+            status="active",
+            current_period_end=timezone.now() + datetime.timedelta(days=30),
+        )
+        self.client.force_login(self.user)
+        permissions = Permission.objects.filter(
+            content_type__app_label="finance",
+            codename__in=[
+                "view_asset",
+                "view_capitalproject",
+                "change_department",
+                "change_budget",
+                "change_vendor",
+            ],
+        )
+        self.user.user_permissions.add(*permissions)
+
+    def test_asset_and_project_registers_render_store_summary(self):
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=timezone.localdate().year,
+            budget_type=Budget.BudgetType.CAPITAL,
+            allocated_amount=Decimal("1000.00"),
+        )
+        project = CapitalProject.objects.create(
+            department=department,
+            budget=budget,
+            title="Replace delivery van",
+            estimated_cost=Decimal("500.00"),
+            approval_status=CapitalProject.ApprovalStatus.PENDING,
+        )
+        Asset.objects.create(
+            store=self.store,
+            project=project,
+            name="Delivery van",
+            purchase_date=timezone.localdate(),
+            initial_value=Decimal("500.00"),
+            current_value=Decimal("450.00"),
+        )
+
+        assets_response = self.client.get(reverse("finance:assets"))
+        projects_response = self.client.get(reverse("finance:projects"))
+
+        self.assertEqual(assets_response.status_code, 200)
+        self.assertEqual(assets_response.context["asset_summary"]["total"], 1)
+        self.assertEqual(assets_response.context["asset_summary"]["current_value"], Decimal("450.00"))
+        self.assertContains(assets_response, "Asset register")
+        self.assertContains(assets_response, "Delivery van")
+        self.assertEqual(projects_response.status_code, 200)
+        self.assertEqual(projects_response.context["project_summary"]["pending"], 1)
+        self.assertContains(projects_response, "Capital projects")
+        self.assertContains(projects_response, "Awaiting approval")
+
+    def test_department_budget_and_vendor_pages_render_empty_states(self):
+        for route_name, empty_message in (
+            ("finance:departments", "No departments yet"),
+            ("finance:budgets", "No budgets yet"),
+            ("finance:vendors", "No vendors yet"),
+        ):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, empty_message)
+
+
+class FinanceSetupWizardTests(TestCase):
+    def setUp(self):
+        self.store = Store.objects.create(name="Setup Store", address="1 Main St", phone="1234567890")
+        self.admin = CustomUser.objects.create_user(email="setup-admin@example.com", password="password", store=self.store, role="admin")
+        tier = TierConfig.objects.create(tier_name="enterprise", display_name="Enterprise", features={"advanced_finance": True})
+        Subscription.objects.create(
+            store=self.store,
+            tier=tier,
+            status="active",
+            current_period_end=timezone.now() + datetime.timedelta(days=30),
+        )
+        self.client.force_login(self.admin)
+        self.current_year = timezone.localdate().year
+
+    def payload(self, departments=None, budgets=None, vendors=None):
+        departments = departments or []
+        budgets = budgets or []
+        vendors = vendors or []
+        data = {"policy-expense_approval_limit": "250.00"}
+
+        for prefix, rows, row_fields, max_forms in (
+            ("departments", departments, ("name", "code"), 50),
+            ("budgets", budgets, ("department_code", "fiscal_year", "budget_type", "allocated_amount"), 100),
+            ("vendors", vendors, ("name", "contact_info"), 100),
+        ):
+            total_forms = len(rows) + 1
+            data.update(
+                {
+                    f"{prefix}-TOTAL_FORMS": str(total_forms),
+                    f"{prefix}-INITIAL_FORMS": "0",
+                    f"{prefix}-MIN_NUM_FORMS": "0",
+                    f"{prefix}-MAX_NUM_FORMS": str(max_forms),
+                }
+            )
+            for index, row in enumerate(rows):
+                for field_name in row_fields:
+                    data[f"{prefix}-{index}-{field_name}"] = str(row.get(field_name, ""))
+        return data
+
+    def test_setup_wizard_saves_all_steps_atomically_and_allows_names_used_by_other_stores(self):
+        other_store = Store.objects.create(name="Other Setup Store", address="2 Main St", phone="0987654321")
+        Department.objects.create(store=other_store, name="Operations", code="OPS")
+        Vendor.objects.create(store=other_store, name="Office Mart")
+        setup_response = self.client.get(reverse("finance:setup_wizard"))
+        self.assertEqual(setup_response.status_code, 200)
+        self.assertContains(setup_response, "Set up Finance")
+        self.assertContains(setup_response, "Save Finance setup")
+        for help_text in (
+            "Required when adding a department. Use a name staff recognize",
+            "Required for each department. Use a short code such as OPS or IT",
+            "Choose an existing department or one added in Step 2",
+            "Enter the year this budget covers, for example",
+            "Capital is for long-term purchases; Operational is for day-to-day running costs",
+            "Enter the total funds available for this budget",
+            "Required when adding a vendor. Use the supplier name shown on invoices",
+            "Optional phone number, email, or address",
+        ):
+            with self.subTest(help_text=help_text):
+                self.assertContains(setup_response, help_text)
+        self.assertContains(
+            setup_response,
+            'aria-describedby="id_departments-0-name-help id_departments-0-name-error id_departments-0-name-client-error"',
+            html=False,
+        )
+        dashboard_response = self.client.get(reverse("finance:dashboard"))
+        self.assertContains(dashboard_response, "Start guided setup")
+
+        response = self.client.post(
+            reverse("finance:setup_wizard"),
+            self.payload(
+                departments=[
+                    {"name": "Operations", "code": "ops"},
+                    {"name": "Sales", "code": "sal"},
+                ],
+                budgets=[
+                    {"department_code": "OPS", "fiscal_year": self.current_year, "budget_type": Budget.BudgetType.OPERATIONAL, "allocated_amount": "5000.00"},
+                    {"department_code": "SAL", "fiscal_year": self.current_year, "budget_type": Budget.BudgetType.CAPITAL, "allocated_amount": "1250.00"},
+                ],
+                vendors=[{"name": "Office Mart", "contact_info": "accounts@example.test"}],
+            ),
+        )
+
+        self.assertRedirects(response, reverse("finance:dashboard"))
+        self.assertEqual(Department.objects.filter(store=self.store).count(), 2)
+        self.assertEqual(Budget.objects.filter(department__store=self.store).count(), 2)
+        self.assertEqual(Vendor.objects.filter(store=self.store).count(), 1)
+        self.assertEqual(FinancePolicy.objects.get(store=self.store).expense_approval_limit, Decimal("250.00"))
+        self.assertTrue(Budget.objects.filter(department__store=self.store, department__code="OPS", budget_type=Budget.BudgetType.OPERATIONAL).exists())
+        self.assertContains(self.client.get(reverse("finance:dashboard")), "Finance overview")
+        self.assertNotContains(self.client.get(reverse("finance:dashboard")), "Start guided setup")
+
+    def test_setup_wizard_rejects_case_insensitive_store_duplicates_without_partial_saves(self):
+        Department.objects.create(store=self.store, name="Operations", code="OPS")
+        Budget.objects.create(
+            department=Department.objects.get(store=self.store),
+            fiscal_year=self.current_year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("1000.00"),
+        )
+        Vendor.objects.create(store=self.store, name="Office Mart")
+
+        response = self.client.post(
+            reverse("finance:setup_wizard"),
+            self.payload(
+                departments=[{"name": " operations ", "code": "ops"}],
+                budgets=[
+                    {"department_code": "ops", "fiscal_year": self.current_year, "budget_type": Budget.BudgetType.OPERATIONAL, "allocated_amount": "2000.00"}
+                ],
+                vendors=[{"name": "office mart"}],
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Correct the highlighted fields")
+        self.assertIn("code", response.context["department_formset"].forms[0].errors)
+        self.assertIn("budget_type", response.context["budget_formset"].forms[0].errors)
+        self.assertIn("name", response.context["vendor_formset"].forms[0].errors)
+        self.assertEqual(Department.objects.filter(store=self.store).count(), 1)
+        self.assertEqual(Budget.objects.filter(department__store=self.store).count(), 1)
+        self.assertEqual(Vendor.objects.filter(store=self.store).count(), 1)
+        self.assertFalse(FinancePolicy.objects.filter(store=self.store).exists())
+
+    def test_setup_wizard_is_limited_to_store_administrators(self):
+        staff_user = CustomUser.objects.create_user(email="setup-staff@example.com", password="password", store=self.store, role="manager")
+        self.client.force_login(staff_user)
+
+        response = self.client.get(reverse("finance:setup_wizard"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_existing_setup_forms_check_duplicates_within_the_store(self):
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        Budget.objects.create(
+            department=department,
+            fiscal_year=self.current_year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=Decimal("1000.00"),
+        )
+        Vendor.objects.create(store=self.store, name="Office Mart")
+        other_store = Store.objects.create(name="Form Other Store", address="2 Main St", phone="0987654322")
+        Department.objects.create(store=other_store, name="Shared Operations", code="OPS")
+
+        duplicate_department_name = DepartmentForm(
+            {"name": " operations ", "code": "NEW"},
+            store=self.store,
+        )
+        duplicate_department_code = DepartmentForm(
+            {"name": "Finance", "code": "ops"},
+            store=self.store,
+        )
+        duplicate_budget = BudgetForm(
+            {
+                "department": str(department.pk),
+                "fiscal_year": str(self.current_year),
+                "budget_type": Budget.BudgetType.OPERATIONAL,
+                "allocated_amount": "500.00",
+            },
+            store=self.store,
+        )
+        duplicate_vendor = VendorForm({"name": "office mart", "contact_info": ""}, store=self.store)
+        cross_store_names = DepartmentForm(
+            {"name": "Shared Operations", "code": "SHARED"},
+            store=self.store,
+        )
+        cross_store_budget_department = BudgetForm(
+            {
+                "department": str(Department.objects.get(store=other_store).pk),
+                "fiscal_year": str(self.current_year),
+                "budget_type": Budget.BudgetType.OPERATIONAL,
+                "allocated_amount": "500.00",
+            },
+            store=self.store,
+        )
+
+        self.assertFalse(duplicate_department_name.is_valid())
+        self.assertIn("name", duplicate_department_name.errors)
+        self.assertFalse(duplicate_department_code.is_valid())
+        self.assertIn("code", duplicate_department_code.errors)
+        self.assertFalse(duplicate_budget.is_valid())
+        self.assertIn("budget_type", duplicate_budget.errors)
+        self.assertFalse(duplicate_vendor.is_valid())
+        self.assertIn("name", duplicate_vendor.errors)
+        self.assertTrue(cross_store_names.is_valid(), cross_store_names.errors)
+        self.assertFalse(cross_store_budget_department.is_valid())
+        self.assertIn("department", cross_store_budget_department.errors)

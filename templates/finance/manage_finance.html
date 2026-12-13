@@ -1,120 +1,172 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
+{% load humanize %}
 {% block title %}{{ title }}{% endblock %}
 
+{% block styles %}
+<style>
+    .finance-manage { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .finance-manage__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; }
+    .finance-manage__eyebrow { margin: 0 0 .25rem; color: var(--finance-green); font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .finance-manage__title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-manage__subtitle { max-width: 700px; margin: .3rem 0 0; color: var(--finance-muted); font-size: .86rem; }
+    .finance-manage__layout { display: grid; grid-template-columns: minmax(270px, .75fr) minmax(0, 1.7fr); gap: 1rem; align-items: start; }
+    .finance-manage__card { overflow: hidden; border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, .045); }
+    .finance-manage__card-head { padding: 1rem 1.1rem; border-bottom: 1px solid #edf1ed; }
+    .finance-manage__card-head h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .finance-manage__card-head p { margin: .25rem 0 0; color: var(--finance-muted); font-size: .75rem; }
+    .finance-manage__form-body { padding: 1rem 1.1rem; }
+    .finance-manage__field { margin-bottom: .95rem; }
+    .finance-manage__field:last-child { margin-bottom: 0; }
+    .finance-manage__field label { display: block; margin-bottom: .35rem; color: #435047; font-size: .78rem; font-weight: 700; }
+    .finance-manage__field .form-control, .finance-manage__field .form-select { min-height: 42px; }
+    .finance-manage__field .form-text { color: var(--finance-muted); font-size: .72rem; }
+    .finance-manage__field-error { margin: .25rem 0 0; color: #b54735; font-size: .74rem; }
+    .finance-manage__actions { display: flex; gap: .55rem; padding: .9rem 1.1rem; border-top: 1px solid #edf1ed; background: #fbfcfb; }
+    .finance-manage__list-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    .finance-manage__table-wrap { padding: .35rem 1rem 1rem; }
+    .finance-manage__table { min-width: 500px; margin: 0; }
+    .finance-manage__table th { color: #748077; font-size: .7rem; font-weight: 750; letter-spacing: .045em; text-transform: uppercase; }
+    .finance-manage__table th, .finance-manage__table td { padding: .75rem .65rem; vertical-align: middle; }
+    .finance-manage__primary { display: block; color: var(--finance-ink); font-weight: 700; }
+    .finance-manage__secondary { display: block; max-width: 240px; margin-top: .15rem; overflow: hidden; color: var(--finance-muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+    .finance-manage__amount { white-space: nowrap; font-weight: 700; }
+    .finance-manage__empty { padding: 2rem 1rem; color: var(--finance-muted); text-align: center; }
+    .finance-manage__empty h3 { margin: 0 0 .35rem; color: var(--finance-ink); font-size: .95rem; font-weight: 700; }
+    .finance-manage .dt-container .dt-search, .finance-manage .dt-container .dt-length { margin: .5rem 0 .8rem; }
+    .finance-manage .dt-container .dt-input { min-height: 38px; border: 1px solid var(--finance-line); border-radius: 8px; padding: .4rem .65rem; }
+    @media (max-width: 900px) { .finance-manage__layout { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+        .finance-manage__table-wrap { padding: .65rem; }
+        #financeTable thead { display: none; }
+        #financeTable, #financeTable tbody, #financeTable tr, #financeTable td { display: block; width: 100%; }
+        #financeTable tbody tr { margin-bottom: .7rem; padding: .4rem .65rem; border: 1px solid #e8eee8; border-radius: 10px; }
+        #financeTable tbody tr:last-child { margin-bottom: 0; }
+        #financeTable tbody td { display: flex; justify-content: space-between; align-items: center; gap: .7rem; padding: .5rem 0; border-bottom: 1px solid #f0f3f0; text-align: right; }
+        #financeTable tbody td:last-child { border-bottom: 0; }
+        #financeTable tbody td::before { content: attr(data-label); color: #7a867d; font-size: .72rem; font-weight: 650; text-align: left; }
+        .finance-manage__actions .btn { flex: 1; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <h4 class="fw-bold py-3 mb-4">{{ title }}</h4>
-    
-    <div class="card mb-4 p-4">
-        <h5>{% if edit_id %}Edit{% else %}Add New{% endif %} {{ title }}</h5>
-        <form method="post">
-            {% csrf_token %}
-            {% for field in form %}
-                <div class="mb-3">
-                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                    {{ field }}
-                    {% if field.help_text %}
-                        <div class="form-text text-muted">{{ field.help_text }}</div>
-                    {% endif %}
-                    {% if field.errors %}
-                        <div class="text-danger mt-1">{{ field.errors }}</div>
+<main class="container-xxl flex-grow-1 container-p-y finance-manage">
+    <header class="finance-manage__header">
+        <div>
+            <p class="finance-manage__eyebrow">Finance / Setup</p>
+            <h1 class="finance-manage__title">{{ title }}</h1>
+            <p class="finance-manage__subtitle">
+                {% if title == "Departments" %}Organize spending by the teams responsible for it. Each department can have its own budgets.{% endif %}
+                {% if title == "Budgets" %}Set how much each department can spend for a financial year and track what is available.{% endif %}
+                {% if title == "Vendors" %}Keep supplier names and contact details in one place for consistent finance records.{% endif %}
+            </p>
+        </div>
+    </header>
+
+    <div class="finance-manage__layout">
+        <section class="finance-manage__card" aria-labelledby="finance-form-heading">
+            <div class="finance-manage__card-head">
+                <h2 id="finance-form-heading">{% if edit_id %}Edit{% else %}Add{% endif %} {% if title == "Departments" %}department{% elif title == "Budgets" %}budget{% else %}vendor{% endif %}</h2>
+                <p>{% if title == "Budgets" %}Choose a department, year, and budget type. Each combination can only be used once.{% elif title == "Departments" %}Use a clear name and a short code staff will recognize.{% else %}Use the vendor’s business name. Contact details can be added later.{% endif %}</p>
+            </div>
+            {% if form.non_field_errors %}<div class="alert alert-danger m-3 mb-0" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+            <form method="post">
+                {% csrf_token %}
+                <div class="finance-manage__form-body">
+                    {% for field in form %}
+                    <div class="finance-manage__field">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<p class="finance-manage__field-error">{{ error }}</p>{% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="finance-manage__actions">
+                    <button type="submit" class="btn btn-primary">{% if edit_id %}Save changes{% else %}Add {% if title == "Departments" %}department{% elif title == "Budgets" %}budget{% else %}vendor{% endif %}{% endif %}</button>
+                    {% if edit_id %}
+                    <a href="{% if title == 'Departments' %}{% url 'finance:departments' %}{% elif title == 'Budgets' %}{% url 'finance:budgets' %}{% else %}{% url 'finance:vendors' %}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
                     {% endif %}
                 </div>
-            {% endfor %}
-            <button type="submit" class="btn btn-primary">Save</button>
-            {% if edit_id %}
-            <a href="." class="btn btn-secondary">Cancel</a>
-            {% endif %}
-        </form>
-    </div>
+            </form>
+        </section>
 
-    <div class="card">
-        <div class="card-header">
-            <h5>Existing {{ title }}</h5>
-        </div>
-        <div class="table-responsive p-4">
-            <table class="table display" id="financeTable">
-                <thead>
-                    <tr>
-                        {% if departments %}<th>Name</th><th>Code</th><th>Actions</th>{% endif %}
-                        {% if budgets %}<th>Dept</th><th>Fiscal Year</th><th>Type</th><th>Allocated</th><th>Actions</th>{% endif %}
-                        {% if vendors %}<th>Name</th><th>Contact</th><th>Actions</th>{% endif %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if departments %}
-                        {% for dept in departments %}
-                        <tr>
-                            <td>{{ dept.name }}</td>
-                            <td>{{ dept.code }}</td>
-                            <td>
-                                <div class="dropdown">
-                                    <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base bx bx-dots-vertical-rounded"></i></button>
-                                    <div class="dropdown-menu">
-                                        {% if perms.finance.change_department %}
-                                            <a class="dropdown-item" href="{% url 'finance:department_edit' dept.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
-                                        {% endif %}
-                                        {% if perms.finance.delete_department %}
-                                            <a class="dropdown-item" href="{% url 'finance:department_delete' dept.id %}" onclick="return confirm('Delete this department?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
-                                        {% endif %}
-                                    </div>
+        <section class="finance-manage__card" aria-labelledby="finance-list-heading">
+            <div class="finance-manage__card-head finance-manage__list-head">
+                <div>
+                    <h2 id="finance-list-heading">Your {{ title|lower }}</h2>
+                    <p>Only records belonging to your store are shown.</p>
+                </div>
+                {% if departments %}<span class="badge bg-label-secondary">{{ departments|length }}</span>{% elif budgets %}<span class="badge bg-label-secondary">{{ budgets|length }}</span>{% elif vendors %}<span class="badge bg-label-secondary">{{ vendors|length }}</span>{% endif %}
+            </div>
+            {% if title == "Departments" %}
+                {% if departments %}
+                <div class="finance-manage__table-wrap table-responsive">
+                    <table class="table table-hover align-middle finance-manage__table" id="financeTable">
+                        <thead><tr><th>Department</th><th>Short code</th><th>Actions</th></tr></thead>
+                        <tbody>{% for dept in departments %}<tr>
+                            <td data-label="Department"><span class="finance-manage__primary">{{ dept.name }}</span></td>
+                            <td data-label="Short code"><span class="badge bg-label-primary">{{ dept.code }}</span></td>
+                            <td data-label="Actions"><div class="dropdown">
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Actions for {{ dept.name }}">Actions</button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    {% if perms.finance.change_department %}<a class="dropdown-item" href="{% url 'finance:department_edit' dept.id %}">Edit department</a>{% endif %}
+                                    {% if perms.finance.delete_department %}<a class="dropdown-item text-danger" href="{% url 'finance:department_delete' dept.id %}" onclick="return confirm('Delete this department?')">Delete department</a>{% endif %}
                                 </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    {% elif budgets %}
-                        {% for budget in budgets %}
-                        <tr>
-                            <td>{{ budget.department.name }}</td>
-                            <td>{{ budget.fiscal_year }}</td>
-                            <td>{{ budget.get_budget_type_display }}</td>
-                            <td>GH₵ {{ budget.allocated_amount }}</td>
-                            <td>
-                                <div class="dropdown">
-                                    <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base bx bx-dots-vertical-rounded"></i></button>
-                                    <div class="dropdown-menu">
-                                        {% if perms.finance.change_budget %}
-                                            <a class="dropdown-item" href="{% url 'finance:budget_edit' budget.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
-                                        {% endif %}
-                                        {% if perms.finance.delete_budget %}
-                                            <a class="dropdown-item" href="{% url 'finance:budget_delete' budget.id %}" onclick="return confirm('Delete this budget?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
-                                        {% endif %}
-                                    </div>
+                            </div></td>
+                        </tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                {% else %}<div class="finance-manage__empty" role="status"><h3>No departments yet</h3><p class="mb-0">Add a department to organize budgets and spending.</p></div>{% endif %}
+            {% elif title == "Budgets" %}
+                {% if budgets %}
+                <div class="finance-manage__table-wrap table-responsive">
+                    <table class="table table-hover align-middle finance-manage__table" id="financeTable">
+                        <thead><tr><th>Budget</th><th>Allocated</th><th>Available</th><th>Actions</th></tr></thead>
+                        <tbody>{% for budget in budgets %}<tr>
+                            <td data-label="Budget"><span class="finance-manage__primary">{{ budget.department.name }}</span><span class="finance-manage__secondary">{{ budget.get_budget_type_display }} · {{ budget.fiscal_year }}</span></td>
+                            <td data-label="Allocated"><span class="finance-manage__amount">GH₵ {{ budget.allocated_amount|floatformat:2|intcomma }}</span><span class="finance-manage__secondary">Used {{ budget.used_amount|floatformat:2|intcomma }} · Reserved {{ budget.reserved_amount|floatformat:2|intcomma }}</span></td>
+                            <td data-label="Available"><span class="finance-manage__amount {% if budget.remaining_amount < 0 %}text-danger{% endif %}">GH₵ {{ budget.remaining_amount|floatformat:2|intcomma }}</span></td>
+                            <td data-label="Actions"><div class="dropdown">
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Actions for {{ budget.department.name }} budget">Actions</button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    {% if perms.finance.change_budget %}<a class="dropdown-item" href="{% url 'finance:budget_edit' budget.id %}">Edit budget</a>{% endif %}
+                                    {% if perms.finance.delete_budget %}<a class="dropdown-item text-danger" href="{% url 'finance:budget_delete' budget.id %}" onclick="return confirm('Delete this budget?')">Delete budget</a>{% endif %}
                                 </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    {% elif vendors %}
-                        {% for vendor in vendors %}
-                        <tr>
-                            <td>{{ vendor.name }}</td>
-                            <td>{{ vendor.contact_info }}</td>
-                            <td>
-                                <div class="dropdown">
-                                    <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base bx bx-dots-vertical-rounded"></i></button>
-                                    <div class="dropdown-menu">
-                                        {% if perms.finance.change_vendor %}
-                                            <a class="dropdown-item" href="{% url 'finance:vendor_edit' vendor.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
-                                        {% endif %}
-                                        {% if perms.finance.delete_vendor %}
-                                            <a class="dropdown-item" href="{% url 'finance:vendor_delete' vendor.id %}" onclick="return confirm('Delete this vendor?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
-                                        {% endif %}
-                                    </div>
+                            </div></td>
+                        </tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                {% else %}<div class="finance-manage__empty" role="status"><h3>No budgets yet</h3><p class="mb-0">Create a budget to make spending limits clear for each department.</p></div>{% endif %}
+            {% else %}
+                {% if vendors %}
+                <div class="finance-manage__table-wrap table-responsive">
+                    <table class="table table-hover align-middle finance-manage__table" id="financeTable">
+                        <thead><tr><th>Vendor</th><th>Contact details</th><th>Actions</th></tr></thead>
+                        <tbody>{% for vendor in vendors %}<tr>
+                            <td data-label="Vendor"><span class="finance-manage__primary">{{ vendor.name }}</span></td>
+                            <td data-label="Contact details"><span class="finance-manage__secondary">{{ vendor.contact_info|default:"No contact details added"|truncatechars:80 }}</span></td>
+                            <td data-label="Actions"><div class="dropdown">
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Actions for {{ vendor.name }}">Actions</button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    {% if perms.finance.change_vendor %}<a class="dropdown-item" href="{% url 'finance:vendor_edit' vendor.id %}">Edit vendor</a>{% endif %}
+                                    {% if perms.finance.delete_vendor %}<a class="dropdown-item text-danger" href="{% url 'finance:vendor_delete' vendor.id %}" onclick="return confirm('Delete this vendor?')">Delete vendor</a>{% endif %}
                                 </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    {% endif %}
-                </tbody>
-            </table>
-        </div>
+                            </div></td>
+                        </tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                {% else %}<div class="finance-manage__empty" role="status"><h3>No vendors yet</h3><p class="mb-0">Add suppliers so staff can select them when recording spending.</p></div>{% endif %}
+            {% endif %}
+        </section>
     </div>
-</div>
+</main>
 {% endblock %}
 
 {% block scripts %}
+{% if departments or budgets or vendors %}
 <script>
-    new DataTable("#financeTable");
+    new DataTable("#financeTable", { columnDefs: [{ targets: -1, orderable: false }] });
 </script>
+{% endif %}
 {% endblock %}

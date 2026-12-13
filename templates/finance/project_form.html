@@ -1,17 +1,74 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
 {% block title %}{{ title }}{% endblock %}
 
+{% block styles %}
+<style>
+    .finance-form-page { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .finance-form-page__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; }
+    .finance-form-page__eyebrow { margin: 0 0 .25rem; color: var(--finance-green); font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .finance-form-page__title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-form-page__subtitle { margin: .3rem 0 0; color: var(--finance-muted); font-size: .86rem; }
+    .finance-form-page__card { max-width: 900px; overflow: hidden; border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, .045); }
+    .finance-form-page__intro { padding: 1rem 1.2rem; border-bottom: 1px solid #edf1ed; }
+    .finance-form-page__intro h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .finance-form-page__intro p { margin: .25rem 0 0; color: var(--finance-muted); font-size: .76rem; }
+    .finance-form-page__note { margin: 1rem 1.2rem 0; padding: .8rem .9rem; border: 1px solid #dfe8df; border-radius: 10px; background: #f8faf8; color: #536157; font-size: .77rem; line-height: 1.5; }
+    .finance-form-page__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; padding: 1rem 1.2rem 1.2rem; }
+    .finance-form-page__field { min-width: 0; }
+    .finance-form-page__field--full { grid-column: 1 / -1; }
+    .finance-form-page__field label { display: block; margin-bottom: .35rem; color: #435047; font-size: .78rem; font-weight: 700; }
+    .finance-form-page__field .form-control, .finance-form-page__field .form-select { min-height: 44px; }
+    .finance-form-page__field textarea.form-control { min-height: 100px; }
+    .finance-form-page__field .form-text { color: var(--finance-muted); font-size: .71rem; }
+    .finance-form-page__field-error { margin: .25rem 0 0; color: #b54735; font-size: .73rem; }
+    .finance-form-page__actions { display: flex; justify-content: flex-end; gap: .6rem; padding: .95rem 1.2rem; border-top: 1px solid #edf1ed; background: #fbfcfb; }
+    @media (max-width: 600px) {
+        .finance-form-page__header { flex-direction: column; }
+        .finance-form-page__fields { grid-template-columns: 1fr; padding: .9rem; }
+        .finance-form-page__field--full { grid-column: auto; }
+        .finance-form-page__intro, .finance-form-page__actions { padding: .9rem; }
+        .finance-form-page__note { margin: .9rem .9rem 0; }
+        .finance-form-page__actions { position: sticky; bottom: 0; z-index: 2; justify-content: stretch; }
+        .finance-form-page__actions .btn { flex: 1; }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <h4 class="fw-bold py-3 mb-4">{{ title }}</h4>
-    <div class="card p-4">
+<main class="container-xxl flex-grow-1 container-p-y finance-form-page">
+    <header class="finance-form-page__header">
+        <div>
+            <p class="finance-form-page__eyebrow"><a href="{% url 'finance:projects' %}" class="text-success text-decoration-none">Finance / Capital projects</a></p>
+            <h1 class="finance-form-page__title">{{ title }}</h1>
+            <p class="finance-form-page__subtitle">Describe the investment, who needs it, and which capital budget will cover the cost.</p>
+        </div>
+        <a href="{% url 'finance:projects' %}" class="btn btn-outline-secondary">Back to projects</a>
+    </header>
+
+    <section class="finance-form-page__card" aria-labelledby="project-form-heading">
+        <div class="finance-form-page__intro">
+            <h2 id="project-form-heading">Project details</h2>
+            <p>Clear details help the approver understand the purpose and funding for this purchase.</p>
+        </div>
+        {% if form.non_field_errors %}<div class="alert alert-danger m-3 mb-0" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="finance-form-page__note" role="note">Approval reserves the estimated cost from the selected capital budget. Once purchased, record the asset to complete the project.</div>
         <form method="post">
             {% csrf_token %}
-            {{ form.as_p }}
-            <button type="submit" class="btn btn-primary">Save</button>
-            <a href="{% if 'Expense' in title %}{% url 'finance:expenses' %}{% else %}{% url 'finance:projects' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+            <div class="finance-form-page__fields">
+                {% for field in form %}
+                <div class="finance-form-page__field{% if field.name == 'description' %} finance-form-page__field--full{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for error in field.errors %}<p class="finance-form-page__field-error">{{ error }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="finance-form-page__actions">
+                <a href="{% url 'finance:projects' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">{% if title == "New Capital Project" %}Submit for approval{% else %}Save changes{% endif %}</button>
+            </div>
         </form>
-    </div>
-</div>
+    </section>
+</main>
 {% endblock %}

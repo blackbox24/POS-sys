@@ -611,7 +611,11 @@
         flex: 1 1 auto;
         height: auto !important;
         margin: 0;
-        overflow: hidden !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+        -webkit-overflow-scrolling: touch;
     }
 
     body.clario-app--workspace .layout-page {

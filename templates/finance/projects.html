@@ -1,76 +1,140 @@
 {% extends 'apps/adminbase.html' %}
-{% load static %}
-{% block title %}Capital Projects{% endblock %}
+{% load humanize %}
+{% block title %}Capital projects{% endblock %}
+
+{% block styles %}
+<style>
+    .finance-register { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .finance-register__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .finance-register__eyebrow { margin: 0 0 .25rem; color: var(--finance-green); font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .finance-register__title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .finance-register__subtitle { margin: .3rem 0 0; color: var(--finance-muted); font-size: .86rem; }
+    .finance-register__metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1rem; }
+    .finance-register__metric, .finance-register__panel { border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, .045); }
+    .finance-register__metric { padding: .95rem 1.05rem; }
+    .finance-register__metric-label { display: block; color: var(--finance-muted); font-size: .74rem; font-weight: 650; }
+    .finance-register__metric-value { display: block; margin-top: .25rem; font-size: 1.2rem; font-weight: 750; }
+    .finance-register__panel { overflow: hidden; }
+    .finance-register__panel-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 1.15rem; border-bottom: 1px solid #edf1ed; }
+    .finance-register__panel-head h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .finance-register__panel-head p { margin: .2rem 0 0; color: var(--finance-muted); font-size: .74rem; }
+    .finance-register__table-wrap { padding: .35rem 1rem 1rem; }
+    .finance-register__table { min-width: 860px; margin: 0; }
+    .finance-register__table th { color: #748077; font-size: .7rem; font-weight: 750; letter-spacing: .045em; text-transform: uppercase; }
+    .finance-register__table th, .finance-register__table td { padding: .8rem .7rem; vertical-align: middle; }
+    .finance-register__primary { display: block; color: var(--finance-ink); font-weight: 700; }
+    .finance-register__secondary { display: block; max-width: 270px; margin-top: .15rem; overflow: hidden; color: var(--finance-muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+    .finance-register__amount { white-space: nowrap; font-weight: 700; }
+    .finance-register__empty { padding: 2.75rem 1rem; color: var(--finance-muted); text-align: center; }
+    .finance-register__empty-icon { display: grid; width: 46px; height: 46px; place-items: center; margin: 0 auto .8rem; border-radius: 14px; background: #eef5ef; color: var(--finance-green); font-size: 1.25rem; }
+    .finance-register__empty h3 { margin: 0 0 .35rem; color: var(--finance-ink); font-size: 1rem; font-weight: 700; }
+    .finance-register__empty p { max-width: 440px; margin: 0 auto 1rem; font-size: .82rem; }
+    .finance-register .dt-container .dt-search, .finance-register .dt-container .dt-length { margin: .5rem 0 .8rem; }
+    .finance-register .dt-container .dt-input { min-height: 38px; border: 1px solid var(--finance-line); border-radius: 8px; padding: .4rem .65rem; }
+    @media (max-width: 800px) { .finance-register__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) {
+        .finance-register__header { flex-direction: column; }
+        .finance-register__header > .btn { width: 100%; }
+        .finance-register__metrics { gap: .6rem; }
+        .finance-register__metric { padding: .8rem .9rem; }
+        .finance-register__metric-value { font-size: 1.05rem; }
+        .finance-register__panel-head { align-items: flex-start; padding: .9rem; }
+        .finance-register__table-wrap { padding: .65rem; }
+        #projectsTable thead { display: none; }
+        #projectsTable, #projectsTable tbody, #projectsTable tr, #projectsTable td { display: block; width: 100%; }
+        #projectsTable tbody tr { margin-bottom: .7rem; padding: .45rem .7rem; border: 1px solid #e8eee8; border-radius: 10px; }
+        #projectsTable tbody tr:last-child { margin-bottom: 0; }
+        #projectsTable tbody td { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid #f0f3f0; text-align: right; }
+        #projectsTable tbody td:last-child { border-bottom: 0; }
+        #projectsTable tbody td::before { content: attr(data-label); color: #7a867d; font-size: .72rem; font-weight: 650; text-align: left; }
+        .finance-register__secondary { max-width: 170px; }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center py-3 mb-4">
-            <h5 class="card-title">Capital Projects</h5>
-            {% if perms.finance.add_capitalproject %}
-                <a href="{% url 'finance:add_project' %}" class="btn btn-primary">New Project</a>
-            {% endif %}
+<main class="container-xxl flex-grow-1 container-p-y finance-register">
+    <header class="finance-register__header">
+        <div>
+            <p class="finance-register__eyebrow">Finance / Planning</p>
+            <h1 class="finance-register__title">Capital projects</h1>
+            <p class="finance-register__subtitle">Plan major purchases, route them for approval, and track them through to the asset register.</p>
         </div>
-        <div class="table-responsive p-4">
-            <table class="table display" id="projectsTable">
-                <thead>
-                    <tr>
-                        <th>Title</th>
-                        <th>Department</th>
-                        <th>Cost</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
+        {% if perms.finance.add_capitalproject %}
+        <a href="{% url 'finance:add_project' %}" class="btn btn-primary"><i class="bx bx-plus" aria-hidden="true"></i> Request a project</a>
+        {% endif %}
+    </header>
+
+    <section class="finance-register__metrics" aria-label="Capital project summary">
+        <div class="finance-register__metric"><span class="finance-register__metric-label">Projects</span><strong class="finance-register__metric-value">{{ project_summary.total|default:0|intcomma }}</strong></div>
+        <div class="finance-register__metric"><span class="finance-register__metric-label">Awaiting decision</span><strong class="finance-register__metric-value">{{ project_summary.pending|default:0|intcomma }}</strong></div>
+        <div class="finance-register__metric"><span class="finance-register__metric-label">Approved</span><strong class="finance-register__metric-value">{{ project_summary.approved|default:0|intcomma }}</strong></div>
+        <div class="finance-register__metric"><span class="finance-register__metric-label">Completed</span><strong class="finance-register__metric-value">{{ project_summary.completed|default:0|intcomma }}</strong></div>
+    </section>
+
+    <section class="finance-register__panel" aria-labelledby="project-list-heading">
+        <div class="finance-register__panel-head">
+            <div>
+                <h2 id="project-list-heading">All projects</h2>
+                <p>Approved projects reserve budget until they are purchased or cancelled.</p>
+            </div>
+            <span class="badge bg-label-secondary">{{ project_summary.total|default:0 }} total</span>
+        </div>
+        {% if projects %}
+        <div class="finance-register__table-wrap table-responsive">
+            <table class="table table-hover align-middle finance-register__table" id="projectsTable">
+                <thead><tr><th>Project</th><th>Department &amp; budget</th><th>Estimated cost</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
                     {% for project in projects %}
                     <tr>
-                        <td>{{ project.title }}</td>
-                        <td>{{ project.department.name }}</td>
-                        <td>GH₵ {{ project.estimated_cost }}</td>
-                        <td>
-                            {% if project.approval_status == 'pending' %}
-                                <span class="badge bg-label-warning">{{ project.get_approval_status_display }}</span>
-                            {% elif project.approval_status == 'approved' %}
-                                <span class="badge bg-label-info">{{ project.get_approval_status_display }}</span>
-                            {% elif project.approval_status == 'completed' %}
-                                <span class="badge bg-label-success">{{ project.get_approval_status_display }}</span>
-                            {% else %}
-                                <span class="badge bg-label-secondary">{{ project.get_approval_status_display }}</span>
-                            {% endif %}
+                        <td data-label="Project"><span class="finance-register__primary">{{ project.title }}</span><span class="finance-register__secondary" title="{{ project.description|default:'No project description' }}">{{ project.description|default:"No description provided" }}</span></td>
+                        <td data-label="Department &amp; budget"><span class="finance-register__primary">{{ project.department.name }}</span><span class="finance-register__secondary">{{ project.budget.get_budget_type_display }} · {{ project.budget.fiscal_year }}</span></td>
+                        <td data-label="Estimated cost"><span class="finance-register__amount">GH₵ {{ project.estimated_cost|floatformat:2|intcomma }}</span></td>
+                        <td data-label="Status">
+                            {% if project.approval_status == 'pending' %}<span class="badge bg-label-warning">Awaiting approval</span>
+                            {% elif project.approval_status == 'approved' %}<span class="badge bg-label-info">Approved</span>
+                            {% elif project.approval_status == 'completed' %}<span class="badge bg-label-success">Completed</span>
+                            {% elif project.approval_status == 'rejected' %}<span class="badge bg-label-danger">Declined</span>
+                            {% else %}<span class="badge bg-label-secondary">{{ project.get_approval_status_display }}</span>{% endif %}
                         </td>
-                        <td>
+                        <td data-label="Actions">
+                            {% if perms.finance.change_capitalproject or perms.finance.delete_capitalproject or project.approval_status == 'pending' and perms.finance.approve_capitalproject or project.approval_status == 'approved' and perms.finance.change_capitalproject %}
                             <div class="dropdown">
-                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                    <i class="icon-base bx bx-dots-vertical-rounded"></i>
-                                </button>
-                                <div class="dropdown-menu">
-                                    {% if perms.finance.change_capitalproject %}
-                                        <a class="dropdown-item" href="{% url 'finance:project_edit' project.id %}"><i class="icon-base bx bx-edit-alt me-1"></i> Edit</a>
-                                    {% endif %}
-                                    {% if perms.finance.delete_capitalproject %}
-                                        <a class="dropdown-item" href="{% url 'finance:project_delete' project.id %}" onclick="return confirm('Delete this project?')"><i class="icon-base bx bx-trash-alt me-1"></i> Delete</a>
-                                    {% endif %}
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-label="Actions for {{ project.title }}">Actions</button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    {% if perms.finance.change_capitalproject %}<a class="dropdown-item" href="{% url 'finance:project_edit' project.id %}"><i class="bx bx-edit-alt me-1" aria-hidden="true"></i> Edit project</a>{% endif %}
+                                    {% if perms.finance.delete_capitalproject %}<a class="dropdown-item text-danger" href="{% url 'finance:project_delete' project.id %}" onclick="return confirm('Delete this project?')"><i class="bx bx-trash-alt me-1" aria-hidden="true"></i> Delete project</a>{% endif %}
                                     {% if project.approval_status == 'pending' and perms.finance.approve_capitalproject %}
-                                        <a class="dropdown-item" href="{% url 'finance:approve_reject_project' project.id 'approve' %}"><i class="icon-base bx bx-check me-1"></i> Approve</a>
-                                        <a class="dropdown-item" href="{% url 'finance:approve_reject_project' project.id 'reject' %}"><i class="icon-base bx bx-x me-1"></i> Reject</a>
-                                    {% elif project.approval_status == 'approved' %}
-                                        <a class="dropdown-item" href="{% url 'finance:create_asset_from_project' project.id %}"><i class="icon-base bx bx-purchase-tag-alt me-1"></i> Mark as Purchased</a>
+                                    <a class="dropdown-item" href="{% url 'finance:approve_reject_project' project.id 'approve' %}"><i class="bx bx-check me-1" aria-hidden="true"></i> Approve</a>
+                                    <a class="dropdown-item text-danger" href="{% url 'finance:approve_reject_project' project.id 'reject' %}"><i class="bx bx-x me-1" aria-hidden="true"></i> Decline</a>
+                                    {% elif project.approval_status == 'approved' and perms.finance.change_capitalproject %}
+                                    <a class="dropdown-item" href="{% url 'finance:create_asset_from_project' project.id %}"><i class="bx bx-purchase-tag-alt me-1" aria-hidden="true"></i> Record purchase</a>
                                     {% endif %}
                                 </div>
                             </div>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
-</div>
+        {% else %}
+        <div class="finance-register__empty" role="status">
+            <div class="finance-register__empty-icon" aria-hidden="true"><i class="bx bx-building-house"></i></div>
+            <h3>No capital projects yet</h3>
+            <p>Use a capital project to request approval for significant purchases before committing funds.</p>
+            {% if perms.finance.add_capitalproject %}<a href="{% url 'finance:add_project' %}" class="btn btn-primary">Request your first project</a>{% endif %}
+        </div>
+        {% endif %}
+    </section>
+</main>
 {% endblock %}
 
 {% block scripts %}
+{% if projects %}
 <script>
-    new DataTable("#projectsTable");
+    new DataTable("#projectsTable", { columnDefs: [{ targets: [4], orderable: false }] });
 </script>
+{% endif %}
 {% endblock %}

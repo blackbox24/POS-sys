@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.sales.models import Sale
+from apps.users.models import Store
 from utils.decorators import check_feature
 
 from .forms import (
@@ -25,6 +26,9 @@ from .forms import (
     ExpenseFilterForm,
     ExpenseForm,
     FinancePolicyForm,
+    FinanceSetupBudgetFormSet,
+    FinanceSetupDepartmentFormSet,
+    FinanceSetupVendorFormSet,
     SpendFulfillmentForm,
     SpendRequestForm,
     SpendRequestReviewForm,
@@ -147,6 +151,8 @@ def finance_dashboard(request) -> HttpResponse:
         pending_requests_query = pending_requests_query.filter(requested_by=request.user)
     pending_request_summary = pending_requests_query.aggregate(count=Count("pk"), total=Sum("amount"))
     finance_policy = FinancePolicy.objects.filter(store=store).first()
+    has_finance_departments = Department.objects.filter(store=store).exists()
+    has_finance_budgets = Budget.objects.filter(department__store=store).exists()
 
     activity: list[ActivityEntry] = []
     for sale in sales.select_related("customer").order_by("-created_at")[:8]:
@@ -212,6 +218,9 @@ def finance_dashboard(request) -> HttpResponse:
         "finance_policy": finance_policy,
         "finance_policy_needs_setup": finance_policy is None,
         "can_manage_finance_policy": request.user.is_superuser or request.user.role == "admin",
+        "finance_setup_complete": finance_policy is not None and has_finance_departments and has_finance_budgets,
+        "has_finance_departments": has_finance_departments,
+        "has_finance_budgets": has_finance_budgets,
         "activity": activity[:8],
         "overspending_alerts": overspending_alerts,
         "budget_chart_data": budget_chart_data,
@@ -660,6 +669,185 @@ def finance_policy_view(request) -> HttpResponse:
     )
 
 
+def _validate_finance_setup(store, department_formset, budget_formset, vendor_formset) -> bool:
+    existing_departments = list(Department.objects.filter(store=store))
+    department_names = {department.name.strip().casefold() for department in existing_departments}
+    department_codes = {department.code.strip().casefold() for department in existing_departments}
+    department_codes_by_key = {department.code.strip().casefold(): department for department in existing_departments}
+    new_departments = []
+
+    for form in department_formset.forms:
+        if form.cleaned_data.get("DELETE") or not form.has_changed():
+            continue
+        name = form.cleaned_data["name"]
+        code = form.cleaned_data["code"]
+        if name.casefold() in department_names:
+            form.add_error("name", "This department name already exists in your store.")
+        if code.casefold() in department_codes:
+            form.add_error("code", "This department code already exists in your store.")
+        department_names.add(name.casefold())
+        department_codes.add(code.casefold())
+        department_codes_by_key.setdefault(code.casefold(), (name, code))
+        new_departments.append((form, name, code))
+
+    if not existing_departments and not new_departments:
+        department_formset.forms[0].add_error("name", "Add at least one department to begin Finance setup.")
+
+    existing_budgets = list(Budget.objects.filter(department__store=store).select_related("department"))
+    budget_keys = {
+        (budget.department.code.strip().casefold(), budget.fiscal_year, budget.budget_type)
+        for budget in existing_budgets
+    }
+    new_budgets = []
+    for form in budget_formset.forms:
+        if form.cleaned_data.get("DELETE") or not form.has_changed():
+            continue
+        department_code = form.cleaned_data["department_code"].casefold()
+        fiscal_year = form.cleaned_data["fiscal_year"]
+        budget_type = form.cleaned_data["budget_type"]
+        key = (department_code, fiscal_year, budget_type)
+        if department_code not in department_codes_by_key:
+            form.add_error("department_code", "Choose a department code from this store or one added in the previous step.")
+        if key in budget_keys:
+            form.add_error("budget_type", "A budget with this department, year, and type already exists in your store.")
+        budget_keys.add(key)
+        new_budgets.append((form, department_code, fiscal_year, budget_type, form.cleaned_data["allocated_amount"]))
+
+    if not existing_budgets and not new_budgets:
+        budget_formset.forms[0].add_error("department_code", "Add at least one budget to complete Finance setup.")
+
+    vendor_names = {vendor.name.strip().casefold() for vendor in Vendor.objects.filter(store=store)}
+    for form in vendor_formset.forms:
+        if form.cleaned_data.get("DELETE") or not form.has_changed():
+            continue
+        name = form.cleaned_data["name"]
+        if name.casefold() in vendor_names:
+            form.add_error("name", "This vendor already exists in your store.")
+        vendor_names.add(name.casefold())
+
+    return not any(
+        formset.non_form_errors() or any(form.errors for form in formset.forms)
+        for formset in (department_formset, budget_formset, vendor_formset)
+    )
+
+
+@login_required
+@check_feature("advanced_finance")
+def finance_setup_wizard_view(request) -> HttpResponse:
+    user = request.user
+    if not (user.is_superuser or user.role == "admin") or not user.store_id:
+        raise PermissionDenied
+
+    store = user.store
+    policy = FinancePolicy.objects.filter(store=store).first() or FinancePolicy(store=store)
+    policy_form = FinancePolicyForm(
+        request.POST if request.method == "POST" else None,
+        instance=policy,
+        prefix="policy",
+    )
+    department_formset = FinanceSetupDepartmentFormSet(
+        request.POST if request.method == "POST" else None,
+        prefix="departments",
+    )
+    budget_formset = FinanceSetupBudgetFormSet(
+        request.POST if request.method == "POST" else None,
+        prefix="budgets",
+    )
+    vendor_formset = FinanceSetupVendorFormSet(
+        request.POST if request.method == "POST" else None,
+        prefix="vendors",
+    )
+
+    if request.method == "POST":
+        is_valid = policy_form.is_valid()
+        formset_validity = [formset.is_valid() for formset in (department_formset, budget_formset, vendor_formset)]
+        is_valid = is_valid and all(formset_validity)
+        saved = False
+        saved_counts = (0, 0, 0)
+        if is_valid:
+            try:
+                with transaction.atomic():
+                    Store.objects.select_for_update().get(pk=store.pk)
+                    if _validate_finance_setup(store, department_formset, budget_formset, vendor_formset):
+                        departments_by_code = {
+                            department.code.strip().casefold(): department
+                            for department in Department.objects.filter(store=store)
+                        }
+                        department_count = 0
+                        for form in department_formset.forms:
+                            if form.cleaned_data.get("DELETE") or not form.has_changed():
+                                continue
+                            department = Department.objects.create(
+                                store=store,
+                                name=form.cleaned_data["name"],
+                                code=form.cleaned_data["code"],
+                            )
+                            departments_by_code[department.code.casefold()] = department
+                            department_count += 1
+
+                        budget_count = 0
+                        for form in budget_formset.forms:
+                            if form.cleaned_data.get("DELETE") or not form.has_changed():
+                                continue
+                            department = departments_by_code[form.cleaned_data["department_code"].casefold()]
+                            Budget.objects.create(
+                                department=department,
+                                fiscal_year=form.cleaned_data["fiscal_year"],
+                                budget_type=form.cleaned_data["budget_type"],
+                                allocated_amount=form.cleaned_data["allocated_amount"],
+                            )
+                            budget_count += 1
+
+                        vendor_count = 0
+                        for form in vendor_formset.forms:
+                            if form.cleaned_data.get("DELETE") or not form.has_changed():
+                                continue
+                            Vendor.objects.create(
+                                store=store,
+                                name=form.cleaned_data["name"],
+                                contact_info=form.cleaned_data["contact_info"],
+                            )
+                            vendor_count += 1
+
+                        saved_policy = policy_form.save(commit=False)
+                        saved_policy.store = store
+                        saved_policy.updated_by = user
+                        saved_policy.save()
+                        saved_counts = (department_count, budget_count, vendor_count)
+                        saved = True
+            except IntegrityError:
+                policy_form.add_error(None, "A matching record was added while you were setting up. Check for duplicates and try again.")
+
+        if saved:
+            department_count, budget_count, vendor_count = saved_counts
+            messages.success(
+                request,
+                f"Finance setup saved: {department_count} departments, {budget_count} budgets, and {vendor_count} vendors added.",
+            )
+            return redirect("finance:dashboard")
+
+    context = {
+        "section": "finance",
+        "subsection": "finance_setup",
+        "has_setup_errors": request.method == "POST"
+        and (
+            bool(policy_form.errors)
+            or any(
+                formset.non_form_errors() or any(form.errors for form in formset.forms)
+                for formset in (department_formset, budget_formset, vendor_formset)
+            )
+        ),
+        "policy_form": policy_form,
+        "department_formset": department_formset,
+        "budget_formset": budget_formset,
+        "vendor_formset": vendor_formset,
+        "existing_departments": Department.objects.filter(store=store).order_by("name"),
+        "existing_budgets": Budget.objects.filter(department__store=store).select_related("department").order_by("department__name", "-fiscal_year"),
+        "existing_vendors": Vendor.objects.filter(store=store).order_by("name"),
+    }
+    return render(request, "finance/setup_wizard.html", context)
+
+
 # ================== PROJECTS ==================
 
 
@@ -667,8 +855,18 @@ def finance_policy_view(request) -> HttpResponse:
 @check_feature("advanced_finance")
 @permission_required("finance.view_capitalproject", raise_exception=True)
 def projects_list_view(request) -> HttpResponse:
-    projects = CapitalProject.objects.filter(department__store=request.user.store).order_by("-created_at")
-    return render(request, "finance/projects.html", {"section": "finance", "subsection": "project", "projects": projects})
+    projects = CapitalProject.objects.filter(department__store=request.user.store).select_related("department", "budget").order_by("-created_at")
+    project_summary = projects.aggregate(
+        total=Count("pk"),
+        pending=Count("pk", filter=Q(approval_status=CapitalProject.ApprovalStatus.PENDING)),
+        approved=Count("pk", filter=Q(approval_status=CapitalProject.ApprovalStatus.APPROVED)),
+        completed=Count("pk", filter=Q(approval_status=CapitalProject.ApprovalStatus.COMPLETED)),
+    )
+    return render(
+        request,
+        "finance/projects.html",
+        {"section": "finance", "subsection": "project", "projects": projects, "project_summary": project_summary},
+    )
 
 
 @login_required
@@ -754,8 +952,17 @@ def create_asset_from_project(request, pk):
 @check_feature("advanced_finance")
 @permission_required("finance.view_asset", raise_exception=True)
 def assets_list_view(request) -> HttpResponse:
-    assets = Asset.objects.filter(store=request.user.store).order_by("-purchase_date")
-    return render(request, "finance/assets.html", {"section": "finance", "subsection": "asset", "assets": assets})
+    assets = Asset.objects.filter(store=request.user.store).select_related("project").prefetch_related("source_expenses").order_by("-purchase_date")
+    asset_summary = assets.aggregate(
+        total=Count("pk"),
+        initial_value=Sum("initial_value"),
+        current_value=Sum("current_value"),
+    )
+    return render(
+        request,
+        "finance/assets.html",
+        {"section": "finance", "subsection": "asset", "assets": assets, "asset_summary": asset_summary},
+    )
 
 
 @login_required
@@ -841,14 +1048,16 @@ def asset_delete(request, pk):
 def manage_departments_view(request) -> HttpResponse:
     departments = Department.objects.filter(store=request.user.store)
     if request.method == "POST":
-        form = DepartmentForm(request.POST)
-        if form.is_valid():
-            dept = form.save(commit=False)
-            dept.store = request.user.store
-            dept.save()
-            return redirect("finance:departments")
+        with transaction.atomic():
+            Store.objects.select_for_update().get(pk=request.user.store_id)
+            form = DepartmentForm(request.POST, store=request.user.store)
+            if form.is_valid():
+                dept = form.save(commit=False)
+                dept.store = request.user.store
+                dept.save()
+                return redirect("finance:departments")
     else:
-        form = DepartmentForm()
+        form = DepartmentForm(store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "department", "departments": departments, "form": form, "title": "Departments"})
 
 
@@ -858,12 +1067,15 @@ def manage_departments_view(request) -> HttpResponse:
 def department_edit(request, pk):
     dept = get_object_or_404(Department, pk=pk, store=request.user.store)
     if request.method == "POST":
-        form = DepartmentForm(request.POST, instance=dept)
-        if form.is_valid():
-            form.save()
-            return redirect("finance:departments")
+        with transaction.atomic():
+            Store.objects.select_for_update().get(pk=request.user.store_id)
+            dept = get_object_or_404(Department.objects.select_for_update(), pk=pk, store=request.user.store)
+            form = DepartmentForm(request.POST, instance=dept, store=request.user.store)
+            if form.is_valid():
+                form.save()
+                return redirect("finance:departments")
     else:
-        form = DepartmentForm(instance=dept)
+        form = DepartmentForm(instance=dept, store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "department", "departments": Department.objects.filter(store=request.user.store), "form": form, "title": "Departments", "edit_id": pk})
 
 
@@ -882,14 +1094,14 @@ def department_delete(request, pk):
 def manage_budgets_view(request) -> HttpResponse:
     budgets = Budget.objects.filter(department__store=request.user.store)
     if request.method == "POST":
-        form = BudgetForm(request.POST)
-        cast("forms.ModelChoiceField", form.fields["department"]).queryset = Department.objects.filter(store=request.user.store)
-        if form.is_valid():
-            form.save()
-            return redirect("finance:budgets")
+        with transaction.atomic():
+            Store.objects.select_for_update().get(pk=request.user.store_id)
+            form = BudgetForm(request.POST, store=request.user.store)
+            if form.is_valid():
+                form.save()
+                return redirect("finance:budgets")
     else:
-        form = BudgetForm()
-        cast("forms.ModelChoiceField", form.fields["department"]).queryset = Department.objects.filter(store=request.user.store)
+        form = BudgetForm(store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "budget", "budgets": budgets, "form": form, "title": "Budgets"})
 
 
@@ -899,14 +1111,15 @@ def manage_budgets_view(request) -> HttpResponse:
 def budget_edit(request, pk):
     budget = get_object_or_404(Budget, pk=pk, department__store=request.user.store)
     if request.method == "POST":
-        form = BudgetForm(request.POST, instance=budget)
-        cast("forms.ModelChoiceField", form.fields["department"]).queryset = Department.objects.filter(store=request.user.store)
-        if form.is_valid():
-            form.save()
-            return redirect("finance:budgets")
+        with transaction.atomic():
+            Store.objects.select_for_update().get(pk=request.user.store_id)
+            budget = get_object_or_404(Budget.objects.select_for_update(), pk=pk, department__store=request.user.store)
+            form = BudgetForm(request.POST, instance=budget, store=request.user.store)
+            if form.is_valid():
+                form.save()
+                return redirect("finance:budgets")
     else:
-        form = BudgetForm(instance=budget)
-        cast("forms.ModelChoiceField", form.fields["department"]).queryset = Department.objects.filter(store=request.user.store)
+        form = BudgetForm(instance=budget, store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "budget", "budgets": Budget.objects.filter(department__store=request.user.store), "form": form, "title": "Budgets", "edit_id": pk})
 
 
@@ -925,14 +1138,16 @@ def budget_delete(request, pk):
 def manage_vendors_view(request) -> HttpResponse:
     vendors = Vendor.objects.filter(store=request.user.store)
     if request.method == "POST":
-        form = VendorForm(request.POST)
-        if form.is_valid():
-            vendor = form.save(commit=False)
-            vendor.store = request.user.store
-            vendor.save()
-            return redirect("finance:vendors")
+        with transaction.atomic():
+            Store.objects.select_for_update().get(pk=request.user.store_id)
+            form = VendorForm(request.POST, store=request.user.store)
+            if form.is_valid():
+                vendor = form.save(commit=False)
+                vendor.store = request.user.store
+                vendor.save()
+                return redirect("finance:vendors")
     else:
-        form = VendorForm()
+        form = VendorForm(store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "vendor", "vendors": vendors, "form": form, "title": "Vendors"})
 
 
@@ -942,12 +1157,15 @@ def manage_vendors_view(request) -> HttpResponse:
 def vendor_edit(request, pk):
     vendor = get_object_or_404(Vendor, pk=pk, store=request.user.store)
     if request.method == "POST":
-        form = VendorForm(request.POST, instance=vendor)
-        if form.is_valid():
-            form.save()
-            return redirect("finance:vendors")
+        with transaction.atomic():
+            Store.objects.select_for_update().get(pk=request.user.store_id)
+            vendor = get_object_or_404(Vendor.objects.select_for_update(), pk=pk, store=request.user.store)
+            form = VendorForm(request.POST, instance=vendor, store=request.user.store)
+            if form.is_valid():
+                form.save()
+                return redirect("finance:vendors")
     else:
-        form = VendorForm(instance=vendor)
+        form = VendorForm(instance=vendor, store=request.user.store)
     return render(request, "finance/manage_finance.html", {"section": "finance", "subsection": "vendor", "vendors": Vendor.objects.filter(store=request.user.store), "form": form, "title": "Vendors", "edit_id": pk})
 
 
