@@ -25,6 +25,13 @@ urlpatterns = [
     path("expenses/add/", views.add_expense_view, name="add_expense"),
     path("expenses/<int:pk>/edit/", views.expense_edit, name="expense_edit"),
     path("expenses/<int:pk>/delete/", views.expense_delete, name="expense_delete"),
+    # Spending requests
+    path("requests/", views.spend_requests_view, name="spend_requests"),
+    path("requests/add/", views.request_spending_view, name="request_spending"),
+    path("requests/<int:pk>/review/", views.review_spend_request_view, name="review_spend_request"),
+    path("requests/<int:pk>/record/", views.record_approved_spend_view, name="record_approved_spend"),
+    # Finance policy
+    path("policy/", views.finance_policy_view, name="policy"),
     # Capital Projects
     path("projects/", views.projects_list_view, name="projects"),
     path("projects/add/", views.add_project_view, name="add_project"),

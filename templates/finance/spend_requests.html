@@ -1,0 +1,140 @@
+{% extends 'apps/adminbase.html' %}
+{% block title %}Spending requests{% endblock %}
+
+{% block styles %}
+<style>
+    .spend-requests-page { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .spend-requests-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .spend-requests-eyebrow { margin: 0 0 0.25rem; color: var(--finance-green); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+    .spend-requests-title { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .spend-requests-subtitle { margin: 0.3rem 0 0; color: var(--finance-muted); font-size: 0.86rem; }
+    .spend-requests-panel { overflow: hidden; border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045); }
+    .spend-requests-table-wrap { padding: 0 1rem 1rem; }
+    .spend-requests-table { min-width: 900px; margin: 0; }
+    .spend-requests-table th, .spend-requests-table td { vertical-align: middle; }
+    .spend-requests-description { display: block; max-width: 250px; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .spend-requests-secondary { display: block; color: var(--finance-muted); font-size: 0.72rem; }
+    .spend-requests-amount { white-space: nowrap; font-weight: 750; }
+    .spend-requests-review { min-width: 220px; }
+    .spend-requests-review textarea { min-height: 62px; margin-bottom: 0.4rem; font-size: 0.75rem; }
+    .spend-requests-review-actions { display: flex; gap: 0.35rem; }
+    .spend-requests-review-actions .btn { flex: 1; }
+    .spend-requests-empty { padding: 2.5rem 1rem; color: var(--finance-muted); text-align: center; }
+    @media (max-width: 600px) {
+        .spend-requests-header { flex-direction: column; }
+        .spend-requests-header > .btn { width: 100%; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="container-xxl flex-grow-1 container-p-y spend-requests-page">
+    <header class="spend-requests-header">
+        <div>
+            <p class="spend-requests-eyebrow">Finance / Spending</p>
+            <h1 class="spend-requests-title">Spending requests</h1>
+            <p class="spend-requests-subtitle">
+                {% if can_review %}Review requests before money is committed. Approved requests reserve the selected budget.{% else %}Track your requests and record the purchase after it has been approved.{% endif %}
+            </p>
+        </div>
+        {% if perms.finance.add_expense %}
+        <a href="{% url 'finance:request_spending' %}" class="btn btn-primary"><i class="bx bx-plus" aria-hidden="true"></i> Request spending</a>
+        {% endif %}
+    </header>
+
+    {% if pending_request_count %}
+    <div class="alert alert-warning" role="status">
+        {{ pending_request_count }} request{{ pending_request_count|pluralize }} waiting for review.
+    </div>
+    {% endif %}
+
+    <section class="spend-requests-panel" aria-label="Spending requests">
+        <div class="spend-requests-table-wrap">
+            {% if spend_requests %}
+            <table class="table table-hover align-middle spend-requests-table">
+                <thead>
+                    <tr>
+                        <th>Request</th>
+                        <th>Requested by</th>
+                        <th>Budget</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Next step</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for spend_request in spend_requests %}
+                    <tr>
+                        <td>
+                            <span class="spend-requests-secondary">Request #{{ spend_request.pk }}</span>
+                            <strong class="spend-requests-description" title="{{ spend_request.description }}">{{ spend_request.description }}</strong>
+                            <span class="spend-requests-secondary">{{ spend_request.department.name }} · {{ spend_request.get_category_display }} · Needed {{ spend_request.expected_date|date:"M j, Y" }}</span>
+                            {% if spend_request.is_capitalized %}<span class="badge bg-label-info">Asset purchase</span>{% endif %}
+                        </td>
+                        <td>{{ spend_request.requested_by.get_full_name|default:spend_request.requested_by.email|default:"Staff member" }}</td>
+                        <td>
+                            {% if spend_request.budget %}
+                            {{ spend_request.budget.get_budget_type_display }} · {{ spend_request.budget.fiscal_year }}
+                            <span class="spend-requests-secondary">{{ spend_request.budget.department.name }}</span>
+                            {% else %}
+                            <span class="badge bg-label-warning">No budget</span>
+                            {% endif %}
+                        </td>
+                        <td class="spend-requests-amount">GH₵ {{ spend_request.amount|floatformat:2 }}</td>
+                        <td>
+                            {% if spend_request.status == "pending" %}
+                            <span class="badge bg-label-warning">Awaiting approval</span>
+                            {% elif spend_request.status == "approved" %}
+                            <span class="badge bg-label-success">Approved</span>
+                            {% elif spend_request.status == "rejected" %}
+                            <span class="badge bg-label-danger">Declined</span>
+                            {% else %}
+                            <span class="badge bg-label-secondary">Purchase recorded</span>
+                            {% endif %}
+                            {% if spend_request.review_note %}<span class="spend-requests-secondary">{{ spend_request.review_note }}</span>{% endif %}
+                        </td>
+                        <td class="spend-requests-review">
+                            {% if spend_request.status == "pending" and can_review %}
+                                {% if spend_request.requested_by_id == request.user.id %}
+                                <span class="spend-requests-secondary">Waiting for another manager to review</span>
+                                {% else %}
+                                <form method="post" action="{% url 'finance:review_spend_request' spend_request.pk %}">
+                                    {% csrf_token %}
+                                    <label class="visually-hidden" for="review-note-{{ spend_request.pk }}">Decision note for request {{ spend_request.pk }}</label>
+                                    <textarea class="form-control" id="review-note-{{ spend_request.pk }}" name="review_note" rows="2" placeholder="Reason required for declines and budget exceptions"></textarea>
+                                    <div class="spend-requests-review-actions">
+                                        <button class="btn btn-sm btn-success" name="action" value="approve" type="submit">Approve</button>
+                                        <button class="btn btn-sm btn-outline-danger" name="action" value="reject" type="submit">Decline</button>
+                                    </div>
+                                </form>
+                                {% endif %}
+                            {% elif spend_request.status == "approved" and spend_request.category == "inventory" and can_record_inventory_purchase %}
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'inventory:add_purchase' %}?spend_request={{ spend_request.pk }}">Record inventory purchase</a>
+                            {% elif spend_request.status == "approved" and spend_request.category == "inventory" %}
+                            <span class="spend-requests-secondary">Waiting for an inventory user to record the purchase</span>
+                            {% elif spend_request.status == "approved" and spend_request.is_capitalized and can_record_expense and not can_record_asset_purchase %}
+                            <span class="spend-requests-secondary">Waiting for an asset-permitted finance user to record the purchase</span>
+                            {% elif spend_request.status == "approved" and can_record_expense %}
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'finance:record_approved_spend' spend_request.pk %}">Record purchase</a>
+                            {% elif spend_request.status == "approved" %}
+                            <span class="spend-requests-secondary">Waiting for the purchase to be recorded</span>
+                            {% elif spend_request.status == "completed" and spend_request.is_capitalized %}
+                            <span class="spend-requests-secondary">Complete the asset record from Expenses</span>
+                            {% else %}
+                            <span class="spend-requests-secondary">No action needed</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="spend-requests-empty" role="status">
+                <h2 class="h5">No spending requests yet</h2>
+                <p class="mb-0">Requests that need approval will appear here. Routine purchases can be recorded directly from Expenses.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</main>
+{% endblock %}

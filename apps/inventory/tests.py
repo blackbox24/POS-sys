@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from html import escape
 
 from django.contrib.auth.models import Permission
@@ -7,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.billings.models import Subscription, TierConfig
-from apps.finance.models import Budget, Department, Expense
+from apps.finance.models import Budget, Department, Expense, FinancePolicy, SpendRequest
 from apps.inventory.models import Product, Purchase, PurchaseItem
 from apps.users.models import CustomUser, Store
 
@@ -320,6 +321,7 @@ class InventoryTests(TestCase):
     def test_advanced_purchase_is_recorded_as_inventory_expense(self):
         self.tier.features = {"advanced_finance": True}
         self.tier.save(update_fields=["features"])
+        FinancePolicy.objects.create(store=self.store, expense_approval_limit=1000)
         department = Department.objects.create(store=self.store, name="Operations", code="OPS")
         budget = Budget.objects.create(
             department=department,
@@ -338,6 +340,60 @@ class InventoryTests(TestCase):
         self.assertRedirects(response, reverse("inventory:list_purchases"))
         expense = Expense.objects.get(store=self.store)
         self.assertEqual(expense.category, Expense.Category.INVENTORY)
+
+    def test_inventory_purchase_requires_approval_when_over_limit_and_fulfills_request(self):
+        self.tier.features = {"advanced_finance": True}
+        self.tier.save(update_fields=["features"])
+        FinancePolicy.objects.create(store=self.store, expense_approval_limit=10)
+        department = Department.objects.create(store=self.store, name="Operations", code="OPS")
+        budget = Budget.objects.create(
+            department=department,
+            fiscal_year=timezone.localdate().year,
+            budget_type=Budget.BudgetType.OPERATIONAL,
+            allocated_amount=100,
+        )
+        spend_request = SpendRequest.objects.create(
+            store=self.store,
+            department=department,
+            budget=budget,
+            requested_by=self.user,
+            amount=20,
+            expected_date=timezone.localdate(),
+            category=Expense.Category.INVENTORY,
+            description="Restock rice",
+            status=SpendRequest.Status.APPROVED,
+        )
+        product = Product.objects.create(name="Rice", store=self.store)
+        self.client.force_login(self.user)
+        purchase_data = {
+            **self.build_purchase_data([(product, 3, "4.50", False)]),
+            "budget": str(budget.pk),
+        }
+
+        blocked_response = self.client.post(reverse("inventory:add_purchase"), purchase_data)
+
+        self.assertEqual(blocked_response.status_code, 200)
+        self.assertIn("spending request first", str(blocked_response.context["form"].non_field_errors()))
+        self.assertFalse(Purchase.objects.filter(store=self.store).exists())
+        self.assertFalse(Expense.objects.filter(store=self.store).exists())
+        product.refresh_from_db()
+        self.assertEqual(product.stock_quantity, 0)
+
+        fulfilled_response = self.client.post(
+            reverse("inventory:add_purchase"),
+            {**purchase_data, "spend_request": str(spend_request.pk)},
+        )
+
+        self.assertRedirects(fulfilled_response, reverse("inventory:list_purchases"))
+        spend_request.refresh_from_db()
+        expense = Expense.objects.get(store=self.store)
+        product.refresh_from_db()
+        budget.refresh_from_db()
+        self.assertEqual(spend_request.status, SpendRequest.Status.COMPLETED)
+        self.assertEqual(expense.spend_request, spend_request)
+        self.assertEqual(expense.amount, Decimal("13.50"))
+        self.assertEqual(product.stock_quantity, 3)
+        self.assertEqual(budget.used_amount, Decimal("13.50"))
 
     def test_deleted_purchase_item_keeps_formset_indexes_and_does_not_update_stock(self):
         first_product = Product.objects.create(name="First product", store=self.store)

@@ -1,0 +1,61 @@
+{% extends 'apps/adminbase.html' %}
+{% block title %}Record approved purchase{% endblock %}
+
+{% block styles %}
+<style>
+    .spend-fulfillment-page { --finance-ink: #202a24; --finance-muted: #637067; --finance-line: #e1e8e1; --finance-green: #287a3f; color: var(--finance-ink); }
+    .spend-fulfillment-card { max-width: 720px; overflow: hidden; border: 1px solid var(--finance-line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(34, 54, 38, 0.045); }
+    .spend-fulfillment-heading { padding: 1.1rem; border-bottom: 1px solid #edf1ed; }
+    .spend-fulfillment-heading p { margin: 0.2rem 0 0; color: var(--finance-muted); font-size: 0.8rem; }
+    .spend-fulfillment-summary { display: grid; gap: 0.5rem; padding: 1rem 1.1rem; background: #f8faf8; }
+    .spend-fulfillment-summary div { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.8rem; }
+    .spend-fulfillment-summary span { color: var(--finance-muted); }
+    .spend-fulfillment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; padding: 1.1rem; }
+    .spend-fulfillment-fields label { display: block; margin-bottom: 0.35rem; font-size: 0.78rem; font-weight: 700; }
+    .spend-fulfillment-error { color: #b54735; font-size: 0.75rem; }
+    .spend-fulfillment-actions { display: flex; justify-content: flex-end; gap: 0.6rem; padding: 1rem 1.1rem; border-top: 1px solid #edf1ed; }
+    @media (max-width: 600px) {
+        .spend-fulfillment-fields { grid-template-columns: 1fr; }
+        .spend-fulfillment-actions { justify-content: stretch; }
+        .spend-fulfillment-actions .btn { flex: 1; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="container-xxl flex-grow-1 container-p-y spend-fulfillment-page">
+    <header class="mb-3">
+        <p class="text-uppercase fw-bold text-success small mb-1">Finance / Spending requests</p>
+        <h1 class="h3 mb-1">Record approved purchase</h1>
+        <p class="text-muted mb-0">Enter the actual purchase date and amount. The amount cannot exceed the approved request.</p>
+    </header>
+
+    <section class="spend-fulfillment-card">
+        <div class="spend-fulfillment-heading">
+            <h2 class="h5 mb-0">{{ spend_request.description }}</h2>
+            <p>{{ spend_request.department.name }} · {{ spend_request.get_category_display }}{% if spend_request.vendor %} · {{ spend_request.vendor.name }}{% endif %}</p>
+        </div>
+        <div class="spend-fulfillment-summary" aria-label="Approved request information">
+            <div><span>Approved amount</span><strong>GH₵ {{ spend_request.amount|floatformat:2 }}</strong></div>
+            <div><span>Budget</span><strong>{% if spend_request.budget %}{{ spend_request.budget.department.name }} · {{ spend_request.budget.get_budget_type_display }}{% else %}No budget{% endif %}</strong></div>
+        </div>
+        {% if form.non_field_errors %}<div class="alert alert-danger m-3 mb-0" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <form method="post">
+            {% csrf_token %}
+            <div class="spend-fulfillment-fields">
+                {% for field in form %}
+                <div>
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<p class="spend-fulfillment-error mb-0">{{ error }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="spend-fulfillment-actions">
+                <a href="{% url 'finance:spend_requests' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Record expense</button>
+            </div>
+        </form>
+    </section>
+</main>
+{% endblock %}
