@@ -7,11 +7,21 @@ Parameters:
     Default: blackbox24
     Description: GitHub organization or user that owns the repository.
     AllowedPattern: "^[A-Za-z0-9-]+$"
+  GitHubOwnerId:
+    Type: String
+    Default: "79177876"
+    Description: Immutable numeric ID of the GitHub organization or user that owns the repository.
+    AllowedPattern: "^[0-9]+$"
   GitHubRepository:
     Type: String
     Default: POS-sys
     Description: GitHub repository allowed to assume the workflow roles.
     AllowedPattern: "^[A-Za-z0-9_.-]+$"
+  GitHubRepositoryId:
+    Type: String
+    Default: "1324740289"
+    Description: Immutable numeric ID of the GitHub repository allowed to assume the workflow roles.
+    AllowedPattern: "^[0-9]+$"
   GitHubBranch:
     Type: String
     Default: main
@@ -89,7 +99,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}/${GitHubRepository}:ref:refs/heads/${GitHubBranch}"
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepository}@${GitHubRepositoryId}:ref:refs/heads/${GitHubBranch}"
       Policies:
         - PolicyName: PublishImagesToNamedRepositories
           PolicyDocument:
@@ -131,7 +141,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}/${GitHubRepository}:environment:${GitHubEnvironment}"
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepository}@${GitHubRepositoryId}:environment:${GitHubEnvironment}"
       Policies:
         - PolicyName: DeployPosSysEcrRepositories
           PolicyDocument:
