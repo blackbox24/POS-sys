@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "boto3>=1.43.67",
+    "dj-database-url>=3.1.2",
     "django>=6.0.7",
     "django-allauth>=65.18.0",
     "django-axes>=8.3.1",
@@ -25,6 +26,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "cfn-lint==1.63.0",
     "django-stubs>=6.0.7",
     "django-stubs-ext>=6.0.7",
     "mypy>=2.3.0",

@@ -1,14 +1,16 @@
 from datetime import datetime
+from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.contrib.messages import constants
 from django.contrib.messages.storage.base import Message
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from redis.exceptions import RedisError
 
 from apps.billings.models import ManualPaymentDetails, Payment, TierConfig
 from apps.core.views import server_error
@@ -66,6 +68,30 @@ class ErrorPageTests(TestCase):
         self.assertContains(response, "500 Internal Server Error", status_code=500)
         self.assertContains(response, "/explode/", status_code=500)
         self.assertNotContains(response, "Traceback", status_code=500)
+
+
+class HealthCheckTests(TestCase):
+    def test_health_endpoint_checks_database_and_cache(self):
+        response = self.client.get(reverse("core:health"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"ok")
+
+    def test_health_endpoint_returns_generic_unavailable_when_database_is_down(self):
+        with patch("apps.core.views.connection.cursor", side_effect=DatabaseError("private details")):
+            response = self.client.get(reverse("core:health"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.content, b"unavailable")
+        self.assertNotIn(b"private details", response.content)
+
+    def test_health_endpoint_returns_generic_unavailable_when_cache_is_down(self):
+        with patch("apps.core.views.cache.set", side_effect=RedisError("private details")):
+            response = self.client.get(reverse("core:health"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.content, b"unavailable")
+        self.assertNotIn(b"private details", response.content)
 
 
 class WizardPaymentInstructionsTests(TestCase):

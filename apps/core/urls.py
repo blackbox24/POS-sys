@@ -6,6 +6,7 @@ app_name = "core"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("health/", views.health_check, name="health"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("settings/", views.settings_view, name="settings"),
     path("register/", wizard.wizard_welcome, name="wizard_welcome"),

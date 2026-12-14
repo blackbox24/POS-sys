@@ -1,18 +1,39 @@
+import logging
 from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
+from django.db import DatabaseError, connection
 from django.db.models import Count, F, Sum
 from django.db.models.functions import TruncDate
 from django.http.response import HttpResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.views.decorators.http import require_GET
+from redis.exceptions import RedisError
 
 from apps.billings.models import TierConfig
 from apps.inventory.models import Product
 from apps.sales.models import Sale
 
 # Create your views here.
+logger = logging.getLogger(__name__)
+
+
+@require_GET
+def health_check(request) -> HttpResponse:
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+        cache.set("pos-sys-health-check", "ok", timeout=5)
+        if cache.get("pos-sys-health-check") != "ok":
+            raise RedisError("Health check cache round-trip failed")
+    except (DatabaseError, RedisError) as error:
+        logger.warning("Readiness check failed: %s", type(error).__name__)
+        return HttpResponse("unavailable", status=503)
+
+    return HttpResponse("ok")
 
 
 def server_error(request) -> HttpResponse:
