@@ -1,36 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: GitHub Actions OIDC identity and least-privilege ECR publishing resources for POS-SYS.
-
-Parameters:
-  GitHubOwner:
-    Type: String
-    Default: blackbox24
-    Description: GitHub organization or user that owns the repository.
-    AllowedPattern: "^[A-Za-z0-9-]+$"
-  GitHubRepository:
-    Type: String
-    Default: POS-sys
-    Description: GitHub repository allowed to publish images.
-    AllowedPattern: "^[A-Za-z0-9_.-]+$"
-  GitHubBranch:
-    Type: String
-    Default: main
-    Description: Branch allowed to assume the ECR publishing role.
-    AllowedPattern: "^[A-Za-z0-9._/-]+$"
+Description: Private immutable ECR repositories for the POS-SYS backend and Nginx images.
 
 Resources:
-  GitHubActionsOidcProvider:
-    Type: AWS::IAM::OIDCProvider
-    Properties:
-      Url: https://token.actions.githubusercontent.com
-      ClientIdList:
-        - sts.amazonaws.com
-      Tags:
-        - Key: Application
-          Value: POS-SYS
-        - Key: ManagedBy
-          Value: CloudFormation
-
   BackendRepository:
     Type: AWS::ECR::Repository
     Properties:
@@ -125,52 +96,7 @@ Resources:
         - Key: ManagedBy
           Value: CloudFormation
 
-  GitHubActionsEcrPublishRole:
-    Type: AWS::IAM::Role
-    Properties:
-      Description: Allows the POS-SYS main-branch GitHub workflow to publish images to its ECR repositories.
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: Allow
-            Principal:
-              Federated: !Ref GitHubActionsOidcProvider
-            Action: sts:AssumeRoleWithWebIdentity
-            Condition:
-              StringEquals:
-                token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}/${GitHubRepository}:ref:refs/heads/${GitHubBranch}"
-      Policies:
-        - PolicyName: PublishImagesToNamedRepositories
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Sid: GetEcrAuthorizationToken
-                Effect: Allow
-                Action:
-                  - ecr:GetAuthorizationToken
-                Resource: "*"
-              - Sid: PushToPosSysRepositories
-                Effect: Allow
-                Action:
-                  - ecr:BatchCheckLayerAvailability
-                  - ecr:CompleteLayerUpload
-                  - ecr:InitiateLayerUpload
-                  - ecr:PutImage
-                  - ecr:UploadLayerPart
-                Resource:
-                  - !GetAtt BackendRepository.Arn
-                  - !GetAtt NginxRepository.Arn
-      Tags:
-        - Key: Application
-          Value: POS-SYS
-        - Key: ManagedBy
-          Value: CloudFormation
-
 Outputs:
-  GitHubActionsEcrPublishRoleArn:
-    Description: Set as the AWS_ECR_PUBLISH_ROLE_ARN GitHub Actions repository variable.
-    Value: !GetAtt GitHubActionsEcrPublishRole.Arn
   BackendRepositoryUri:
     Description: ECR URI for the Django backend image.
     Value: !GetAtt BackendRepository.RepositoryUri

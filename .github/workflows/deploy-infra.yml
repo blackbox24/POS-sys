@@ -1,0 +1,58 @@
+name: Deploy ECR infrastructure
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: infrastructure
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN: ${{ vars.AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN }}
+      AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN: ${{ vars.AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN }}
+    steps:
+      - name: Require AWS repository variables
+        run: |
+          if [[ -z "$AWS_REGION" || -z "$AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN" || -z "$AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN" ]]; then
+            echo "::error::Set AWS_REGION, AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN, and AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN as GitHub Actions repository variables."
+            exit 1
+          fi
+
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ env.AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy ECR repositories through the scoped execution role
+        id: deploy_stack
+        run: |
+          aws cloudformation deploy \
+            --template-file infra/cloudformation/ecr-repositories.yaml \
+            --stack-name pos-sys-ecr-repositories \
+            --region "$AWS_REGION" \
+            --role-arn "$AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN"
+
+      - name: Show stack events after a deployment failure
+        if: failure() && steps.deploy_stack.outcome == 'failure'
+        run: |
+          aws cloudformation describe-stack-events \
+            --stack-name pos-sys-ecr-repositories \
+            --region "$AWS_REGION" \
+            --query "StackEvents[].[Timestamp,LogicalResourceId,ResourceStatus,ResourceStatusReason]" \
+            --output table

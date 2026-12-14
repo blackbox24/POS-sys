@@ -1,0 +1,175 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: One-time GitHub OIDC bootstrap with dedicated ECR publishing and CloudFormation deployment roles.
+
+Parameters:
+  GitHubOwner:
+    Type: String
+    Default: blackbox24
+    Description: GitHub organization or user that owns the repository.
+    AllowedPattern: "^[A-Za-z0-9-]+$"
+  GitHubRepository:
+    Type: String
+    Default: POS-sys
+    Description: GitHub repository allowed to assume the workflow roles.
+    AllowedPattern: "^[A-Za-z0-9_.-]+$"
+  GitHubBranch:
+    Type: String
+    Default: main
+    Description: Branch allowed to publish ECR images.
+    AllowedPattern: "^[A-Za-z0-9._/-]+$"
+  GitHubEnvironment:
+    Type: String
+    Default: infrastructure
+    Description: Protected GitHub Environment allowed to deploy the ECR CloudFormation stack.
+    AllowedPattern: "^[A-Za-z0-9_-]+$"
+
+Resources:
+  GitHubActionsOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  CloudFormationEcrExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: CloudFormation service role limited to managing the POS-SYS ECR repositories.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ManagePosSysEcrRepositories
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ManageOnlyPosSysRepositories
+                Effect: Allow
+                Action:
+                  - ecr:CreateRepository
+                  - ecr:DeleteRepository
+                  - ecr:DescribeRepositories
+                  - ecr:DeleteLifecyclePolicy
+                  - ecr:GetLifecyclePolicy
+                  - ecr:ListTagsForResource
+                  - ecr:PutImageScanningConfiguration
+                  - ecr:PutImageTagMutability
+                  - ecr:PutLifecyclePolicy
+                  - ecr:TagResource
+                  - ecr:UntagResource
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-backend"
+                  - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-nginx"
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  GitHubActionsEcrPublishRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Allows the POS-SYS main-branch workflow to publish images to its ECR repositories.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubActionsOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}/${GitHubRepository}:ref:refs/heads/${GitHubBranch}"
+      Policies:
+        - PolicyName: PublishImagesToNamedRepositories
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: GetEcrAuthorizationToken
+                Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: PushToPosSysRepositories
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:CompleteLayerUpload
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-backend"
+                  - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-nginx"
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  GitHubActionsCloudFormationDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Allows the protected GitHub infrastructure environment to deploy only the POS-SYS ECR stack.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubActionsOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}/${GitHubRepository}:environment:${GitHubEnvironment}"
+      Policies:
+        - PolicyName: DeployPosSysEcrRepositories
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ManageOnlyPosSysEcrStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStacks
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:ListChangeSets
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/pos-sys-ecr-repositories/*"
+              - Sid: PassOnlyTheEcrExecutionRole
+                Effect: Allow
+                Action:
+                  - iam:PassRole
+                Resource: !GetAtt CloudFormationEcrExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  GitHubActionsEcrPublishRoleArn:
+    Description: Set as the AWS_ECR_PUBLISH_ROLE_ARN GitHub Actions repository variable.
+    Value: !GetAtt GitHubActionsEcrPublishRole.Arn
+  GitHubActionsCloudFormationDeployRoleArn:
+    Description: Set as the AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN GitHub Actions repository variable.
+    Value: !GetAtt GitHubActionsCloudFormationDeployRole.Arn
+  CloudFormationEcrExecutionRoleArn:
+    Description: Set as the AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN GitHub Actions repository variable.
+    Value: !GetAtt CloudFormationEcrExecutionRole.Arn

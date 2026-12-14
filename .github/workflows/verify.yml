@@ -57,7 +57,7 @@ jobs:
         run: uv sync --locked --group dev
 
       - name: Lint CloudFormation
-        run: uv run cfn-lint infra/cloudformation/github-ecr-publishing.yaml
+        run: uv run cfn-lint infra/cloudformation/github-oidc-bootstrap.yaml infra/cloudformation/ecr-repositories.yaml
 
       - name: Lint
         run: uv run ruff check .
