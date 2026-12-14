@@ -2,3 +2,15 @@
 ./.mypy/
 ./ruff_cache/
 ./.git
+./.github/
+./.env
+./.env.*
+./logs/
+./media/
+./static/
+./staticfiles/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.log

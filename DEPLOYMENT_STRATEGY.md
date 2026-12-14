@@ -1,250 +1,203 @@
-# POS-SYS Deployment Strategy
+# POS-SYS AWS Deployment Strategy
 
-**Reviewed:** 9 December 2026
+**Reviewed:** 14 December 2026
 **Monthly infrastructure ceiling:** GHS 500
-**Recommended stage:** measured, low-cost pilot; not a high-availability production design
-**Related forecast:** [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md)
+**Initial target:** controlled pilot of approximately five customer stores
+**Status:** proposed architecture; not provisioned or production-ready
+**Budget:** [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md)
 
 ## 1. Decision summary
 
-Use one DigitalOcean 2 GiB Droplet for the first controlled pilot, running Nginx, Django/Gunicorn, PostgreSQL, and Redis as private-network Docker Compose services. Store uploaded media and encrypted off-host PostgreSQL dumps in Cloudflare R2, or use DigitalOcean Spaces if one-provider simplicity is more valuable than the possible early R2 free-tier saving. Enable weekly Droplet backups.
+Use AWS for the application tier and Neon Free for PostgreSQL during the first controlled pilot:
 
-The pilot design is deliberately small to cut recurring cost. It has **one failure domain** and is not approved for a production launch until the security, backup, load-test, TLS, and monitoring gates in this document pass. Begin with one Gunicorn worker in the 2 GiB tier, then measure; the repository currently starts three workers.
+- **Application region candidate:** AWS Europe (London), `eu-west-2`.
+- **Database candidate:** Neon AWS Europe (London), `aws-eu-west-2`.
+- **Application host:** one Linux EC2 Graviton instance with 2 GiB RAM (test `t4g.small` and ARM64 image compatibility).
+- **Services on the host:** Nginx with TLS, Django/Gunicorn, and Redis on a private Docker network. Redis is cache/rate-limit infrastructure, not durable business data.
+- **Database:** Neon PostgreSQL Free using TLS. Use Neon's pooled endpoint for web requests and a direct endpoint for migration/administrative connections, subject to Django/driver validation.
+- **AWS services:** private S3 for user media and independent database exports, ECR for immutable container images, SES for email, SSM for host administration/deploy commands, Parameter Store for secrets, and minimal CloudWatch logs/alarms.
+- **Host state:** no customer database, uploaded media, or collected static files live on EC2. Containers/images can be re-pulled; secrets/config are generated from Parameter Store; logs are rotated locally and should be shipped to CloudWatch.
+- **Addressing:** use an auto-assigned, non-static EC2 public IPv4 only when public ingress is configured. It is billed and may change after stop/start. No domain is registered yet, so branded HTTPS access and production email verification remain blocked.
+- **Availability posture:** one application host and Neon Free mean this is a low-cost pilot with limited recovery and availability guarantees, not a high-availability production platform.
 
-If the 2 GiB instance fails the representative load/memory test, choose one of:
+London is a starting hypothesis, not a measured latency claim. Neon currently lists London as a supported AWS region but does not list an Africa region; a Neon project's region cannot be changed after creation. Keeping the app and Neon in the same AWS region should avoid an unnecessary inter-region database path. Ghana-to-app latency still depends on ISP routing and must be measured from representative customer networks before settling the region.
 
-1. **Upgrade the single Droplet to 4 GiB** (USD 24/month, plus higher weekly backup charges). This preserves a single failure domain but improves resource headroom.
-2. **Use a 2 GiB app Droplet plus entry managed PostgreSQL** (about USD 15.15/month extra). This separates database resources and reduces database operations, but the entry plan is single-node, the app Droplet remains small, and GHS 500 budget headroom becomes very small.
-
-Do not add a load balancer, second web server, managed Redis, Celery, Prometheus stack, ELK, or paid monitoring simply because a customer-count milestone was reached. Add capacity or services only after measured resource pressure, service-level needs, and monthly recurring revenue justify them.
-
-### Architecture decision comparison
-
-| Choice | Pros | Cons | Decision |
-|---|---|---|---|
-| Single 2 GiB Droplet; app, PostgreSQL, Redis | Lowest compute spend; easy to understand; current Compose already contains DB and Redis services | Shared CPU/RAM/disk; a host failure takes down everything; operator owns database updates and recovery | Pilot only; enforce backups, test recovery, and load-test before launch |
-| 4 GiB single Droplet; local DB/cache | More resource headroom; one provider; predictable; simpler networking than managed DB | Still one host/failure domain; higher price; app and database contend for resources | First upgrade if measured RAM/CPU requires it and budget allows |
-| 2 GiB Droplet + entry managed PostgreSQL | Database resources isolated; provider handles DB maintenance/backups; simpler database recovery operations | Higher monthly cost; 2 GiB web server remains constrained; entry DB is not HA; public/private networking and TLS must be correct | Choose when reduced DBA risk is worth cost, not by arbitrary customer count |
-| Two app Droplets + load balancer | Can reduce web-tier maintenance downtime and increase horizontal capacity | Higher spend, multi-instance deployment complexity, shared session/static/media requirements, still needs resilient DB and Redis | Defer until service uptime and measured web-tier saturation require it |
-| AWS S3, DigitalOcean Spaces, or Cloudflare R2 | Durable object storage separates files from host disk | Provider configuration and private-file behavior must be tested; pricing depends on bytes, operations, transfer, and retention | Measure current bucket first; never make all media public to save money |
-
-## 2. What the repository currently tells us
-
-These are observed repository facts, not claims that production is already deployed:
-
-- [docker-compose.yaml](./docker-compose.yaml) currently defines Nginx, backend, Redis, and PostgreSQL. The database and Redis ports are published on host loopback; the backend depends on Redis but does not wait for the database health check. Set production service dependencies and health checks explicitly.
-- [Dockerfile](./Dockerfile) starts Gunicorn with **three workers**. Do not assume that is safe on a 2 GiB machine, particularly with Pandas, WeasyPrint, PDF generation, and database/cache processes sharing memory.
-- The production module is [config/settings/prod.py](./config/settings/prod.py), not `config.settings.production`. It reads `ALLOWED_HOSTS`, `POSTGRES_NAME`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `REDIS_URL`, and storage/email settings. The old deployment example used several different variable names; copy the actual names from code and `.env.example`, never from an old sample.
-- The database settings in [config/settings/base.py](./config/settings/base.py) connect to PostgreSQL using `POSTGRES_NAME` and `POSTGRES_USERNAME`. A containerized backend must resolve the database by its Docker service DNS name (for the existing service, `db`) rather than `localhost` or a Windows-only host alias.
-- Production Redis settings in `prod.py` append `/1?protocol=2` to `REDIS_URL`; set a valid full URL such as `redis://redis:6379` and verify the resulting cache and rate-limit connections in the container before accepting traffic.
-- [nginx/default.conf](./nginx/default.conf) currently has an HTTP listener on port 80 only. Compose maps port 443, but Nginx has no TLS listener/certificate configuration. The documented `certbot` commands refer to a service that is not present in Compose. The current config is therefore not evidence of working HTTPS.
-- Production settings currently set `SECURE_SSL_REDIRECT = False` and configure the proxy header. Do not enable redirect/HSTS until the real TLS termination and trusted proxy behavior are configured and tested; do not serve authenticated traffic over plain HTTP.
-- [config/settings/prod.py](./config/settings/prod.py) currently uses S3-compatible storage, but the old deployment examples recommend a public-read bucket policy. User uploads such as payment proofs must not be made public. Keep media private and verify signed/authenticated access; static assets may use a separate public policy.
-- The repository has `.github/workflows/test.yml`; it does **not** currently have the `deploy.yml` described in the old strategy. There is no evidence in this repository that CI/CD, Sentry, Prometheus, Netdata, automated database backups, or a health endpoint is implemented.
-- `docker-compose.yaml` contains a local Postgres database service today. Removing it for a managed database is a conscious deployment change that must also update dependencies, environment configuration, network access, migrations, backup plan, and runbooks.
-
-## 3. Pilot topology
+## 2. Proposed architecture
 
 ```text
-Internet
-  |
-  +-- DNS for application domain
-  |
-  +-- HTTPS edge (configure and verify before public launch)
+Ghanaian store users
         |
-        +-- Nginx reverse proxy: 80 for ACME redirect/challenge, 443 TLS
-              |
-              +-- Django/Gunicorn (private Compose network, one worker initially)
-                    |-- PostgreSQL (private Compose network, persistent volume)
-                    |-- Redis (private Compose network; cache/rate limits only)
-                    |-- R2 or Spaces (private media + static object prefixes)
-                    +-- Email provider
+        | HTTPS
+        v
+DNS / domain
+        |
+        v
+AWS eu-west-2 (initial candidate)
+  EC2 public subnet, one Graviton host, encrypted EBS
+  No public ingress until domain/TLS is configured
+    Nginx + Let's Encrypt TLS (future public edge)
+       |
+       +--> Django / Gunicorn (start with one worker)
+       |      +--> Redis container (private network; cache/rate limits only)
+       |      +--> Neon PostgreSQL London over TLS (public endpoint on Free)
+       |      +--> S3 private static/media and backup prefixes using EC2 IAM role
+       |      +--> SES API using EC2 IAM role
+       |
+       +--> SSM for administration and controlled deployment; no public SSH
 
-Encrypted daily pg_dump ---> separate private backup bucket/prefix with retention
-Weekly Droplet backup ----> provider backup service (host recovery, not DB-only recovery)
+GitHub Actions
+  PR: tests, lint/security checks, Docker build and CloudFormation validation
+  protected main: GitHub OIDC -> restricted AWS role -> ECR (commit-SHA image)
+                 -> SSM deploy -> migrations and HTTPS smoke checks
 ```
 
-PostgreSQL and Redis must not be reachable from the public internet. If host access for administration is needed, use SSH tunneling or a private network and short-lived credentials. Do not publish `5432` or `6379` on a public interface. Docker network isolation is not a substitute for host firewall rules.
+### Why this architecture fits the pilot
 
-### Application memory and worker budget
+It avoids paying for a load balancer, NAT Gateway, RDS, ElastiCache, and multiple application hosts. Redis runs alongside the app, and Neon removes database patching from the small EC2 host. It keeps the number of moving parts low for a five-store pilot.
 
-1. Begin with one Gunicorn worker in the 2 GiB pilot; do not copy the existing three-worker default uncritically.
-2. Add container memory limits only after measuring startup and peak workloads. An undersized hard limit can make the app less reliable by causing OOM kills.
-3. Measure peak resident memory during login, reports, exports, invoice/PDF generation, and product imports. Exercise two or more simultaneous users performing expensive actions.
-4. If memory pressure, OOMs, or p95 latency fail the agreed service target, first optimize/queue heavyweight work where justified, then resize to 4 GiB. Never solve a persistent memory problem by silently swapping or dropping database protections.
-5. The app is currently synchronous. Do not add a Celery/worker service before there are actual tasks and a queue/monitoring/retry design.
+The trade-off is intentional: EC2 is a single point of failure; Neon Free has usage and recovery limits; there is no cross-zone app failover; Neon Free database traffic is over a public TLS endpoint, not a private VPC link. Database and app health, recovery, and latency must be tested before using production financial data.
 
-## 4. Correct the deployment blockers before launch
+## 3. Region and latency decision process
 
-Complete these in order; record them as deployment tickets and test each one in a staging environment.
+Neon's current AWS regions include London (`aws-eu-west-2`) and Frankfurt (`aws-eu-central-1`), among others, but not Cape Town. Confirm current availability when creating a project. Neon documents that a project's region is fixed and migration to another region requires a new project and data migration.
 
-### A. Select one database mode and make configuration consistent
+Use this sequence before final provisioning:
 
-- For the pilot, retain the Compose PostgreSQL service and use `POSTGRES_HOST=db`, with database name/user/password variables matching `config/settings/base.py`.
-- Add a PostgreSQL health check and make the backend wait for the database to become healthy. `depends_on` alone does not guarantee database readiness.
-- Use a persistent named database volume and document how to identify the correct volume during restore. Never run `docker compose down -v` on production.
-- Ensure database and Redis ports are not published to external interfaces. Localhost-only port publication is unnecessary if administration uses a tunnel.
-- Use a dedicated least-privilege PostgreSQL role for the application; do not run Django migrations or normal requests as a cluster superuser.
-- Set `DJANGO_SETTINGS_MODULE=config.settings.prod`, `ALLOWED_HOSTS`, the real `POSTGRES_*` variable names, and a complete `REDIS_URL`. Validate the effective production settings without printing secrets.
-- Enable PostgreSQL TLS verification if using managed PostgreSQL. For self-hosted local Compose networking, keep traffic inside the private bridge and encrypt backup objects client-side.
+1. **Confirm user geography and networks.** The current planning assumption is that most pilot users are in Ghana. Record the main mobile and fixed-network providers and cities used by the five stores.
+2. **Compare client-to-app paths.** From representative Ghanaian networks, measure HTTPS connection, TLS handshake, time-to-first-byte, and complete page/action duration against temporary test endpoints in London and Cape Town. Use multiple times of day and repeated samples; one ping is not a representative app measurement.
+3. **Compare app-to-database paths.** From test EC2 hosts in the shortlisted AWS regions, measure repeated TLS PostgreSQL round trips and representative query timings to a disposable Neon London project. Include the same ORM operations the POS performs, not only a single `SELECT 1`.
+4. **Compare end-to-end flows.** Measure login, dashboard load, sale completion, and one report. A POS action may perform multiple sequential database queries, so isolated network RTT is not sufficient.
+5. **Choose the lowest-risk acceptable result.** Prefer London if Ghana client latency is acceptable and keeping EC2 and Neon co-located produces substantially better database timings. Consider Cape Town only if measured client gains outweigh the added EC2-to-London Neon latency. Do not select based on geographic distance alone.
+6. **Create the long-lived Neon project only after the comparison.** Neon region changes require project creation and migration.
 
-### B. Fix HTTPS and reverse-proxy behavior
+Record median and p95 measurements, ISP, test date/time, AWS region, Neon region, and test image. Terminate temporary hosts and delete disposable projects after tests. Agree a user-facing response-time target before calling the result a pass.
 
-- Choose how TLS terminates: Nginx with a maintained certificate-renewal process, or a documented trusted proxy/tunnel. The current Nginx config does not implement port 443.
-- Map the certificate and ACME challenge volumes deliberately; add/verify the actual renewal service/timer and a renewal test. Do not issue a certificate using the absent Compose `certbot` service.
-- Redirect HTTP to HTTPS only after 443, certificate chain, hostnames, proxy headers, and health checks are verified.
-- Configure Django's `SECURE_SSL_REDIRECT`, secure cookies, HSTS, and trusted proxy headers only for the actual topology. Confirm that clients cannot spoof forwarded-proto headers through a directly reachable backend.
-- Test login, CSRF, password reset, and file access through the public HTTPS hostname.
+Neon Free does not provide private networking; even with EC2 and Neon in London, connections use Neon's TLS-protected public endpoint. Use certificate validation and a least-privilege database role. Do not expose the database connection string in logs or browser code.
 
-### C. Secure media and secrets
+## 4. Cost and service limits
 
-- Use separate object prefixes/buckets for `static` and `media`. Keep customer uploads, receipts, and payment proofs private. Do not apply a wildcard public `GetObject` bucket policy or broad `public-read` ACL.
-- Give the app only the minimum permissions to read/write its own object prefixes. Use separate credentials for the backup writer where supported.
-- Test private download authorization and expiration; verify no media URL bypasses tenant/auth checks. Do not change media providers until upload, replace, delete, static collection, and restore are all tested.
-- Keep `.env.prod` outside Git, set restrictive file permissions, restrict server access, rotate credentials, and use unique production secrets. Do not place credentials in Docker image layers or CI logs.
-- Never display full environment settings or secrets during diagnostics. Redact database URLs, keys, tokens, emails, and customer data from logs and error reporting.
+The [budget model](./BUDGET_ANALYSIS.md) estimates roughly **GHS 309-454/month** at GHS 13/USD, including illustrative AWS allowances and a 3% currency/payment buffer. This is not a quote. London instance pricing, taxes, AWS account eligibility, public IPv4, storage, transfer, and FX can change the total. The upper estimate leaves limited headroom; recalculate before deployment.
 
-### D. Make the container and deployment reproducible
+Current Neon Free documentation (checked 14 December 2026) lists 100 CU-hours/month per project, 1 GB database storage, 5 GB public network transfer, scale-to-zero after five minutes idle, a six-hour history window, and one manual snapshot. Confirm the current limits in Neon's console:
 
-- Pin the uv image/version or digest instead of copying `/uv:latest`; build from the committed `uv.lock` with `uv sync --locked`.
-- Run `collectstatic` as a deliberate release operation. The production Nginx local static/media volumes currently coexist with S3 storage; decide which one serves each asset and remove unused mounts after staging verifies the chosen design.
-- Run the web container as a non-root user where compatible with WeasyPrint and file permissions. Add a writable temporary directory if required by PDF generation.
-- Add health checks for web, database, and Redis. Separate readiness (required dependencies available) from liveness (process is responsive).
-- Deploy an immutable image/tag. Do not use `docker compose down` as the normal release procedure.
-- Back up the DB before schema migrations. Apply backward-compatible migrations first, deploy app code, run smoke checks, and retain the prior image for rollback. Define a manual recovery procedure for migrations that cannot be rolled back.
-- Run `python manage.py check --deploy` against the real production environment before initial launch and after security-setting changes.
+- Track compute hours, database growth, cold starts, and public transfer from day one.
+- Measure compressed database dump size and total backup transfer. Daily full dumps can exceed 5 GB/month as the database grows.
+- Do not assume Neon Free has scheduled backups, an SLA, private networking, hard budget alerts, or production-grade point-in-time recovery.
+- If pilot activity exceeds limits or the agreed recovery target cannot be met, pause onboarding and compare paid Neon against the GHS budget before upgrading.
 
-## 5. Backup and recovery policy
+## 5. Repository findings and launch blockers
 
-Use two complementary backup layers:
+These are current repository observations; the deployment described here is not yet implemented:
 
-1. **Daily database backup:** Run `pg_dump` from a container/job with database access, compress and encrypt it client-side, then upload it to a private off-site object-storage backup bucket/prefix. Use a unique date/time object name. A backup should not share the only credentials used by the app.
-2. **Weekly Droplet backup:** Enable provider backups for whole-host recovery. The current published charge is 20% of Droplet price for weekly backups.
+- [docker-compose.yaml](./docker-compose.yaml) is the local stack with its own PostgreSQL and Redis. [docker-compose.prod.yaml](./docker-compose.prod.yaml) intentionally omits PostgreSQL and static/media volumes; it expects an immutable application image, Neon, S3, and runtime configuration.
+- Database configuration has been moved out of `base.py`: development parses a local `DATABASE_URL`; production requires a Neon `DATABASE_URL`, TLS, and disables server-side cursors for the pooled runtime connection. Confirm the direct migration URI and least-privilege roles before launch.
+- Production S3 storage now uses the EC2 role credential chain and private, signed URLs; `AWS_DEFAULT_ACL` is no longer public. Review authorized media download flows and test the five-minute signed-URL expiry with real workflows.
+- Production now defaults to HTTPS redirect and secure cookies. Current Nginx only listens on HTTP and no domain exists; do not publish the production Compose stack until a domain/TLS ingress is implemented and verified.
+- The application image now uses one Gunicorn worker and a non-root user; build and load-test the selected ARM64 target before using Graviton in production.
+- The CI workflow at [.github/workflows/test.yml](./.github/workflows/test.yml) now runs lint, Django checks, migration drift checks, tests, and an application-image build with locked dependencies and pinned actions. No AWS deploy workflow or CloudFormation template exists yet.
+- An unauthenticated `/health/` readiness route checks PostgreSQL and Redis and returns only a generic status. Validate it in staging and keep detailed failures in logs only.
 
-Pilot recovery objectives (targets to validate, not provider guarantees):
+## 6. AWS security baseline
 
-- **RPO:** 24 hours maximum data loss, supported by successful daily off-site dumps.
-- **RTO:** Restore critical service within 4 hours during a scheduled drill.
-- Keep at least 7 daily database backups and 4 weekly recovery points initially; review the data-retention/privacy requirement before keeping longer.
-- Alert on failed backup upload, stale backup age greater than 26 hours, and object-storage quota/permissions failure.
-- Perform a monthly restore into an isolated environment, verify schema and sample records/counts, then destroy the test environment safely. Record duration and results.
-- Test a full Droplet rebuild at least quarterly. A backup job that exits zero but uploads an empty/truncated dump is a failure.
-- Do not rely on `docker exec postgres ...` from the old document: the existing Compose service is named `db`, and a managed DB would not be a local container.
+### Domain and non-static addressing
 
-If the business cannot accept up to 24 hours of potential transaction loss or a four-hour recovery target, the pilot architecture is insufficient. Choose managed PostgreSQL with an appropriate backup/PITR/HA configuration and price it before launch.
+- No domain has been registered. Do not invent a production hostname in CloudFormation, SES, `ALLOWED_HOSTS`, or `CSRF_TRUSTED_ORIGINS`; provide those values only after the domain is selected.
+- No Elastic IP is planned. EC2's auto-assigned public IPv4/public DNS can be used for restricted, short-lived infrastructure tests, but it changes after stop/start and is not a suitable stable customer URL.
+- Production authentication must not be served over plain HTTP. The current production settings enforce HTTPS redirects and secure cookies, while the production Compose file publishes no host ports. This is intentional until a real TLS edge is ready.
+- Once a domain is selected, compare two no-Elastic-IP options: automate Route 53 DNS updates to the EC2 ephemeral address (lower fixed cost, brief downtime/address propagation after host replacement) or use a managed AWS endpoint/load balancer (stable AWS DNS and managed TLS options, higher recurring cost). Price and test before selecting.
+- A domain is also required for a branded URL and production SES sender authentication. Do not use the generated EC2 hostname as a substitute for a trusted HTTPS domain.
 
-## 6. Deploy process and rollback
+### Network and host
 
-### Initial launch checklist
+- Place the single EC2 host in a public subnet to avoid a fixed NAT Gateway cost. Use an auto-assigned ephemeral public IPv4 only when public HTTPS ingress is ready; this is not an Elastic IP/static IP and incurs a public IPv4 charge.
+- Security Group inbound: TCP 80/443 only. Do not allow public inbound 22, 5432, 6379, or Django's port 9000. Nginx is the only internet-facing container.
+- Administer through Systems Manager Session Manager/Run Command with an instance profile; do not open SSH to `0.0.0.0/0`. Confirm required SSM endpoints/routes and least-privilege IAM before depending on it.
+- Require IMDSv2, encrypt EBS, patch the host and base image, configure Docker log rotation, and restrict outbound traffic where operationally practical.
+- No NAT Gateway or ALB in the initial deployment. This is a cost control, not a claim that the design has multi-AZ availability.
 
-1. Confirm domain ownership and renewal price; configure DNS and TLS.
-2. Create the Droplet in the region closest to the primary users after measuring route latency. The previous `nyc1` suggestion was arbitrary; evaluate Amsterdam and New York from Ghana with real probes and select a supported region based on measured latency, cost, and data requirements.
-3. Configure SSH-key-only administration, a non-root deploy account, host updates, firewall, and provider-level monitoring/alerts.
-4. Build and scan the exact image from the commit to deploy; install locked dependencies.
-5. Provision private storage, separate least-privilege app/backup credentials, private database, Redis, and production environment settings.
-6. Apply migrations after taking a database backup; collect static assets and verify private media.
-7. Start Nginx and web containers; verify `/health/` or the implemented equivalent, HTTPS redirect, certificate chain, database/cache connectivity, email test, login, and a test purchase in staging.
-8. Restore an actual encrypted database backup into a clean database before launch.
-9. Run a representative load test. Record p50/p95/p99 response time, error rate, CPU, peak RSS, DB connections/latency, storage, and request mix. Define the acceptable target with the business before calling the result a pass.
-10. Enable uptime and backup alerts; assign a named person to receive them.
+### Identity, secrets, and data
 
-### CI and release pipeline
+- GitHub Actions assumes a dedicated AWS role using OIDC; scope trust to this repository, protected branch/environment, and required audience. Avoid long-lived AWS keys.
+- EC2 uses a separate instance profile with least-privilege ECR pull, SSM, named Parameter Store read, and specific S3/SES actions. Do not grant broad administrator access.
+- Store Django `SECRET_KEY`, Neon credentials, and email/domain configuration in Parameter Store `SecureString` or another approved secret store. Generate a root-readable `/run/pos-sys/.env.prod` at deployment time, restrict its permissions, and redact values from logs. Do not persist it in the repository or a world-readable home directory.
+- Use a private S3 bucket with Block Public Access, encryption, versioning/retention appropriate to the data, and separate `media/` and `db-backups/` prefixes. Never make finance uploads public.
+- Use Neon TLS with certificate verification and separate application and migration roles. Store the pooled runtime URI and direct migration URI separately.
+- Apply least privilege to database tenant access at the application layer, and validate backup downloads/restores without exposing customer records.
 
-The repository currently has a test workflow only; implement deployment automation separately after manual staging is repeatable.
+### Email and static/media files
 
-Recommended pipeline:
+- Verify the sending domain in SES; configure SPF, DKIM, and DMARC and test delivery/bounce handling before launch. Use the EC2 role rather than SMTP or AWS static credentials where the Django SES backend supports it.
+- Production Compose has no host-published web ports until domain/TLS is implemented. No static IP is required, but a stable user-facing HTTPS URL does require a domain or a paid managed endpoint. If using the EC2 ephemeral address with a purchased domain, automate DNS updates and accept propagation/restart behavior; otherwise evaluate the cost of a managed load balancer/endpoint.
+- Static and media storage both target private S3 prefixes without ACLs. Verify `collectstatic`, signed URL expiry, tenant authorization, file upload/replacement/deletion, and downloads through the real HTTPS hostname.
 
-1. On pull request: install from `uv.lock`, run Ruff, mypy, Django checks, and tests; build the production Docker image.
-2. Pin GitHub Actions by commit SHA, grant minimal `GITHUB_TOKEN` permissions, and keep production credentials out of untrusted pull-request runs.
-3. On an approved release to the protected production branch: build once, tag by immutable commit SHA, publish to a private registry, and deploy that exact image.
-4. Use a restricted non-root deployment identity and SSH key/short-lived credential. Do not use `root` or third-party actions referenced by mutable `@master`.
-5. Back up the database, run safe migrations, deploy with health checks, and smoke-test through HTTPS. Stop and roll back the application image if health checks fail; document migration rollback limits.
-6. Keep the prior image and release metadata. Avoid automatic destructive schema rollback.
+## 7. CI and deployment pipeline
 
-The existing example `deploy.yml` is not present in `.github/workflows/` and should not be treated as operational code.
+Keep infrastructure-as-code in this repository initially under `infra/cloudformation/`. This keeps code, app image, IAM roles, networking, and release changes reviewable together. A separate infrastructure repository would offer stronger ownership/permission boundaries and suit shared infrastructure, but adds repo, access, and release coordination. Split later if a separate platform/security team or compliance boundary requires it.
 
-## 7. Twelve-month delivery and cost-control plan
+Recommended workflow (not yet implemented):
 
-The monthly cost reserve below uses the GHS 266 pilot model in [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md). Actual USD bills fluctuate with FX and usage. Months are planning checkpoints; a date passing does not authorize an upgrade.
+1. **Pull requests:** install locked dependencies (`uv.lock`), run Ruff, tests, Django system checks, migration drift checks, and dependency/security checks. Build the production image for the selected ARM64 target. Validate CloudFormation with `cfn-lint` and a policy check.
+2. **Permissions:** use minimal `GITHUB_TOKEN` permissions; pin third-party Actions to full commit SHAs; never expose deploy credentials to untrusted fork PRs.
+3. **Protected-main release:** GitHub OIDC assumes the scoped AWS deploy role. Build one immutable image from the commit, scan it, tag/publish by commit SHA to private ECR, and deploy that exact digest.
+4. **Deployment:** SSM pulls the image and deploys using a release script. Read runtime secrets from Parameter Store via the EC2 role. Keep the prior image and release metadata for rollback.
+5. **Database change:** take and verify an independent Neon export before migrations. Apply backward-compatible migrations; run `manage.py migrate`; deploy/health-check; then smoke-test login and a test transaction. Do not automatically reverse destructive migrations.
+6. **Failure:** stop release promotion if health/smoke tests fail; restore the prior image. If a migration is incompatible, follow a documented database recovery procedure rather than assuming app rollback undoes schema/data changes.
+7. **Post-deploy:** verify HTTPS, static and private media, Redis, Neon, SES, error rates, and backup age. Notify the responsible operator and retain audit logs.
 
-| Month | Planned work and evidence | Spend / gate |
-|---|---|---|
-| Dec 2026 | Resolve database mode, env-name mismatches, private media policy, TLS design, and production settings. Record current object-store size and outbound traffic. | No provider changes until the architecture and quote are approved. Reserve GHS 266. |
-| Jan 2027 | Build an isolated staging deployment; fix Compose readiness/health checks and start with one Gunicorn worker. Verify `check --deploy`. | Stay on pilot cost. Do not onboard production data before restore testing. |
-| Feb 2027 | Implement encrypted daily off-site DB backups, alerting, one clean restore, and a rollback drill. Confirm R2's March rate on the provider dashboard. | Go/no-go: no public launch without successful restore and HTTPS. |
-| Mar 2027 | Run representative concurrent-user and heavy-report/PDF tests; document baseline CPU/RAM/latency. Deploy a limited pilot to invited stores if gates pass. | Use post-15-March R2 price for forward estimates; reserve GHS 266. |
-| Apr 2027 | Review first pilot month: error rate, payment failures, support time, real media growth, egress, and restore duration. | No scale-up based on signup count alone. |
-| May 2027 | Review slow queries, indexes, connection counts, and Django query volume. Remove duplicate/unused objects and logs only after retention review. | Stay on 2 GiB if headroom and service targets pass. |
-| Jun 2027 | Monthly restore drill; review access, credentials, TLS renewal, backup age, and privacy of uploaded proofs. | Consider 4 GiB only if resource thresholds persist and revenue supports it. |
-| Jul 2027 | Re-run load test with observed peak traffic plus agreed growth headroom; review object storage and DB size trend. | Update cost forecast from measured usage, not the original 250 GB guess. |
-| Aug 2027 | Review actual recurring revenue and hosting cost ratio; check card FX spread and annual domain renewal quote. | Keep reserve at GHS 266 or adjust based on invoices. |
-| Sep 2027 | Rehearse Droplet rebuild and app-image rollback; assess whether database operations are exceeding the team's skill/time capacity. | Price managed DB using current size and backup/HA requirements. |
-| Oct 2027 | Security review: least-privilege access, patch levels, dependency/image updates, private media, secrets rotation. | Do not add a load balancer without a measured availability/capacity need. |
-| Nov 2027 | Annual review of uptime, incidents, restore tests, customer tiers/churn, revenue, spend, and data retention. Set next-year SLO/RPO/RTO and budget. | Decide whether to retain pilot, resize, or migrate to managed DB; publish the decision and new quote. |
+Do not implement automatic production deployment until manual staging deploy, rollback, migration, and restore drills have succeeded.
 
-### Objective scale and migration triggers
+## 8. Backup and recovery
 
-Revisit the 2 GiB plan when any of these persists during representative business peaks for at least 15 minutes on multiple days:
+Neon Free's history window and one manual snapshot are not enough to claim a robust recovery plan for POS/finance records.
 
-- CPU above 70% or a sustained queue of web requests.
-- Memory above 80%, swap pressure, OOM kills, or worker restarts.
-- p95 app latency above the agreed service target while errors/DB/network causes have been ruled out.
-- Database connections above 80% of the configured safe maximum, repeated slow queries, or storage above 70% of volume.
-- Backups or restores cannot meet the documented RPO/RTO.
-- Support incidents or planned maintenance show the single-host failure risk is unacceptable.
+1. Run a compressed `pg_dump` from the AWS host to a private, versioned S3 backup prefix. Use unique timestamped object names and server-side encryption; limit the instance role to the required backup actions.
+2. Determine how the dump's database egress counts against Neon's 5 GB/month allowance. Measure the actual dump and transfer before deciding daily vs. less frequent exports.
+3. Alert when a backup is missing/stale, upload fails, storage/transfer approaches a limit, or the database restore fails.
+4. Restore the export monthly to an isolated Neon project or test database, verify migrations and representative records, record the elapsed time, and delete test data safely.
+5. Keep a documented retention period that meets business and privacy requirements; do not assume S3 lifecycle rules are enabled by default.
+6. Before every schema migration, create and verify a recovery export. For important launch changes, run an explicit restore or schema-compatibility check first.
 
-First diagnose and optimize. Then compare a 4 GiB resize with managed PostgreSQL and/or a separate app host using current invoices. Migrate to managed DB when a named operator cannot maintain/restore PostgreSQL reliably, the recovery requirement demands provider support, or business cash flow can fund the full monthly cost plus buffer. Add a second app instance/load balancer only when the web tier is demonstrably the bottleneck and shared session/cache/storage behavior has been validated.
+Pilot objectives **after successful drills**, not provider guarantees:
 
-## 8. Monitoring and operational routines
+- RPO target up to 24 hours only if measured exports stay within Neon Free limits and are uploaded successfully.
+- RTO target up to 4 hours only after a timed rebuild and restore drill.
+- If these targets cannot be met without exhausting Free transfer or compute, the system is not ready for production financial data; price a paid Neon tier or another managed database.
 
-### Free or low-cost launch baseline
+## 9. Ordered implementation and launch gates
 
-- DigitalOcean CPU, memory, disk, network, backup status, and billing alerts.
-- External uptime check for HTTPS and a non-sensitive readiness endpoint.
-- Structured JSON application logs to stdout with rotation/retention. Avoid file logs inside ephemeral containers unless volumes and rotation are explicit.
-- Alert on 5xx spike, failed login/email path, Redis/database unavailability, low disk, backup age, certificate expiry, and monthly cost threshold.
-- Use an error-monitoring free tier only after reviewing retention, data location, PII scrubbing, event limits, and alert routing.
-- Do not deploy ELK, full Prometheus/Grafana, or multiple host-monitoring agents on the 2 GiB application server. Their RAM and maintenance cost can exceed their launch value.
+1. **Latency proof:** compare Ghana-to-London and Ghana-to-Cape Town client paths; compare app-to-Neon timings; record median/p95 and choose regions before creating the permanent Neon project.
+2. **Budget proof:** run the AWS Pricing Calculator for the chosen region/instance, include public IPv4, EBS, S3, ECR, CloudWatch, SES, taxes, and FX. Confirm the expected recurring bill has contingency under GHS 500.
+3. **App configuration:** implement Neon TLS/pooling/roles, IAM-based AWS storage/email, private media, correct HTTPS proxy/security settings, and production health/readiness endpoints. Run `python manage.py check --deploy`.
+4. **Infrastructure:** create reviewed CloudFormation for EC2, Security Group, IAM roles, ECR, private S3, log retention, Parameter Store references, and alerts. Do not commit credentials or secret values.
+5. **Container:** pin base images/dependencies; build and test ARM64; configure non-root execution and one Gunicorn worker; verify memory under reports, PDFs, imports, and representative concurrent checkout.
+6. **Staging:** manually deploy an isolated environment; verify HTTPS/certificate renewal, login, password reset, a test sale, finance upload/download permissions, email delivery, database connectivity, and Redis behavior.
+7. **Recovery:** complete a real Neon export to S3, restore it, and record RPO/RTO evidence. Confirm export transfer stays within Free allowance.
+8. **Pipeline:** add PR checks, image scanning, OIDC/ECR publishing, SSM deployment, health-gated promotion, and image rollback only after manual deployment is repeatable.
+9. **Pilot go/no-go:** approve limited stores only after latency, security, cost, migration, backup, restore, monitoring, and rollback gates pass. Assign an operator for alerts and incident response.
 
-### Review rhythm
+## 10. Monitoring, review, and scale triggers
 
-- Daily automated: availability, backup result/age, disk headroom, error spikes.
-- Weekly human review: patch status, incidents, resource peaks, queue/latency and backup report.
-- Monthly: restore test, invoice and FX review, object/database size trend, access/secret review, and actual revenue-to-hosting ratio.
-- Quarterly: rebuild/rollback exercise, dependency and image review, recovery objectives review.
+Start with bounded CloudWatch logs/retention, EC2 status checks, uptime monitoring, AWS billing notifications, Neon usage review, and backup-age alerts. Scrub personal/financial data and credentials from logs. Do not deploy Prometheus/Grafana or ELK on a 2 GiB host for this pilot.
 
-## 9. Risks and overlooked constraints
+Review weekly during the first month and monthly thereafter:
 
-| Risk | Why it matters | Mitigation |
-|---|---|---|
-| One Droplet fails or is compromised | App, DB, Redis, and local volumes may be unavailable together | Encrypted off-site daily DB dump, host backup, least privilege, monthly restore, written rebuild runbook |
-| 2 GiB RAM is insufficient | Django + PostgreSQL + Redis + PDF/report libraries share memory; current three-worker setting is especially risky | One worker initially, realistic peak tests, memory/OOM alerts, clear upgrade trigger |
-| Public storage leaks sensitive records | The old guide recommends public reads, while uploaded proofs can contain financial/personal data | Private media, signed/authenticated downloads, isolated static assets, access tests |
-| HTTP-only origin / false HTTPS claim | Current Nginx only listens on 80; secure cookies and redirects can fail or expose traffic | Implement and test TLS before exposing authenticated users |
-| Settings/service mismatch | Old environment names, settings module, DB host, and missing certbot deployment commands can prevent startup or silently connect to wrong services | Verify exact production settings and container DNS in staging; fail fast on missing variables |
-| Backup copy shares failure/credentials | Host snapshots may preserve corruption or be deleted with the VPS; app compromise may reach backups | Separate bucket/prefix and credentials, encryption, retention, alerting, restore drills |
-| Currency rises beyond the allowance | USD invoices convert to GHS and may consume the buffer | Monthly reserve, FX stress case, avoid commitments beyond approved ceiling |
-| Storage/bandwidth grows unexpectedly | Media, PDF downloads, backup copies and request fees grow over time | Measure actual use, budgets/alerts, retention, image size limits, appropriate CDN/object storage |
-| Email/SMS/support promise costs | Subscription copy includes service levels and email delivery; engineering time is not free | Define actual support window, measure cost per store, do not promise 24/7 before staffing |
-| Deployment or migration breaks data | `docker compose down` causes downtime; migrations may not be reversible | Immutable images, pre-migration backup, backward-compatible migrations, health-gated rollout, rollback plan |
-| Unproven capacity estimates | Tenant count does not equal concurrent load; heavy exports can dominate | Load-test real workflows and set measured SLOs; scale by observed bottlenecks |
+- EC2 memory/CPU, disk, restarts, request latency and errors.
+- Client-to-app and app-to-Neon p50/p95 latency.
+- Neon compute hours, storage, transfer, connections, and cold-start frequency.
+- S3/ECR/log growth, SES delivery, backup age, and last restore result.
+- Actual USD invoice, taxes, FX, and GHS reserve.
 
-## 10. Decision log
+Reassess instance size, Neon plan, or architecture when limits are repeatedly approached, p95 exceeds the agreed target, OOMs occur, backup objectives fail, or measured availability is unacceptable. Customer count alone is not a scaling trigger. Keep the single-host limitation visible until redundancy is funded and designed.
 
-1. **Pilot as one host with local DB/cache** to reduce recurring cost while the service is small. This is a temporary risk acceptance, not an HA claim.
-2. **Use private object storage** for uploads and off-site encrypted DB dumps. R2 is the low-cost candidate; Spaces is the simpler predictable alternative. Measure before migration.
-3. **Start with one Gunicorn worker** on 2 GiB pending load tests; increase only with measured memory headroom or resize.
-4. **Do not promise a concurrency/customer capacity number** until load testing covers realistic POS sale, dashboard, invoice, export, and simultaneous-user patterns.
-5. **Do not add a load balancer or second database node now.** Pay for redundancy only when the business has a defined availability target and revenue to support it.
-6. **Keep the service's support promise aligned with actual staffing.** The current seeded Enterprise plan's 24/7 support statement needs business review.
+## References
 
-## Provider pricing references
-
-- [DigitalOcean Droplet pricing](https://www.digitalocean.com/pricing/droplets)
-- [DigitalOcean PostgreSQL pricing](https://docs.digitalocean.com/products/databases/postgresql/details/pricing/)
-- [DigitalOcean backup pricing](https://docs.digitalocean.com/products/backups/details/pricing/)
-- [DigitalOcean Spaces pricing](https://docs.digitalocean.com/products/spaces/details/pricing/)
-- [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/)
+- [AWS Regions](https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html)
+- [Neon regions](https://neon.com/docs/introduction/regions)
+- [Neon plans](https://neon.com/docs/introduction/plans)
+- [AWS Pricing Calculator](https://calculator.aws/)
+- [AWS EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/)
+- [AWS VPC pricing](https://aws.amazon.com/vpc/pricing/)
 - [AWS S3 pricing](https://aws.amazon.com/s3/pricing/)
+- [AWS Systems Manager pricing](https://aws.amazon.com/systems-manager/pricing/)
 
-All prices and provider terms require re-verification before purchase. This document proposes deployment work; it does not provision infrastructure or modify application configuration.
+All service availability, limits, and prices must be checked again before purchase. This document proposes deployment work; it does not provision infrastructure or change application configuration.

@@ -17,10 +17,24 @@ An enterprise-grade, multi-tenant cloud-hosted Point-of-Sale (POS) and inventory
 | --- | --- | --- |
 | **Markup & Styling** | HTML5, Bootstrap 5 | Standard responsive UI layout theme |
 | **Backend** | Python 3.13, Django 6.0 | Robust MTV architecture with typing and linting checks |
-| **Database** | PostgreSQL | Multi-tenant relational data models |
+| **Database** | PostgreSQL | Local development/tests use PostgreSQL; proposed pilot database is Neon Free, pending quota, backup, and latency validation |
 | **Frontend Interactivity** | Vanilla JS, Chart.js, DataTables | Real-time charts, dynamic pagination & search |
 | **Authentication** | Django Auth & `django-allauth` | Email-based login, RBAC, social logins |
 | **Background / Extras** | `django-axes`, `django-redis` | Security rate-limiting, session & cache caching |
+| **Proposed Hosting** | AWS | Single EC2 application host, S3, ECR, SES, and Systems Manager for a limited pilot |
+
+## ☁️ Proposed Deployment
+
+The initial deployment plan targets a controlled pilot of approximately five stores, with a monthly infrastructure ceiling of **GHS 500**. The proposed design uses one AWS EC2 host for Nginx, Django/Gunicorn, and Redis, with PostgreSQL on Neon Free. This is a cost-conscious pilot design, **not an implemented or high-availability production deployment**.
+
+London is the initial region candidate for both EC2 and Neon because Neon currently has no Africa region and keeping the application and database in one region avoids an unnecessary database network hop. The final region choice depends on measured end-to-end latency from representative Ghanaian customer networks. Neon Free's compute, storage, transfer, and recovery limits must also be validated before production financial data is used.
+
+Infrastructure-as-code and the future deployment workflow are planned for this repository; no CloudFormation stack or production deployment pipeline is currently provided. Read the planning documents before provisioning:
+
+- [Deployment strategy and security/CI plan](./DEPLOYMENT_STRATEGY.md)
+- [AWS and Neon pilot budget](./BUDGET_ANALYSIS.md)
+
+The root [docker-compose.yaml](./docker-compose.yaml) is for local development with PostgreSQL and Redis. [docker-compose.prod.yaml](./docker-compose.prod.yaml) uses an immutable application image, Neon, and S3-backed files; it intentionally publishes no public ports until a domain/TLS ingress decision is complete.
 
 ---
 
@@ -320,7 +334,7 @@ This feature will be available as an Enterprise-tier upgrade once released.
 
 ### 1. Environment Setup
 
-Create a local `.env` file from the example:
+Create a local `.env` file from the example. The example uses development-only database credentials:
 
 ```bash
 cp .env.example .env
@@ -328,31 +342,27 @@ cp .env.example .env
 
 ### 2. Install Dependencies
 
-Using your preferred Python dependency manager (e.g. `uv` or `pip`):
+Install the locked dependencies with `uv`:
 
 ```bash
-uv pip install -r requirements.txt
-# Or
-pip install -r requirements.txt
+uv sync --locked --group dev
 ```
 
-### 3. Run Migrations & Seed Users
+### 3. Start Local Services and Migrate
 
 ```bash
-python manage.py migrate
-python manage.py seed_users
+docker compose up --build -d
+docker compose exec backend python manage.py migrate
 ```
 
-### 4. Start the Server
+The local application is available at `http://127.0.0.1:9000`. Local Compose uses its own PostgreSQL and Redis containers; it does not connect to Neon or AWS.
+
+### 4. Running Tests
+
+With the local PostgreSQL and Redis services running, verify the suite and checks:
 
 ```bash
-python manage.py runserver
-```
-
-### 5. Running Tests
-
-Verify the complete operational status of the suite using pytest:
-
-```bash
-pytest
+uv run ruff check .
+uv run python manage.py check
+uv run pytest -q
 ```

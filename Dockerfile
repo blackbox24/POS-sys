@@ -1,6 +1,6 @@
 FROM python:3.13-slim-bookworm
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.9.4 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
@@ -24,6 +24,12 @@ RUN uv sync --locked --no-dev --no-install-project
 
 COPY . .
 
+RUN useradd --system --uid 10001 --create-home app \
+    && mkdir -p /app/logs /app/media /app/static \
+    && chown app:app /app/logs /app/media /app/static
+
+USER app
+
 EXPOSE 9000
 
-CMD ["/app/.venv/bin/gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:9000", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
+CMD ["/app/.venv/bin/gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:9000", "--workers", "1", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
