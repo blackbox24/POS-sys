@@ -29,7 +29,7 @@ The initial deployment plan targets a controlled pilot of approximately five sto
 
 London is the initial region candidate for both EC2 and Neon because Neon currently has no Africa region and keeping the application and database in one region avoids an unnecessary database network hop. The final region choice depends on measured end-to-end latency from representative Ghanaian customer networks. Neon Free's compute, storage, transfer, and recovery limits must also be validated before production financial data is used.
 
-Infrastructure-as-code and the future deployment workflow are planned for this repository; no CloudFormation stack or production deployment pipeline is currently provided. Read the planning documents before provisioning:
+The initial CloudFormation template for GitHub OIDC and ECR publishing is in [infra/cloudformation/github-ecr-publishing.yaml](./infra/cloudformation/github-ecr-publishing.yaml). It has not been deployed. The image-publishing workflow runs only on `main`; production deployment infrastructure and workflow remain future work. Read the planning documents before provisioning:
 
 - [Deployment strategy and security/CI plan](./DEPLOYMENT_STRATEGY.md)
 - [AWS and Neon pilot budget](./BUDGET_ANALYSIS.md)

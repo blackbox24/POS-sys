@@ -94,7 +94,7 @@ These are current repository observations; the deployment described here is not 
 - Production S3 storage now uses the EC2 role credential chain and private, signed URLs; `AWS_DEFAULT_ACL` is no longer public. Review authorized media download flows and test the five-minute signed-URL expiry with real workflows.
 - Production now defaults to HTTPS redirect and secure cookies. Current Nginx only listens on HTTP and no domain exists; do not publish the production Compose stack until a domain/TLS ingress is implemented and verified.
 - The application image now uses one Gunicorn worker and a non-root user; build and load-test the selected ARM64 target before using Graviton in production.
-- The CI workflow at [.github/workflows/test.yml](./.github/workflows/test.yml) now runs lint, Django checks, migration drift checks, tests, and an application-image build with locked dependencies and pinned actions. No AWS deploy workflow or CloudFormation template exists yet.
+- CI is split into a PR entry point at [.github/workflows/ci.yml](./.github/workflows/ci.yml) and reusable checks at [.github/workflows/verify.yml](./.github/workflows/verify.yml). A main-branch release workflow at [.github/workflows/publish-ecr.yml](./.github/workflows/publish-ecr.yml) reruns verification before publishing ARM64 images to ECR with GitHub OIDC. The CloudFormation template at [infra/cloudformation/github-ecr-publishing.yaml](./infra/cloudformation/github-ecr-publishing.yaml) creates the OIDC provider, a main-branch-only ECR publisher role, and the two private image repositories. These AWS resources are not deployed yet; there is still no EC2 deployment workflow or CloudFormation stack for the runtime infrastructure.
 - An unauthenticated `/health/` readiness route checks PostgreSQL and Redis and returns only a generic status. Validate it in staging and keep detailed failures in logs only.
 
 ## 6. AWS security baseline
@@ -134,15 +134,21 @@ These are current repository observations; the deployment described here is not 
 
 Keep infrastructure-as-code in this repository initially under `infra/cloudformation/`. This keeps code, app image, IAM roles, networking, and release changes reviewable together. A separate infrastructure repository would offer stronger ownership/permission boundaries and suit shared infrastructure, but adds repo, access, and release coordination. Split later if a separate platform/security team or compliance boundary requires it.
 
-Recommended workflow (not yet implemented):
+Current workflow and next stages:
 
-1. **Pull requests:** install locked dependencies (`uv.lock`), run Ruff, tests, Django system checks, migration drift checks, and dependency/security checks. Build the production image for the selected ARM64 target. Validate CloudFormation with `cfn-lint` and a policy check.
-2. **Permissions:** use minimal `GITHUB_TOKEN` permissions; pin third-party Actions to full commit SHAs; never expose deploy credentials to untrusted fork PRs.
-3. **Protected-main release:** GitHub OIDC assumes the scoped AWS deploy role. Build one immutable image from the commit, scan it, tag/publish by commit SHA to private ECR, and deploy that exact digest.
-4. **Deployment:** SSM pulls the image and deploys using a release script. Read runtime secrets from Parameter Store via the EC2 role. Keep the prior image and release metadata for rollback.
-5. **Database change:** take and verify an independent Neon export before migrations. Apply backward-compatible migrations; run `manage.py migrate`; deploy/health-check; then smoke-test login and a test transaction. Do not automatically reverse destructive migrations.
-6. **Failure:** stop release promotion if health/smoke tests fail; restore the prior image. If a migration is incompatible, follow a documented database recovery procedure rather than assuming app rollback undoes schema/data changes.
-7. **Post-deploy:** verify HTTPS, static and private media, Redis, Neon, SES, error rates, and backup age. Notify the responsible operator and retain audit logs.
+1. **Pull requests:** the CI workflow calls the reusable verification workflow for locked dependency installation, Ruff, Django checks, migration drift, tests, ARM64 image builds, and Compose validation.
+2. **Main-branch image publishing:** the ECR workflow reruns verification, assumes the CloudFormation-created OIDC role, and pushes immutable tags containing the commit SHA and workflow run/attempt for backend and Nginx images to private ECR repositories. The run suffix makes reruns safe with immutable tags. It does not deploy to EC2.
+3. **Permissions:** keep the GitHub ECR-publishing role distinct from the EC2 instance profile. The GitHub role can push only to the two named repositories; its trust is restricted to this repository's configured main branch. The workflow requests `id-token: write` only for the publishing job.
+4. **AWS bootstrap:** deploy the ECR/OIDC template once in the intended region after confirming no GitHub OIDC provider already exists in the account. From PowerShell, for the current London candidate:
+
+   ```powershell
+   aws cloudformation deploy --template-file infra/cloudformation/github-ecr-publishing.yaml --stack-name pos-sys-ecr-publishing --region eu-west-2 --capabilities CAPABILITY_IAM --parameter-overrides GitHubOwner=blackbox24 GitHubRepository=POS-sys GitHubBranch=main
+   ```
+
+   Copy `GitHubActionsEcrPublishRoleArn` from the stack outputs. Set GitHub Actions repository variables `AWS_REGION=eu-west-2` and `AWS_ECR_PUBLISH_ROLE_ARN=<role ARN>`. The repository names are `pos-sys-backend` and `pos-sys-nginx`. This stack creates IAM/ECR resources only; it does not deploy application containers or create EC2 runtime permissions.
+5. **Production deployment (future):** use a separate protected-environment role and workflow. SSM pulls an approved image and deploys using a release script. Read runtime secrets from Parameter Store via the EC2 role. Keep the prior image and release metadata for rollback.
+6. **Database change:** take and verify an independent Neon export before migrations. Apply backward-compatible migrations; run `manage.py migrate`; deploy/health-check; then smoke-test login and a test transaction. Do not automatically reverse destructive migrations.
+7. **Failure and post-deploy:** stop release promotion if health/smoke tests fail; restore the prior image. Verify HTTPS, static and private media, Redis, Neon, SES, error rates, and backup age. Notify the responsible operator and retain audit logs.
 
 Do not implement automatic production deployment until manual staging deploy, rollback, migration, and restore drills have succeeded.
 
@@ -168,7 +174,7 @@ Pilot objectives **after successful drills**, not provider guarantees:
 1. **Latency proof:** compare Ghana-to-London and Ghana-to-Cape Town client paths; compare app-to-Neon timings; record median/p95 and choose regions before creating the permanent Neon project.
 2. **Budget proof:** run the AWS Pricing Calculator for the chosen region/instance, include public IPv4, EBS, S3, ECR, CloudWatch, SES, taxes, and FX. Confirm the expected recurring bill has contingency under GHS 500.
 3. **App configuration:** implement Neon TLS/pooling/roles, IAM-based AWS storage/email, private media, correct HTTPS proxy/security settings, and production health/readiness endpoints. Run `python manage.py check --deploy`.
-4. **Infrastructure:** create reviewed CloudFormation for EC2, Security Group, IAM roles, ECR, private S3, log retention, Parameter Store references, and alerts. Do not commit credentials or secret values.
+4. **Infrastructure:** deploy the reviewed GitHub OIDC/ECR CloudFormation template, then add a separate reviewed runtime template for EC2, Security Group, instance-profile IAM, private S3, log retention, Parameter Store references, and alerts. Do not commit credentials or secret values.
 5. **Container:** pin base images/dependencies; build and test ARM64; configure non-root execution and one Gunicorn worker; verify memory under reports, PDFs, imports, and representative concurrent checkout.
 6. **Staging:** manually deploy an isolated environment; verify HTTPS/certificate renewal, login, password reset, a test sale, finance upload/download permissions, email delivery, database connectivity, and Redis behavior.
 7. **Recovery:** complete a real Neon export to S3, restore it, and record RPO/RTO evidence. Confirm export transfer stays within Free allowance.

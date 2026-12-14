@@ -26,6 +26,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "cfn-lint==1.63.0",
     "django-stubs>=6.0.7",
     "django-stubs-ext>=6.0.7",
     "mypy>=2.3.0",
