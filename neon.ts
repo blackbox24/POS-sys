@@ -9,9 +9,8 @@ export default defineConfig({
       // Default branch: no overrides, uses project defaults
       return {};
     }
-    if (!branch.exists) {
-      // New non-default branches: auto-expire
-      // Run `neon checkout <name>` to create a new branch with these settings
+    if (!branch.exists && branch.name !== "staging") {
+      // Short-lived branches auto-expire; keep the shared staging branch.
       return { ttl: "7d" };
     }
     // Existing branch: no changes

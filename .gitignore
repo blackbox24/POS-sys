@@ -8,6 +8,7 @@
 __pycache__
 statics/
 static/
+staticfiles/
 !apps/core/static/
 .ruff_cache/
 .pytest_cache/

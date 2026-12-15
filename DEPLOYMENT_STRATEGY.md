@@ -3,7 +3,7 @@
 **Reviewed:** 14 December 2026
 **Monthly infrastructure ceiling:** GHS 500
 **Initial target:** controlled pilot of approximately five customer stores
-**Status:** ECR and image publishing are deployed; the EC2/SSM foundation is under review and not deployed. Public access and production launch remain blocked.
+**Status:** ECR and image publishing are deployed. Render staging configuration is being prepared but is not deployed; the EC2/SSM foundation is also not deployed. Public production access remains blocked.
 **Budget:** [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md)
 
 ## 1. Decision summary
@@ -136,6 +136,14 @@ These are current repository and AWS deployment observations:
 Keep infrastructure-as-code in this repository initially under `infra/cloudformation/`. This keeps code, app image, IAM roles, networking, and release changes reviewable together. A separate infrastructure repository would offer stronger ownership/permission boundaries and suit shared infrastructure, but adds repo, access, and release coordination. Split later if a separate platform/security team or compliance boundary requires it.
 
 Current workflow and next stages:
+
+### Free Render staging
+
+- The staging Blueprint in [`render.yaml`](./render.yaml) defines one Docker web service and a private, free Redis-compatible Key Value service in Frankfurt. It omits Nginx because Render provides public routing and TLS.
+- The service tracks `main`, while AWS production deployments remain manual. Staging uses [`config.settings.staging`](./config/settings/staging.py), a separate Neon branch, and separate runtime and migration connection strings. Never enter production credentials or real customer data in Render.
+- Render's free web service sleeps after 15 minutes of inactivity and shares 750 instance hours per month across the workspace. Free Key Value has 25 MB and no persistence; local media uploads are ephemeral. This setup is for synthetic-data testing, not production.
+- The start script runs migrations against the staging branch on each start, collects static files, then starts Gunicorn. Migrations are never pointed at the production branch by this configuration.
+- A new Neon branch named `staging` has no TTL in [`neon.ts`](./neon.ts); other newly created non-default branches keep the seven-day expiry. The branch is not created by this repository configuration alone.
 
 1. **Pull requests:** the CI workflow calls the reusable verification workflow for locked dependency installation, Ruff, Django checks, migration drift, tests, ARM64 image builds, and Compose validation.
 2. **One-time bootstrap:** the deployed bootstrap creates the GitHub OIDC provider, an ECR publisher, a protected-environment CloudFormation deployer, and a CloudFormation service execution role for ECR. The current runtime change adds a runtime CloudFormation execution role and a production-environment SSM deploy role. A role created by a template cannot authorize that template's own creation. After the change is reviewed and merged, update the bootstrap using an already-authorized AWS identity (prefer an approved administrative/infra role, not root access keys).

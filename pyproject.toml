@@ -22,6 +22,7 @@ dependencies = [
     "python-decouple>=3.8",
     "redis>=8.1.0",
     "weasyprint>=69.0",
+    "whitenoise>=6.12.0",
 ]
 
 [dependency-groups]

@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: pos-sys-staging
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerCommand: bash scripts/start-render-staging.sh
+    healthCheckPath: /health/
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.staging
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: pos-sys-staging-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: pos-sys-staging-redis
+    region: frankfurt
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+    persistenceMode: "off"
