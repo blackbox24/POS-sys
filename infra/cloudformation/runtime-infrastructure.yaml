@@ -1,0 +1,331 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Single-host POS-SYS pilot runtime with SSM-only administration and no inbound internet access.
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t4g.small
+    AllowedValues:
+      - t4g.small
+      - t4g.medium
+    Description: ARM64 Graviton instance size. t4g.small is the budget candidate; load-test before production.
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+    Description: Latest Amazon Linux 2023 ARM64 AMI from the public AWS SSM parameter.
+Resources:
+  RuntimeVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - Key: Name
+          Value: pos-sys-runtime
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimeInternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: pos-sys-runtime
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimeInternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      InternetGatewayId: !Ref RuntimeInternetGateway
+      VpcId: !Ref RuntimeVpc
+
+  RuntimePublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref RuntimeVpc
+      CidrBlock: 10.42.1.0/24
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: pos-sys-runtime-public
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimePublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref RuntimeVpc
+      Tags:
+        - Key: Name
+          Value: pos-sys-runtime-public
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimePublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: RuntimeInternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref RuntimePublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref RuntimeInternetGateway
+
+  RuntimePublicRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref RuntimePublicRouteTable
+      SubnetId: !Ref RuntimePublicSubnet
+
+  RuntimeSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: POS-SYS pilot host; no inbound rules; default outbound egress is retained for SSM and application services.
+      VpcId: !Ref RuntimeVpc
+      Tags:
+        - Key: Name
+          Value: pos-sys-runtime
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimeBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "pos-sys-${AWS::AccountId}-${AWS::Region}-runtime"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireDeploymentBundles
+            Status: Enabled
+            Prefix: deployments/
+            ExpirationInDays: 7
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+          - Id: ExpireNoncurrentObjects
+            Status: Enabled
+            Prefix: ""
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimeBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref RuntimeBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt RuntimeBucket.Arn
+              - !Sub "${RuntimeBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  ContainerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /pos-sys/prod/containers
+      RetentionInDays: 30
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimeInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: pos-sys-runtime-ec2-role
+      Description: POS-SYS EC2 instance identity for SSM, ECR pulls, private S3, parameters, and container logs.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: ReadPosSysRuntimeResources
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: GetEcrAuthorizationToken
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: PullOnlyPosSysImages
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-backend"
+                  - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-nginx"
+              - Sid: ReadApplicationEnvironment
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pos-sys/prod/app-env"
+              - Sid: DecryptApplicationEnvironmentThroughSsm
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub "ssm.${AWS::Region}.${AWS::URLSuffix}"
+                    kms:EncryptionContext:PARAMETER_ARN: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pos-sys/prod/app-env"
+              - Sid: LocateRuntimeBucket
+                Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                Resource: !GetAtt RuntimeBucket.Arn
+              - Sid: ListApplicationAndBackupPrefixes
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource: !GetAtt RuntimeBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - media
+                      - media/*
+                      - static
+                      - static/*
+              - Sid: ManageApplicationObjects
+                Effect: Allow
+                Action:
+                  - s3:DeleteObject
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource:
+                  - !Sub "${RuntimeBucket.Arn}/media/*"
+                  - !Sub "${RuntimeBucket.Arn}/static/*"
+              - Sid: WriteDatabaseBackupObjects
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${RuntimeBucket.Arn}/db-backups/*"
+              - Sid: ReadDeploymentBundles
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource: !Sub "${RuntimeBucket.Arn}/deployments/*"
+              - Sid: WriteContainerLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/pos-sys/prod/containers:*"
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  RuntimeInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: pos-sys-runtime-ec2-profile
+      Roles:
+        - !Ref RuntimeInstanceRole
+
+  RuntimeInstance:
+    Type: AWS::EC2::Instance
+    DependsOn:
+      - RuntimePublicRouteAssociation
+      - ContainerLogGroup
+      - RuntimeBucketPolicy
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref RuntimeInstanceProfile
+      EbsOptimized: true
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+        HttpPutResponseHopLimit: 2
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeviceIndex: "0"
+          GroupSet:
+            - !Ref RuntimeSecurityGroup
+          SubnetId: !Ref RuntimePublicSubnet
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            DeleteOnTermination: true
+            Encrypted: true
+            VolumeSize: 20
+            VolumeType: gp3
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          dnf install -y docker awscli curl
+          systemctl enable --now docker
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl --fail --silent --show-error --location \
+            https://github.com/docker/compose/releases/download/v2.39.2/docker-compose-linux-aarch64 \
+            --output /usr/local/lib/docker/cli-plugins/docker-compose
+          echo "54488fffb60782f3c8787a48b95ed15f49f5a3a85f4105304bd46db5edd9db61  /usr/local/lib/docker/cli-plugins/docker-compose" | sha256sum --check
+          chmod 0755 /usr/local/lib/docker/cli-plugins/docker-compose
+          systemctl enable --now amazon-ssm-agent
+      Tags:
+        - Key: Name
+          Value: pos-sys-runtime
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  InstanceId:
+    Description: EC2 instance ID for operational reference; administer via Systems Manager, not SSH.
+    Value: !Ref RuntimeInstance
+  InstancePublicDns:
+    Description: Ephemeral EC2 DNS name for reference only; inbound access is blocked and this is not a customer URL.
+    Value: !GetAtt RuntimeInstance.PublicDnsName
+  RuntimeBucketName:
+    Description: Private S3 bucket for application media, static files, deployment bundles, and backups.
+    Value: !Ref RuntimeBucket
+  RuntimeBucketRegion:
+    Description: Region for the application S3 bucket.
+    Value: !Ref AWS::Region
+  ContainerLogGroupName:
+    Description: CloudWatch log group receiving Docker container logs.
+    Value: !Ref ContainerLogGroup
+  RuntimeEnvironmentParameterName:
+    Description: SecureString SSM Parameter containing the production application environment.
+    Value: /pos-sys/prod/app-env

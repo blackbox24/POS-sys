@@ -32,6 +32,11 @@ Parameters:
     Default: infrastructure
     Description: Protected GitHub Environment allowed to deploy the ECR CloudFormation stack.
     AllowedPattern: "^[A-Za-z0-9_-]+$"
+  GitHubProductionEnvironment:
+    Type: String
+    Default: production
+    Description: Protected GitHub Environment allowed to deploy the application to EC2.
+    AllowedPattern: "^[A-Za-z0-9_-]+$"
 
 Resources:
   GitHubActionsOidcProvider:
@@ -79,6 +84,289 @@ Resources:
                 Resource:
                   - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-backend"
                   - !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-nginx"
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  CloudFormationRuntimeExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: CloudFormation service role for the POS-SYS EC2 runtime stack.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/pos-sys-runtime/*"
+      Policies:
+        - PolicyName: ManagePosSysRuntimeResources
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeRuntimeNetworkAndInstance
+                Effect: Allow
+                Action: ec2:Describe*
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+              - Sid: CreateTaggedRuntimeVpc
+                Effect: Allow
+                Action: ec2:CreateVpc
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:RequestTag/Application: POS-SYS
+                    aws:RequestTag/ManagedBy: CloudFormation
+                    aws:RequestTag/Name: pos-sys-runtime
+              - Sid: CreateTaggedRuntimeInternetGateway
+                Effect: Allow
+                Action: ec2:CreateInternetGateway
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:internet-gateway/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:RequestTag/Application: POS-SYS
+                    aws:RequestTag/ManagedBy: CloudFormation
+                    aws:RequestTag/Name: pos-sys-runtime
+              - Sid: CreateTaggedRuntimeRouteTable
+                Effect: Allow
+                Action: ec2:CreateRouteTable
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:RequestTag/Application: POS-SYS
+                    aws:RequestTag/ManagedBy: CloudFormation
+                    aws:RequestTag/Name: pos-sys-runtime-public
+              - Sid: CreateRuntimeRouteTableInStackVpc
+                Effect: Allow
+                Action: ec2:CreateRouteTable
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:ResourceTag/aws:cloudformation:stack-name: pos-sys-runtime
+              - Sid: CreateTaggedRuntimeSubnet
+                Effect: Allow
+                Action: ec2:CreateSubnet
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:RequestTag/Application: POS-SYS
+                    aws:RequestTag/ManagedBy: CloudFormation
+                    aws:RequestTag/Name: pos-sys-runtime-public
+              - Sid: CreateRuntimeSubnetInStackVpc
+                Effect: Allow
+                Action: ec2:CreateSubnet
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:ResourceTag/aws:cloudformation:stack-name: pos-sys-runtime
+              - Sid: CreateTaggedRuntimeSecurityGroup
+                Effect: Allow
+                Action: ec2:CreateSecurityGroup
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:RequestTag/Application: POS-SYS
+                    aws:RequestTag/ManagedBy: CloudFormation
+                    aws:RequestTag/Name: pos-sys-runtime
+              - Sid: CreateRuntimeSecurityGroupInStackVpc
+                Effect: Allow
+                Action: ec2:CreateSecurityGroup
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:ResourceTag/aws:cloudformation:stack-name: pos-sys-runtime
+              - Sid: LaunchTaggedRuntimeInstance
+                Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:RequestTag/Application: POS-SYS
+                    aws:RequestTag/ManagedBy: CloudFormation
+                    aws:RequestTag/Name: pos-sys-runtime
+                    ec2:InstanceType:
+                      - t4g.small
+                      - t4g.medium
+                    ec2:MetadataHttpEndpoint: enabled
+                    ec2:MetadataHttpPutResponseHopLimit: "2"
+                    ec2:MetadataHttpTokens: required
+              - Sid: UseAmazonLinuxRuntimeImage
+                Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}::image/ami-*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    ec2:Owner: amazon
+              - Sid: UseRuntimeSubnetAndSecurityGroup
+                Effect: Allow
+                Action: ec2:RunInstances
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:ResourceTag/aws:cloudformation:stack-name: pos-sys-runtime
+              - Sid: CreateRuntimeNetworkInterfaceInStackSubnet
+                Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:network-interface/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    ec2:AssociatePublicIpAddress: "true"
+              - Sid: CreateEncryptedRuntimeRootVolume
+                Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    ec2:Encrypted: "true"
+                    ec2:VolumeType: gp3
+                  NumericEquals:
+                    ec2:VolumeSize: 20
+              - Sid: TagRuntimeResourcesAtCreation
+                Effect: Allow
+                Action: ec2:CreateTags
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:internet-gateway/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:RequestTag/Application: POS-SYS
+                    aws:RequestTag/ManagedBy: CloudFormation
+              - Sid: MutateRuntimeStackResources
+                Effect: Allow
+                Action:
+                  - ec2:AssociateRouteTable
+                  - ec2:AttachInternetGateway
+                  - ec2:CreateRoute
+                  - ec2:DeleteInternetGateway
+                  - ec2:DeleteRoute
+                  - ec2:DeleteRouteTable
+                  - ec2:DeleteSecurityGroup
+                  - ec2:DeleteSubnet
+                  - ec2:DeleteVpc
+                  - ec2:DeleteTags
+                  - ec2:DetachInternetGateway
+                  - ec2:DisassociateRouteTable
+                  - ec2:ModifySubnetAttribute
+                  - ec2:ModifyVpcAttribute
+                  - ec2:TerminateInstances
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:internet-gateway/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*"
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+                    aws:ResourceTag/aws:cloudformation:stack-name: pos-sys-runtime
+              - Sid: ManageRuntimeInstanceRole
+                Effect: Allow
+                Action:
+                  - iam:AttachRolePolicy
+                  - iam:CreateInstanceProfile
+                  - iam:CreateRole
+                  - iam:DeleteInstanceProfile
+                  - iam:DeleteRole
+                  - iam:DeleteRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:GetInstanceProfile
+                  - iam:GetRole
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:ListRolePolicies
+                  - iam:PutRolePolicy
+                  - iam:RemoveRoleFromInstanceProfile
+                  - iam:AddRoleToInstanceProfile
+                  - iam:TagRole
+                  - iam:UntagRole
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/pos-sys-runtime-ec2-role"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:instance-profile/pos-sys-runtime-ec2-profile"
+              - Sid: PassOnlyTheRuntimeInstanceRole
+                Effect: Allow
+                Action:
+                  - iam:PassRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/pos-sys-runtime-ec2-role"
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ec2.amazonaws.com
+              - Sid: ManageRuntimeBucket
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:DeleteBucket
+                  - s3:DeleteBucketPolicy
+                  - s3:GetEncryptionConfiguration
+                  - s3:GetLifecycleConfiguration
+                  - s3:GetBucketLocation
+                  - s3:GetBucketPolicy
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:GetBucketTagging
+                  - s3:GetBucketVersioning
+                  - s3:PutEncryptionConfiguration
+                  - s3:PutLifecycleConfiguration
+                  - s3:PutBucketPolicy
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:PutBucketTagging
+                  - s3:PutBucketVersioning
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::pos-sys-${AWS::AccountId}-${AWS::Region}-runtime"
+              - Sid: ManageRuntimeContainerLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:DeleteLogGroup
+                  - logs:ListTagsForResource
+                  - logs:PutRetentionPolicy
+                  - logs:TagResource
+                  - logs:UntagResource
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/pos-sys/prod/containers"
+              - Sid: DescribeRuntimeLogGroups
+                Effect: Allow
+                Action:
+                  - logs:DescribeLogGroups
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+              - Sid: ReadPublicAmazonLinuxAmiParameter
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::parameter/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
       Tags:
         - Key: Application
           Value: POS-SYS
@@ -160,14 +448,94 @@ Resources:
                   - cloudformation:GetTemplateSummary
                   - cloudformation:ListChangeSets
                 Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/pos-sys-ecr-repositories/*"
-              - Sid: PassOnlyTheEcrExecutionRole
+              - Sid: ManageOnlyPosSysRuntimeStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStacks
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:ListChangeSets
+                Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/pos-sys-runtime/*"
+              - Sid: PassOnlyCloudFormationExecutionRoles
                 Effect: Allow
                 Action:
                   - iam:PassRole
-                Resource: !GetAtt CloudFormationEcrExecutionRole.Arn
+                Resource:
+                  - !GetAtt CloudFormationEcrExecutionRole.Arn
+                  - !GetAtt CloudFormationRuntimeExecutionRole.Arn
                 Condition:
                   StringEquals:
                     iam:PassedToService: cloudformation.amazonaws.com
+      Tags:
+        - Key: Application
+          Value: POS-SYS
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  GitHubActionsRuntimeDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Allows the protected production GitHub Environment to deploy POS-SYS through Systems Manager.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubActionsOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepository}@${GitHubRepositoryId}:environment:${GitHubProductionEnvironment}"
+      Policies:
+        - PolicyName: DeployPosSysThroughSsm
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: GetEcrAuthorizationTokenForApprovedMigrations
+                Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: PullBackendImageForApprovedMigrations
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/pos-sys-backend"
+              - Sid: UploadDeploymentBundle
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::pos-sys-${AWS::AccountId}-${AWS::Region}-runtime/deployments/*"
+              - Sid: SendOnlyRunShellScriptToPosSysInstances
+                Effect: Allow
+                Action:
+                  - ssm:SendCommand
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript"
+              - Sid: SendCommandsOnlyToTaggedPosSysInstances
+                Effect: Allow
+                Action:
+                  - ssm:SendCommand
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/Application: POS-SYS
+                    ssm:resourceTag/Name: pos-sys-runtime
+              - Sid: ReadCommandStatus
+                Effect: Allow
+                Action:
+                  - ssm:GetCommandInvocation
+                  - ssm:ListCommandInvocations
+                Resource: "*"
       Tags:
         - Key: Application
           Value: POS-SYS
@@ -184,3 +552,9 @@ Outputs:
   CloudFormationEcrExecutionRoleArn:
     Description: Set as the AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN GitHub Actions repository variable.
     Value: !GetAtt CloudFormationEcrExecutionRole.Arn
+  CloudFormationRuntimeExecutionRoleArn:
+    Description: Set as the AWS_RUNTIME_CLOUDFORMATION_EXECUTION_ROLE_ARN GitHub Actions repository variable.
+    Value: !GetAtt CloudFormationRuntimeExecutionRole.Arn
+  GitHubActionsRuntimeDeployRoleArn:
+    Description: Set as the AWS_RUNTIME_DEPLOY_ROLE_ARN GitHub Actions repository variable.
+    Value: !GetAtt GitHubActionsRuntimeDeployRole.Arn

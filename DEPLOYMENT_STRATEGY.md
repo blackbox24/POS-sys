@@ -3,7 +3,7 @@
 **Reviewed:** 14 December 2026
 **Monthly infrastructure ceiling:** GHS 500
 **Initial target:** controlled pilot of approximately five customer stores
-**Status:** proposed architecture; not provisioned or production-ready
+**Status:** ECR and image publishing are deployed; the EC2/SSM foundation is under review and not deployed. Public access and production launch remain blocked.
 **Budget:** [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md)
 
 ## 1. Decision summary
@@ -87,14 +87,14 @@ Current Neon Free documentation (checked 14 December 2026) lists 100 CU-hours/mo
 
 ## 5. Repository findings and launch blockers
 
-These are current repository observations; the deployment described here is not yet implemented:
+These are current repository and AWS deployment observations:
 
 - [docker-compose.yaml](./docker-compose.yaml) is the local stack with its own PostgreSQL and Redis. [docker-compose.prod.yaml](./docker-compose.prod.yaml) intentionally omits PostgreSQL and static/media volumes; it expects an immutable application image, Neon, S3, and runtime configuration.
 - Database configuration has been moved out of `base.py`: development parses a local `DATABASE_URL`; production requires a Neon `DATABASE_URL`, TLS, and disables server-side cursors for the pooled runtime connection. Confirm the direct migration URI and least-privilege roles before launch.
 - Production S3 storage now uses the EC2 role credential chain and private, signed URLs; `AWS_DEFAULT_ACL` is no longer public. Review authorized media download flows and test the five-minute signed-URL expiry with real workflows.
 - Production now defaults to HTTPS redirect and secure cookies. Current Nginx only listens on HTTP and no domain exists; do not publish the production Compose stack until a domain/TLS ingress is implemented and verified.
 - The application image now uses one Gunicorn worker and a non-root user; build and load-test the selected ARM64 target before using Graviton in production.
-- CI is split into a PR entry point at [.github/workflows/ci.yml](./.github/workflows/ci.yml) and reusable checks at [.github/workflows/verify.yml](./.github/workflows/verify.yml). The one-time [OIDC bootstrap template](./infra/cloudformation/github-oidc-bootstrap.yaml) creates separate ECR-publishing and protected-environment CloudFormation-deploy roles, plus a scoped CloudFormation ECR execution role. The bootstrap is deployed; its role trust must use the repository's immutable GitHub subject IDs. The [ECR template](./infra/cloudformation/ecr-repositories.yaml) creates the private repositories. Protected manual workflows at [.github/workflows/deploy-infra.yml](./.github/workflows/deploy-infra.yml) and [.github/workflows/publish-ecr.yml](./.github/workflows/publish-ecr.yml) validate before applying the ECR stack or publishing ARM64 images. ECR provisioning is still pending; there is no EC2 deployment workflow or CloudFormation stack for the runtime infrastructure.
+- CI is split into a PR entry point at [.github/workflows/ci.yml](./.github/workflows/ci.yml) and reusable checks at [.github/workflows/verify.yml](./.github/workflows/verify.yml). The OIDC bootstrap and ECR repository stack are deployed, and backend/Nginx ARM64 images have been published. The current runtime work adds [runtime-infrastructure.yaml](./infra/cloudformation/runtime-infrastructure.yaml), a protected manual infrastructure workflow, and an SSM application rollout workflow. These changes still require review and merge; no EC2 runtime resources have been deployed. Updating the bootstrap with an authorized AWS identity is a prerequisite for creating the new runtime roles.
 - An unauthenticated `/health/` readiness route checks PostgreSQL and Redis and returns only a generic status. Validate it in staging and keep detailed failures in logs only.
 
 ## 6. AWS security baseline
@@ -110,7 +110,7 @@ These are current repository observations; the deployment described here is not 
 ### Network and host
 
 - Place the single EC2 host in a public subnet to avoid a fixed NAT Gateway cost. Use an auto-assigned ephemeral public IPv4 only when public HTTPS ingress is ready; this is not an Elastic IP/static IP and incurs a public IPv4 charge.
-- Security Group inbound: TCP 80/443 only. Do not allow public inbound 22, 5432, 6379, or Django's port 9000. Nginx is the only internet-facing container.
+- Current runtime foundation: Security Group inbound is intentionally empty, and Nginx binds to host loopback only. Do not allow public inbound 22, 5432, 6379, or Django's port 9000. Add an HTTPS ingress only after a domain and TLS approach are selected and tested.
 - Administer through Systems Manager Session Manager/Run Command with an instance profile; do not open SSH to `0.0.0.0/0`. Confirm required SSM endpoints/routes and least-privilege IAM before depending on it.
 - Require IMDSv2, encrypt EBS, patch the host and base image, configure Docker log rotation, and restrict outbound traffic where operationally practical.
 - No NAT Gateway or ALB in the initial deployment. This is a cost control, not a claim that the design has multi-AZ availability.
@@ -118,7 +118,8 @@ These are current repository observations; the deployment described here is not 
 ### Identity, secrets, and data
 
 - GitHub Actions assumes a dedicated AWS role using OIDC; scope trust to this repository, protected branch/environment, and required audience. Avoid long-lived AWS keys.
-- EC2 uses a separate instance profile with least-privilege ECR pull, SSM, named Parameter Store read, and specific S3/SES actions. Do not grant broad administrator access.
+- EC2 uses a separate instance profile with ECR pull, SSM, named Parameter Store read, and prefix-scoped S3 actions. Do not grant broad administrator access.
+- The runtime template intentionally has no SES send permission until a verified sender identity is selected; add a sender-scoped permission before enabling production email. The EC2 role can read only `/pos-sys/prod/app-env`; approved migrations run on the protected GitHub runner using the `MIGRATION_DATABASE_URL` Environment secret, not an EC2-readable parameter. Runtime EC2 read actions remain region-scoped; network creation requires POS-SYS tags, and mutations/deletions require the `pos-sys-runtime` CloudFormation stack tag. `RunInstances` is scoped to the instance, Amazon-owned AMI, stack-tagged subnet/security group, network interface, and encrypted 20 GB gp3 volume; validate this policy with an AWS change set before provisioning.
 - Store Django `SECRET_KEY`, Neon credentials, and email/domain configuration in Parameter Store `SecureString` or another approved secret store. Generate a root-readable `/run/pos-sys/.env.prod` at deployment time, restrict its permissions, and redact values from logs. Do not persist it in the repository or a world-readable home directory.
 - Use a private S3 bucket with Block Public Access, encryption, versioning/retention appropriate to the data, and separate `media/` and `db-backups/` prefixes. Never make finance uploads public.
 - Use Neon TLS with certificate verification and separate application and migration roles. Store the pooled runtime URI and direct migration URI separately.
@@ -137,7 +138,7 @@ Keep infrastructure-as-code in this repository initially under `infra/cloudforma
 Current workflow and next stages:
 
 1. **Pull requests:** the CI workflow calls the reusable verification workflow for locked dependency installation, Ruff, Django checks, migration drift, tests, ARM64 image builds, and Compose validation.
-2. **One-time bootstrap:** the bootstrap template creates the GitHub OIDC provider and three separate roles: an ECR publisher, a protected-environment CloudFormation deployer, and a CloudFormation service execution role limited to the named ECR repositories. A role created by a template cannot authorize that template's own creation. Deploy or update this bootstrap using an already-authorized AWS identity (prefer an approved administrative/infra role, not root access keys).
+2. **One-time bootstrap:** the deployed bootstrap creates the GitHub OIDC provider, an ECR publisher, a protected-environment CloudFormation deployer, and a CloudFormation service execution role for ECR. The current runtime change adds a runtime CloudFormation execution role and a production-environment SSM deploy role. A role created by a template cannot authorize that template's own creation. After the change is reviewed and merged, update the bootstrap using an already-authorized AWS identity (prefer an approved administrative/infra role, not root access keys).
 
    From PowerShell, for the current London candidate:
 
@@ -145,15 +146,16 @@ Current workflow and next stages:
    aws cloudformation deploy --template-file infra/cloudformation/github-oidc-bootstrap.yaml --stack-name pos-sys-github-oidc-bootstrap --region eu-west-2 --capabilities CAPABILITY_IAM --parameter-overrides GitHubOwner=blackbox24 GitHubOwnerId=79177876 GitHubRepository=POS-sys GitHubRepositoryId=1324740289 GitHubBranch=main GitHubEnvironment=infrastructure
    ```
 
-   The deploy identity needs permission to create the initial OIDC provider and IAM roles. This repository uses immutable OIDC subjects, so the owner and repository IDs must match the GitHub repository. The stack outputs are the three role ARNs. The earlier failed `pos-sys-ecr-publishing` stack is not reused; wait until its rollback reaches a terminal status, then remove it with the authorized identity if you want to clean up the failed attempt.
-3. **GitHub setup:** create a GitHub Environment named `infrastructure`, restrict deployments to `main`, and require an approver. Set repository variables from the bootstrap outputs: `AWS_REGION`, `AWS_ECR_PUBLISH_ROLE_ARN`, `AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN`, and `AWS_CLOUDFORMATION_EXECUTION_ROLE_ARN`. The deploy role's OIDC subject is the `infrastructure` environment; the publishing role trusts only the repository's `main` branch.
-4. **Deploy ECR from GitHub Actions:** manually run **Deploy ECR infrastructure** from `main`. It reruns verification, assumes the OIDC deploy role, and passes the scoped execution role to CloudFormation. That execution role—not the local user—creates the two repositories. Stack events are printed if deployment fails.
-5. **Publish images:** manually run **Publish images to ECR** from `main` after the ECR stack succeeds. It reruns verification and pushes immutable backend/Nginx ARM64 tags containing the commit SHA and workflow run/attempt. The separate publisher role can push only to those repositories. Publishing is manual during bootstrap to avoid a failed automatic push before ECR exists.
-6. **Production deployment (future):** create a separate protected runtime deployment role/workflow. SSM pulls an approved image and deploys using a release script. Read runtime secrets from Parameter Store via the EC2 role. Keep the prior image and release metadata for rollback.
-7. **Database change:** take and verify an independent Neon export before migrations. Apply backward-compatible migrations; run `manage.py migrate`; deploy/health-check; then smoke-test login and a test transaction. Do not automatically reverse destructive migrations.
-8. **Failure and post-deploy:** stop release promotion if health/smoke tests fail; restore the prior image. Verify HTTPS, static and private media, Redis, Neon, SES, error rates, and backup age. Notify the responsible operator and retain audit logs.
+   The deploy identity needs permission to create the initial OIDC provider and IAM roles. This repository uses immutable OIDC subjects, so the owner and repository IDs must match the GitHub repository. The stack outputs include the role ARNs; use the new runtime outputs for the runtime workflows after updating the stack.
+3. **GitHub setup:** keep the `infrastructure` Environment restricted to `main` and require an approver. For the app rollout, create a `production` Environment, restrict it to `main`, and require an approver. Set the infrastructure and runtime repository variables from the bootstrap outputs; runtime workflows require `AWS_REGION`, `AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN`, `AWS_RUNTIME_CLOUDFORMATION_EXECUTION_ROLE_ARN`, `AWS_RUNTIME_DEPLOY_ROLE_ARN`, and `AWS_RUNTIME_BUCKET_NAME`. The runtime deployment role trusts only the immutable repository subject for `production`.
+4. **ECR and images (complete):** the ECR stack is deployed and both ARM64 images have been published with immutable tags. Keep using the protected manual workflows for future repository changes and image publication.
+5. **Deploy runtime foundation:** after reviewing the runtime template and IAM policies, manually run **Deploy runtime infrastructure** from `main`. It creates one ARM64 EC2 host, a private S3 bucket, CloudWatch logs, and SSM access. There are no inbound Security Group rules; the app is not publicly reachable. This stack has not yet been deployed.
+6. **Prepare production configuration:** create the SecureString parameter `/pos-sys/prod/app-env` with the production values shown in [.env.prod.example](./.env.prod.example), using real database and email settings. If migrations are approved, set `MIGRATION_DATABASE_URL` as a secret in the protected `production` GitHub Environment; do not store it in SSM or the repository.
+7. **Deploy the application through SSM:** set the production Environment variables, select the immutable image tag, and manually run **Deploy application to EC2** from `main`. Migrations default to off; when enabled, the workflow runs them from the protected GitHub runner before sending the SSM rollout. The host checks backend and Nginx health and restores the previous image on an application health failure. This pilot retains SSM; it does not add CodeDeploy.
+8. **Database change:** before enabling migrations, take and verify an independent Neon export, review backward compatibility, and use the direct migration URL. Do not automatically reverse destructive migrations.
+9. **Failure and post-deploy:** stop release promotion if health/smoke tests fail. Verify HTTPS, static and private media, Redis, Neon, SES, error rates, and backup age before any public launch. Notify the responsible operator and retain audit logs.
 
-Do not implement automatic production deployment until manual staging deploy, rollback, migration, and restore drills have succeeded.
+Do not enable public access or treat this as production-ready until manual deployment, rollback, migration, backup/restore, HTTPS, and cost drills have succeeded.
 
 ## 8. Backup and recovery
 
@@ -177,11 +179,11 @@ Pilot objectives **after successful drills**, not provider guarantees:
 1. **Latency proof:** compare Ghana-to-London and Ghana-to-Cape Town client paths; compare app-to-Neon timings; record median/p95 and choose regions before creating the permanent Neon project.
 2. **Budget proof:** run the AWS Pricing Calculator for the chosen region/instance, include public IPv4, EBS, S3, ECR, CloudWatch, SES, taxes, and FX. Confirm the expected recurring bill has contingency under GHS 500.
 3. **App configuration:** implement Neon TLS/pooling/roles, IAM-based AWS storage/email, private media, correct HTTPS proxy/security settings, and production health/readiness endpoints. Run `python manage.py check --deploy`.
-4. **Infrastructure:** use an authorized identity once to deploy the reviewed GitHub OIDC bootstrap template; then validate and deploy the ECR repository stack through the protected GitHub Environment. Add a separate reviewed runtime template for EC2, Security Group, instance-profile IAM, private S3, log retention, Parameter Store references, and alerts. Do not commit credentials or secret values.
+4. **Infrastructure:** the OIDC bootstrap and ECR stack are deployed. After reviewing the current runtime template, update the bootstrap with an authorized identity and deploy the EC2/SSM stack through its protected workflow. Do not commit credentials or secret values.
 5. **Container:** pin base images/dependencies; build and test ARM64; configure non-root execution and one Gunicorn worker; verify memory under reports, PDFs, imports, and representative concurrent checkout.
 6. **Staging:** manually deploy an isolated environment; verify HTTPS/certificate renewal, login, password reset, a test sale, finance upload/download permissions, email delivery, database connectivity, and Redis behavior.
 7. **Recovery:** complete a real Neon export to S3, restore it, and record RPO/RTO evidence. Confirm export transfer stays within Free allowance.
-8. **Pipeline:** add PR checks, image scanning, OIDC/ECR publishing, SSM deployment, health-gated promotion, and image rollback only after manual deployment is repeatable.
+8. **Pipeline:** PR checks and OIDC/ECR publishing are in place. Validate the SSM deployment, health gate, and image rollback in a non-public pilot before using it for production releases.
 9. **Pilot go/no-go:** approve limited stores only after latency, security, cost, migration, backup, restore, monitoring, and rollback gates pass. Assign an operator for alerts and incident response.
 
 ## 10. Monitoring, review, and scale triggers

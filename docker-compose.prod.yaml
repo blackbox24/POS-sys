@@ -7,6 +7,8 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.prod
       REDIS_URL: redis://redis:6379
+      AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:?Set AWS_STORAGE_BUCKET_NAME}
+      AWS_S3_REGION_NAME: ${AWS_S3_REGION_NAME:?Set AWS_S3_REGION_NAME}
     expose:
       - "9000"
     depends_on:
@@ -28,14 +30,20 @@ services:
       - data_net
       - app_net
     logging:
-      driver: json-file
+      driver: awslogs
       options:
-        max-size: "10m"
-        max-file: "5"
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION}
+        awslogs-group: /pos-sys/prod/containers
+        awslogs-stream-prefix: backend
+        awslogs-create-group: "false"
+        mode: non-blocking
+        max-buffer-size: 4m
 
   nginx:
     image: ${NGINX_IMAGE:?Set NGINX_IMAGE to an immutable ECR image URI}
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${NGINX_HOST_PORT:-8080}:80"
     expose:
       - "80"
     depends_on:
@@ -44,10 +52,14 @@ services:
     networks:
       - app_net
     logging:
-      driver: json-file
+      driver: awslogs
       options:
-        max-size: "10m"
-        max-file: "5"
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION}
+        awslogs-group: /pos-sys/prod/containers
+        awslogs-stream-prefix: nginx
+        awslogs-create-group: "false"
+        mode: non-blocking
+        max-buffer-size: 4m
 
   redis:
     image: redis:7-alpine
@@ -63,10 +75,14 @@ services:
     networks:
       - data_net
     logging:
-      driver: json-file
+      driver: awslogs
       options:
-        max-size: "10m"
-        max-file: "3"
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION}
+        awslogs-group: /pos-sys/prod/containers
+        awslogs-stream-prefix: redis
+        awslogs-create-group: "false"
+        mode: non-blocking
+        max-buffer-size: 4m
 
 networks:
   data_net:
