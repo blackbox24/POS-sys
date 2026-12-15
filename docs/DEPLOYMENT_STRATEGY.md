@@ -3,7 +3,7 @@
 **Reviewed:** 14 December 2026
 **Monthly infrastructure ceiling:** GHS 500
 **Initial target:** controlled pilot of approximately five customer stores
-**Status:** ECR and image publishing are deployed. Render staging configuration is being prepared but is not deployed; the EC2/SSM foundation is also not deployed. Public production access remains blocked.
+**Status (15 December 2026):** The Render staging Blueprint is merged but not applied. Its Neon `staging` branch is migrated and has no application records. ECR/OIDC foundations and image publishing are in place; the EC2/SSM runtime stack is not deployed. Public production access remains blocked.
 **Budget:** [BUDGET_ANALYSIS.md](./BUDGET_ANALYSIS.md)
 
 ## 1. Decision summary
@@ -89,12 +89,12 @@ Current Neon Free documentation (checked 14 December 2026) lists 100 CU-hours/mo
 
 These are current repository and AWS deployment observations:
 
-- [docker-compose.yaml](./docker-compose.yaml) is the local stack with its own PostgreSQL and Redis. [docker-compose.prod.yaml](./docker-compose.prod.yaml) intentionally omits PostgreSQL and static/media volumes; it expects an immutable application image, Neon, S3, and runtime configuration.
+- [docker-compose.yaml](../docker-compose.yaml) is the local stack with its own PostgreSQL and Redis. [docker-compose.prod.yaml](../docker-compose.prod.yaml) intentionally omits PostgreSQL and static/media volumes; it expects an immutable application image, Neon, S3, and runtime configuration.
 - Database configuration has been moved out of `base.py`: development parses a local `DATABASE_URL`; production requires a Neon `DATABASE_URL`, TLS, and disables server-side cursors for the pooled runtime connection. Confirm the direct migration URI and least-privilege roles before launch.
 - Production S3 storage now uses the EC2 role credential chain and private, signed URLs; `AWS_DEFAULT_ACL` is no longer public. Review authorized media download flows and test the five-minute signed-URL expiry with real workflows.
 - Production now defaults to HTTPS redirect and secure cookies. Current Nginx only listens on HTTP and no domain exists; do not publish the production Compose stack until a domain/TLS ingress is implemented and verified.
 - The application image now uses one Gunicorn worker and a non-root user; build and load-test the selected ARM64 target before using Graviton in production.
-- CI is split into a PR entry point at [.github/workflows/ci.yml](./.github/workflows/ci.yml) and reusable checks at [.github/workflows/verify.yml](./.github/workflows/verify.yml). The OIDC bootstrap and ECR repository stack are deployed, and backend/Nginx ARM64 images have been published. The current runtime work adds [runtime-infrastructure.yaml](./infra/cloudformation/runtime-infrastructure.yaml), a protected manual infrastructure workflow, and an SSM application rollout workflow. These changes still require review and merge; no EC2 runtime resources have been deployed. Updating the bootstrap with an authorized AWS identity is a prerequisite for creating the new runtime roles.
+- CI is split into a PR entry point at [.github/workflows/ci.yml](../.github/workflows/ci.yml) and reusable checks at [.github/workflows/verify.yml](../.github/workflows/verify.yml). The OIDC bootstrap and ECR repository stack are deployed, and backend/Nginx ARM64 images have been published. The merged runtime implementation includes [runtime-infrastructure.yaml](../infra/cloudformation/runtime-infrastructure.yaml), a manual infrastructure workflow, and an SSM application rollout workflow. No EC2 runtime resources have been deployed.
 - An unauthenticated `/health/` readiness route checks PostgreSQL and Redis and returns only a generic status. Validate it in staging and keep detailed failures in logs only.
 
 ## 6. AWS security baseline
@@ -139,14 +139,14 @@ Current workflow and next stages:
 
 ### Free Render staging
 
-- The staging Blueprint in [`render.yaml`](./render.yaml) defines one Docker web service and a private, free Redis-compatible Key Value service in Frankfurt. It omits Nginx because Render provides public routing and TLS.
-- The service tracks `main`, while AWS production deployments remain manual. Staging uses [`config.settings.staging`](./config/settings/staging.py), a separate Neon branch, and separate runtime and migration connection strings. Never enter production credentials or real customer data in Render.
+- The staging Blueprint in [`render.yaml`](../render.yaml) defines one Docker web service and a private, free Redis-compatible Key Value service in Frankfurt. It omits Nginx because Render provides public routing and TLS. The Blueprint is merged but not yet applied.
+- The service tracks `main`, while AWS production deployments remain manual. Staging uses [`config.settings.staging`](../config/settings/staging.py), a separate Neon branch, and separate runtime and migration connection strings. Never enter production credentials or real customer data in Render.
 - Render's free web service sleeps after 15 minutes of inactivity and shares 750 instance hours per month across the workspace. Free Key Value has 25 MB and no persistence; local media uploads are ephemeral. This setup is for synthetic-data testing, not production.
 - The start script runs migrations against the staging branch on each start, collects static files, then starts Gunicorn. Migrations are never pointed at the production branch by this configuration.
-- A new Neon branch named `staging` has no TTL in [`neon.ts`](./neon.ts); other newly created non-default branches keep the seven-day expiry. The branch is not created by this repository configuration alone.
+- A new Neon branch named `staging` has no TTL in [`neon.ts`](../neon.ts); other newly created non-default branches keep the seven-day expiry. The branch was created and migrated; it had no application tables or records when forked.
 
 1. **Pull requests:** the CI workflow calls the reusable verification workflow for locked dependency installation, Ruff, Django checks, migration drift, tests, ARM64 image builds, and Compose validation.
-2. **One-time bootstrap:** the deployed bootstrap creates the GitHub OIDC provider, an ECR publisher, a protected-environment CloudFormation deployer, and a CloudFormation service execution role for ECR. The current runtime change adds a runtime CloudFormation execution role and a production-environment SSM deploy role. A role created by a template cannot authorize that template's own creation. After the change is reviewed and merged, update the bootstrap using an already-authorized AWS identity (prefer an approved administrative/infra role, not root access keys).
+2. **One-time bootstrap:** the deployed bootstrap creates the GitHub OIDC provider, an ECR publisher, a CloudFormation deployer, and scoped service execution roles. A role created by a template cannot authorize that template's own creation, so the first bootstrap deployment must use an already-authorized AWS identity. The runtime roles are now present in the bootstrap outputs; do not rerun bootstrap updates without reviewing the change set.
 
    From PowerShell, for the current London candidate:
 
@@ -155,10 +155,10 @@ Current workflow and next stages:
    ```
 
    The deploy identity needs permission to create the initial OIDC provider and IAM roles. This repository uses immutable OIDC subjects, so the owner and repository IDs must match the GitHub repository. The stack outputs include the role ARNs; use the new runtime outputs for the runtime workflows after updating the stack.
-3. **GitHub setup:** keep the `infrastructure` Environment restricted to `main` and require an approver. For the app rollout, create a `production` Environment, restrict it to `main`, and require an approver. Set the infrastructure and runtime repository variables from the bootstrap outputs; runtime workflows require `AWS_REGION`, `AWS_CLOUDFORMATION_DEPLOY_ROLE_ARN`, `AWS_RUNTIME_CLOUDFORMATION_EXECUTION_ROLE_ARN`, `AWS_RUNTIME_DEPLOY_ROLE_ARN`, and `AWS_RUNTIME_BUCKET_NAME`. The runtime deployment role trusts only the immutable repository subject for `production`.
+3. **GitHub setup:** the `infrastructure` and `production` Environments exist and are restricted to `main`. Current GitHub settings show branch restrictions but no required-reviewer rule. Repository and environment variables hold the AWS region and OIDC role/bucket names; no long-lived AWS access key is used. Before enabling the optional production migration step, add `MIGRATION_DATABASE_URL` as a secret in the `production` Environment. The production deployment role trusts only the immutable repository subject for `production`.
 4. **ECR and images (complete):** the ECR stack is deployed and both ARM64 images have been published with immutable tags. Keep using the protected manual workflows for future repository changes and image publication.
 5. **Deploy runtime foundation:** after reviewing the runtime template and IAM policies, manually run **Deploy runtime infrastructure** from `main`. It creates one ARM64 EC2 host, a private S3 bucket, CloudWatch logs, and SSM access. There are no inbound Security Group rules; the app is not publicly reachable. This stack has not yet been deployed.
-6. **Prepare production configuration:** create the SecureString parameter `/pos-sys/prod/app-env` with the production values shown in [.env.prod.example](./.env.prod.example), using real database and email settings. If migrations are approved, set `MIGRATION_DATABASE_URL` as a secret in the protected `production` GitHub Environment; do not store it in SSM or the repository.
+6. **Prepare production configuration:** create the SecureString parameter `/pos-sys/prod/app-env` with the production values shown in [.env.prod.example](../.env.prod.example), using real database and email settings. If migrations are approved, set `MIGRATION_DATABASE_URL` as a secret in the `production` GitHub Environment; do not store it in SSM or the repository.
 7. **Deploy the application through SSM:** set the production Environment variables, select the immutable image tag, and manually run **Deploy application to EC2** from `main`. Migrations default to off; when enabled, the workflow runs them from the protected GitHub runner before sending the SSM rollout. The host checks backend and Nginx health and restores the previous image on an application health failure. This pilot retains SSM; it does not add CodeDeploy.
 8. **Database change:** before enabling migrations, take and verify an independent Neon export, review backward compatibility, and use the direct migration URL. Do not automatically reverse destructive migrations.
 9. **Failure and post-deploy:** stop release promotion if health/smoke tests fail. Verify HTTPS, static and private media, Redis, Neon, SES, error rates, and backup age before any public launch. Notify the responsible operator and retain audit logs.
