@@ -1,0 +1,176 @@
+name: Deploy application to EC2
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Immutable ECR tag produced by Publish images to ECR
+        required: true
+        type: string
+      run_migrations:
+        description: Run migrations using the protected MIGRATION_DATABASE_URL GitHub Environment secret
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: pos-sys-production-deploy
+      cancel-in-progress: false
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_RUNTIME_DEPLOY_ROLE_ARN: ${{ vars.AWS_RUNTIME_DEPLOY_ROLE_ARN }}
+      AWS_RUNTIME_BUCKET_NAME: ${{ vars.AWS_RUNTIME_BUCKET_NAME }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+    steps:
+      - name: Require deployment variables and a published image tag
+        run: |
+          if [[ -z "$AWS_REGION" || -z "$AWS_RUNTIME_DEPLOY_ROLE_ARN" || -z "$AWS_RUNTIME_BUCKET_NAME" ]]; then
+            echo "::error::Set AWS_REGION, AWS_RUNTIME_DEPLOY_ROLE_ARN, and AWS_RUNTIME_BUCKET_NAME as GitHub Actions repository variables."
+            exit 1
+          fi
+          if [[ ! "$IMAGE_TAG" =~ ^sha-[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]; then
+            echo "::error::Use the immutable sha-<commit>-<run>-<attempt> tag produced by Publish images to ECR."
+            exit 1
+          fi
+          if [[ ! "$AWS_RUNTIME_BUCKET_NAME" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then
+            echo "::error::AWS_RUNTIME_BUCKET_NAME is not a valid S3 bucket name."
+            exit 1
+          fi
+
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: ${{ env.AWS_RUNTIME_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Run approved database migrations
+        if: inputs.run_migrations
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: |
+          if [[ -z "$DATABASE_URL" ]]; then
+            echo "::error::Set MIGRATION_DATABASE_URL as a protected secret in the production Environment before enabling migrations."
+            exit 1
+          fi
+
+          account_id=$(aws sts get-caller-identity --query Account --output text)
+          registry="${account_id}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          backend_image="${registry}/pos-sys-backend:${IMAGE_TAG}"
+          aws ecr get-login-password --region "$AWS_REGION" |
+            docker login --username AWS --password-stdin "$registry"
+          docker pull "$backend_image"
+          docker run --rm \
+            --env DJANGO_SETTINGS_MODULE=config.settings.prod \
+            --env SECRET_KEY=ci-migration-only-placeholder \
+            --env DATABASE_URL \
+            --env ALLOWED_HOSTS=localhost \
+            --env REDIS_URL=redis://127.0.0.1:6379 \
+            --env AWS_STORAGE_BUCKET_NAME="$AWS_RUNTIME_BUCKET_NAME" \
+            --env AWS_S3_REGION_NAME="$AWS_REGION" \
+            --env AWS_SES_REGION_NAME="$AWS_REGION" \
+            --env DEFAULT_FROM_EMAIL=noreply@example.com \
+            "$backend_image" \
+            /app/.venv/bin/python manage.py migrate --noinput
+
+      - name: Upload immutable deployment bundle
+        id: bundle
+        run: |
+          mkdir -p bundle
+          cp docker-compose.prod.yaml scripts/deploy-runtime.sh bundle/
+          tar -czf release.tar.gz -C bundle .
+          bundle_key="deployments/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
+          aws s3 cp release.tar.gz "s3://${AWS_RUNTIME_BUCKET_NAME}/${bundle_key}" --region "$AWS_REGION" --only-show-errors
+          echo "key=${bundle_key}" >> "$GITHUB_OUTPUT"
+
+      - name: Send deployment to the POS-SYS instance through SSM
+        id: send_command
+        env:
+          BUNDLE_KEY: ${{ steps.bundle.outputs.key }}
+        run: |
+          remote_command=$(cat <<EOF
+          set -eu
+          bundle="/tmp/pos-sys-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
+          unpack="/tmp/pos-sys-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'rm -rf "\$unpack" "\$bundle"' EXIT
+          mkdir -p "\$unpack"
+          aws s3 cp "s3://${AWS_RUNTIME_BUCKET_NAME}/${BUNDLE_KEY}" "\$bundle" --region "${AWS_REGION}" --only-show-errors
+          tar -xzf "\$bundle" -C "\$unpack"
+          bash "\$unpack/deploy-runtime.sh" "${IMAGE_TAG}" "${AWS_REGION}" "${AWS_RUNTIME_BUCKET_NAME}" "${BUNDLE_KEY}" "\$bundle"
+          EOF
+          )
+          parameters=$(jq -cn --arg command "$remote_command" '{commands: [$command]}')
+          command_id=$(aws ssm send-command \
+            --document-name AWS-RunShellScript \
+            --targets "Key=tag:Name,Values=pos-sys-runtime" \
+            --comment "Deploy POS-SYS ${IMAGE_TAG}" \
+            --timeout-seconds 900 \
+            --max-concurrency 1 \
+            --max-errors 0 \
+            --parameters "$parameters" \
+            --region "$AWS_REGION" \
+            --query "Command.CommandId" \
+            --output text)
+          echo "command_id=${command_id}" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for deployment health checks
+        env:
+          COMMAND_ID: ${{ steps.send_command.outputs.command_id }}
+        run: |
+          status="Pending"
+          for _ in {1..90}; do
+            status=$(aws ssm list-command-invocations \
+              --command-id "$COMMAND_ID" \
+              --region "$AWS_REGION" \
+              --query "CommandInvocations[0].Status" \
+              --output text)
+            case "$status" in
+              Success)
+                break
+                ;;
+              Failed|TimedOut|Cancelled|DeliveryTimedOut|ExecutionTimedOut|Undeliverable|Terminated|InvalidPlatform)
+                break
+                ;;
+            esac
+            sleep 10
+          done
+
+          instance_id=$(aws ssm list-command-invocations \
+            --command-id "$COMMAND_ID" \
+            --region "$AWS_REGION" \
+            --query "CommandInvocations[0].InstanceId" \
+            --output text)
+          if [[ "$instance_id" != i-* ]]; then
+            echo "::error::No POS-SYS managed instance received the deployment command. Confirm the runtime stack and SSM status."
+            exit 1
+          fi
+
+          aws ssm get-command-invocation \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$instance_id" \
+            --region "$AWS_REGION" \
+            --query "{Status:Status,Output:StandardOutputContent,Error:StandardErrorContent}" \
+            --output json
+
+          if [[ "$status" != "Success" ]]; then
+            echo "::error::The SSM deployment ended with status $status."
+            exit 1
+          fi

@@ -57,7 +57,7 @@ jobs:
         run: uv sync --locked --group dev
 
       - name: Lint CloudFormation
-        run: uv run cfn-lint infra/cloudformation/github-oidc-bootstrap.yaml infra/cloudformation/ecr-repositories.yaml
+        run: uv run cfn-lint infra/cloudformation/github-oidc-bootstrap.yaml infra/cloudformation/ecr-repositories.yaml infra/cloudformation/runtime-infrastructure.yaml
 
       - name: Lint
         run: uv run ruff check .
@@ -109,6 +109,9 @@ jobs:
           BACKEND_IMAGE: example.invalid/pos-sys:ci
           NGINX_IMAGE: example.invalid/pos-sys-nginx:ci
           POS_ENV_FILE: .env.prod.example
+          AWS_REGION: eu-west-2
+          AWS_STORAGE_BUCKET_NAME: ci-private-bucket
+          AWS_S3_REGION_NAME: eu-west-2
         run: |
           docker compose -f docker-compose.yaml config --quiet
           docker compose --env-file .env.prod.example -f docker-compose.prod.yaml config --quiet
