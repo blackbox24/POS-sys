@@ -3,6 +3,8 @@
 ./ruff_cache/
 ./.git
 ./.github/
+./.neon
+./node_modules/
 ./.env
 ./.env.*
 ./logs/

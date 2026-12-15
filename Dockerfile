@@ -25,11 +25,11 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY . .
 
 RUN useradd --system --uid 10001 --create-home app \
-    && mkdir -p /app/logs /app/media /app/static \
-    && chown app:app /app/logs /app/media /app/static
+    && mkdir -p /app/logs /app/media /app/static /app/staticfiles \
+    && chown app:app /app/logs /app/media /app/static /app/staticfiles
 
 USER app
 
 EXPOSE 9000
 
-CMD ["/app/.venv/bin/gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:9000", "--workers", "1", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
+CMD ["/bin/sh", "-c", "exec /app/.venv/bin/gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-9000} --workers 1 --timeout 120 --access-logfile - --error-logfile -"]

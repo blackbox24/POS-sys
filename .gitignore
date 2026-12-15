@@ -8,7 +8,10 @@
 __pycache__
 statics/
 static/
+staticfiles/
 !apps/core/static/
 .ruff_cache/
 .pytest_cache/
 .mypy_cache/
+.neon
+node_modules/
