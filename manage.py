@@ -11,7 +11,7 @@ def main() -> None:
     """Run administrative tasks."""
     debug_mode = config("DEBUG", cast=bool, default=True)
     if debug_mode:
-        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
+        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.staging")
     else:
         os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.prod")
     try:
