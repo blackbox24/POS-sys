@@ -6,8 +6,8 @@
 
 *.log
 __pycache__
-statics/
-static/
+!statics/
+!static/
 staticfiles/
 !apps/core/static/
 .ruff_cache/
